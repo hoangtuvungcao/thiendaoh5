@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="theme-color" content="#1d2a48" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+  <title>Quản trị tiên giới — Thiên Kiếp Lục</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e4ebf7; color: #1f2a44; font-family: "M PLUS Rounded 1c", system-ui, sans-serif; }
+    .tkl-react-btn {
+      background: linear-gradient(180deg, #ffeaa0 0%, #ffc83c 50%, #c98a0e 100%);
+      color: #1c2842; border: none; border-radius: 8px; padding: 8px 14px;
+      font-weight: 800; cursor: pointer; text-decoration: none; font-size: 13px;
+    }
+    .tkl-react-btn.secondary { background: #203052; color: #eef4fc; border: 1px solid #334e82; }
+    .tkl-react-btn.danger { background: #e84c5c; color: #fff; }
+    .tkl-stat-card { background: #18233c; border: 1px solid #334e82; border-radius: 12px; padding: 16px; }
+    .tkl-stat-card .label { color: #93b4e9; font-size: 13px; }
+    .tkl-stat-card .value { font-size: 28px; font-weight: 900; color: #ffc83c; margin-top: 4px; }
+    .tkl-tab-btn {
+      background: #18233c; color: #93b4e9; border: 1px solid #334e82;
+      padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer;
+    }
+    .tkl-tab-btn.active { background: #ffc83c; color: #1c2842; border-color: #ffc83c; }
+    .tkl-panel { background: #18233c; border: 1px solid #334e82; border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+    .tkl-panel h2 { margin-top: 0; color: #ffc83c; font-size: 18px; }
+    .tkl-panel input, .tkl-panel select, .tkl-panel textarea {
+      background: #0f1626; color: #eef4fc; border: 1px solid #334e82;
+      border-radius: 8px; padding: 8px 12px; font-size: 14px; width: 100%;
+    }
+    .tkl-panel label { display: block; font-size: 12px; color: #93b4e9; margin-bottom: 4px; margin-top: 10px; }
+    .tkl-panel table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .tkl-panel th, .tkl-panel td { text-align: left; padding: 9px 10px; border-bottom: 1px solid rgba(147,180,233,0.15); vertical-align: top; }
+    .tkl-panel th { color: #93b4e9; font-size: 12px; text-transform: uppercase; }
+    .tkl-panel tr.clickable:hover { background: rgba(255, 200, 60, 0.08); cursor: pointer; }
+    .tkl-panel tr.selected { background: rgba(255, 200, 60, 0.16); }
+    .tkl-grid-2 { display: grid; grid-template-columns: 360px 1fr; gap: 18px; }
+    @media (max-width: 900px) { .tkl-grid-2 { grid-template-columns: 1fr; } }
+    .tkl-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 99px;
+      font-size: 11px; font-weight: 700; background: rgba(47, 184, 114, 0.2); color: #6fcf9a;
+    }
+  </style>
+</head>
+<body>
+  <div id="admin-react-root"></div>
+  <script type="module" src="/src/admin/adminMain.jsx"></script>
+</body>
+</html>

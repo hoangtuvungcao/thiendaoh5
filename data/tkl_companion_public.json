@@ -1,0 +1,710 @@
+{
+  "species": {
+    "ngocTho": {
+      "id": "ngocTho",
+      "name": "Ngọc Thỏ",
+      "art": "linhTho",
+      "element": "moc",
+      "mods": {
+        "maxHpPct": 0.01
+      },
+      "size": 0.8,
+      "weight": 16,
+      "desc": "Thỏ ngọc hộ chủ: khí huyết tối đa.",
+      "innate": {
+        "id": "nguyetHoa",
+        "name": "Nguyệt Hoa",
+        "v": [
+          0.006,
+          0.01
+        ],
+        "desc": "Mỗi đòn của thú hồi cho chủ 0,6% khí huyết tối đa (Hóa Hình: 1%)."
+      },
+      "evoName": "Nguyệt Cung Ngọc Thỏ",
+      "role": "ho"
+    },
+    "hoaHo": {
+      "id": "hoaHo",
+      "name": "Hỏa Hồ",
+      "art": "hoMi",
+      "element": "hoa",
+      "mods": {
+        "crit": 0.005
+      },
+      "size": 0.7,
+      "weight": 16,
+      "desc": "Hồ ly lửa lanh lợi: bạo kích.",
+      "innate": {
+        "id": "hoHoa",
+        "name": "Hồ Hỏa",
+        "v": [
+          0.3,
+          0.45
+        ],
+        "desc": "Mỗi đòn 30% gieo Thiêu Đốt 4 giây (Hóa Hình: 45%)."
+      },
+      "evoName": "Xích Diễm Thiên Hồ",
+      "role": "cong"
+    },
+    "phongUng": {
+      "id": "phongUng",
+      "name": "Phong Ưng",
+      "art": "phongUng",
+      "element": "kim",
+      "mods": {
+        "dodge": 0.003,
+        "speedPct": 0.004
+      },
+      "size": 0.55,
+      "weight": 16,
+      "desc": "Chim ưng gió: né tránh và tốc chạy.",
+      "innate": {
+        "id": "truyPhong",
+        "name": "Truy Phong",
+        "v": [
+          0.25,
+          0.4
+        ],
+        "desc": "Thú ra đòn nhanh hơn 25% (Hóa Hình: 40%)."
+      },
+      "evoName": "Cửu Thiên Phong Bằng",
+      "role": "cong"
+    },
+    "hacLang": {
+      "id": "hacLang",
+      "name": "Hắc Lang",
+      "art": "hacLang",
+      "element": "thuy",
+      "mods": {
+        "dmgPct": 0.008
+      },
+      "size": 0.55,
+      "weight": 16,
+      "desc": "Sói đen trung thành: sát thương.",
+      "innate": {
+        "id": "thiHuyet",
+        "name": "Thị Huyết",
+        "v": [
+          1.6,
+          2.2
+        ],
+        "desc": "Mục tiêu dưới 30% khí huyết: đòn của thú ×1,6 (Hóa Hình: ×2,2) — kết liễu nhanh."
+      },
+      "evoName": "Thiên Lang Tinh Quân",
+      "role": "cong"
+    },
+    "thachHau": {
+      "id": "thachHau",
+      "name": "Thạch Hầu",
+      "art": "thachHau",
+      "element": "tho",
+      "mods": {
+        "defPct": 0.012,
+        "resPct": 0.012
+      },
+      "size": 0.5,
+      "weight": 16,
+      "desc": "Khỉ đá cứng cỏi: phòng ngự và kháng phép.",
+      "innate": {
+        "id": "thachThe",
+        "name": "Thạch Thể",
+        "v": [
+          0.03,
+          0.05
+        ],
+        "desc": "Thú theo hầu: chủ chịu sát thương −3% (Hóa Hình: −5%)."
+      },
+      "evoName": "Thông Tý Thạch Viên",
+      "role": "ho"
+    },
+    "coTrung": {
+      "id": "coTrung",
+      "name": "Bích Cổ Trùng",
+      "art": "tieuCoTrung",
+      "element": "moc",
+      "mods": {
+        "lifesteal": 0.0025
+      },
+      "size": 0.85,
+      "weight": 16,
+      "desc": "Cổ trùng hút linh khí: hút máu.",
+      "innate": {
+        "id": "vanCo",
+        "name": "Vạn Cổ",
+        "v": [
+          0.4,
+          0.6
+        ],
+        "desc": "Mỗi đòn 40% gieo một tầng Trúng Độc, cộng dồn tới 5 (Hóa Hình: 60%)."
+      },
+      "evoName": "Bích Ngọc Cổ Vương",
+      "role": "cong"
+    },
+    "cuuVi": {
+      "id": "cuuVi",
+      "name": "Tiểu Cửu Vĩ",
+      "art": "cuuViHo",
+      "element": "hoa",
+      "mods": {
+        "dmgPct": 0.006,
+        "maxHpPct": 0.006,
+        "crit": 0.002
+      },
+      "size": 0.3,
+      "weight": 2,
+      "desc": "Hậu duệ Cửu Vĩ Yêu Hồ, hiếm có khó tìm: sát thương, khí huyết và bạo kích.",
+      "innate": {
+        "id": "cuuViHoa",
+        "name": "Hồ Hỏa Liên Hoàn",
+        "v": [
+          2,
+          3
+        ],
+        "desc": "Đòn của thú lan sang 2 kẻ địch gần mục tiêu (Hóa Hình: 3), mỗi kẻ 60% sát thương — dọn bãi đông quái cực nhanh."
+      },
+      "evoName": "Cửu Vĩ Thiên Hồ",
+      "role": "cong"
+    },
+    "huyenQuy": {
+      "id": "huyenQuy",
+      "name": "Huyền Quy",
+      "art": "thietGiapTrung",
+      "element": "thuy",
+      "mods": {
+        "defPct": 0.011,
+        "maxHpPct": 0.0095,
+        "dmgPct": 0.007
+      },
+      "size": 0.55,
+      "weight": 0,
+      "role": "ho",
+      "tier": "di",
+      "desc": "Rùa mai huyền thiết theo chủ như một tấm khiên biết đi: phòng ngự, khí huyết và sát thương.",
+      "innate": {
+        "id": "huyenGiap",
+        "name": "Huyền Giáp",
+        "v": [
+          0.08,
+          0.12
+        ],
+        "desc": "Mỗi 20 giây giao tranh dựng cho chủ khiên bằng 8% khí huyết tối đa (Hóa Hình: 12%)."
+      },
+      "evoName": "Huyền Minh Thần Quy"
+    },
+    "quyNguu": {
+      "id": "quyNguu",
+      "name": "Quỳ Ngưu",
+      "art": "loiLinh",
+      "element": "moc",
+      "mods": {
+        "dmgPct": 0.0075,
+        "crit": 0.001,
+        "maxHpPct": 0.006
+      },
+      "size": 0.55,
+      "weight": 0,
+      "role": "khong",
+      "tier": "di",
+      "desc": "Trâu một chân núi Lưu Ba, gầm như sấm: sát thương, khí huyết và bạo kích.",
+      "innate": {
+        "id": "loiHong",
+        "name": "Lôi Hống",
+        "v": [
+          1000,
+          1500
+        ],
+        "desc": "Cứ 4 đòn của thú gầm một tiếng: choáng mục tiêu 1 giây (Hóa Hình: 1,5 giây; lên người chơi một nửa). Mỗi mục tiêu chịu Lôi Hống nhiều nhất một lần mỗi 8 giây."
+      },
+      "evoName": "Lưu Ba Thần Quỳ"
+    },
+    "cuuSacLoc": {
+      "id": "cuuSacLoc",
+      "name": "Cửu Sắc Lộc",
+      "art": "tinhHaThu",
+      "element": "tho",
+      "mods": {
+        "maxHpPct": 0.0125,
+        "resPct": 0.01,
+        "dmgPct": 0.0068
+      },
+      "size": 0.55,
+      "weight": 0,
+      "role": "tro",
+      "tier": "di",
+      "desc": "Hươu chín sắc, đi tới đâu cỏ cây xanh lại tới đó: khí huyết, kháng phép và sát thương.",
+      "innate": {
+        "id": "cuuSac",
+        "name": "Cửu Sắc Quang",
+        "v": [
+          0.02,
+          0.03
+        ],
+        "desc": "Mỗi 6 giây giao tranh hồi cho người thấp máu nhất trong đội ở gần (8 ô, kể cả chủ) 2% khí huyết tối đa của người đó (Hóa Hình: 3%; bản đồ PK: một nửa)."
+      },
+      "evoName": "Cửu Sắc Thần Lộc"
+    },
+    "tyHuu": {
+      "id": "tyHuu",
+      "name": "Tỳ Hưu",
+      "art": "vanThu",
+      "element": "kim",
+      "mods": {
+        "maxHpPct": 0.006,
+        "dodge": 0.0012,
+        "dmgPct": 0.0074,
+        "crit": 0.0007
+      },
+      "size": 0.5,
+      "weight": 0,
+      "role": "bao",
+      "tier": "di",
+      "desc": "Dị thú chiêu tài chỉ nuốt vào không nhả ra: sát thương, khí huyết, né tránh và bạo kích.",
+      "innate": {
+        "id": "thonBao",
+        "name": "Thôn Bảo",
+        "v": [
+          0.08,
+          0.12
+        ],
+        "desc": "Linh thạch rơi từ quái thường +8% (Hóa Hình: +12%), cộng cùng Chiêu Tài Đan; đồ rơi đất trong 6 ô tự ngậm về cho chủ."
+      },
+      "evoName": "Tụ Bảo Thiên Hưu"
+    },
+    "conBang": {
+      "id": "conBang",
+      "name": "Côn Bằng",
+      "art": "phongLoiUng",
+      "element": "thuy",
+      "mods": {
+        "dmgPct": 0.008,
+        "crit": 0.002,
+        "maxHpPct": 0.006,
+        "speedPct": 0.006
+      },
+      "size": 0.5,
+      "weight": 0,
+      "role": "cong",
+      "tier": "than",
+      "chung": "hongHoang",
+      "desc": "Cá Côn Bắc Minh hoá chim Bằng, một cánh vỗ chín vạn dặm: sát thương, bạo kích, khí huyết và tốc chạy.",
+      "innate": {
+        "id": "phuDieu",
+        "name": "Phù Diêu",
+        "v": [
+          0.5,
+          0.7
+        ],
+        "desc": "Đòn của thú xuyên thẳng 4 ô sau mục tiêu, mỗi kẻ địch trên đường chịu 50% (Hóa Hình: 70%)."
+      },
+      "ult": {
+        "id": "cuuVanLy",
+        "name": "Cửu Vạn Lý",
+        "desc": "Mỗi 30 giây giao tranh: hoá chim Bằng lướt 8 ô về phía mục tiêu, mọi kẻ địch trên đường chịu đòn bằng 6 lần sức đánh của thú (lên người chơi một nửa)."
+      },
+      "evoName": "Bắc Minh Côn Bằng"
+    },
+    "chucLong": {
+      "id": "chucLong",
+      "name": "Chúc Long",
+      "art": "loiLongKiepVuong",
+      "element": "tho",
+      "mods": {
+        "dmgPct": 0.008,
+        "maxHpPct": 0.01,
+        "defPct": 0.01
+      },
+      "size": 0.45,
+      "weight": 0,
+      "role": "khong",
+      "tier": "than",
+      "chung": "hongHoang",
+      "desc": "Rồng đuốc núi Chung Sơn, mở mắt là ngày, nhắm mắt là đêm: sát thương, khí huyết và phòng ngự.",
+      "innate": {
+        "id": "chucChieu",
+        "name": "Chúc Chiếu",
+        "v": [
+          0.1,
+          0.15
+        ],
+        "desc": "Mục tiêu trúng đòn của thú chậm ra đòn 10% trong 3 giây (Hóa Hình: 15%); Yêu Vương chỉ dính 4 trên 10 lần."
+      },
+      "ult": {
+        "id": "beMuc",
+        "name": "Bế Mục Thành Dạ",
+        "desc": "Mỗi 30 giây giao tranh: nhắm mắt thành đêm 4 giây quanh chủ 6 ô — kẻ địch dính Trì Hoãn và Trường Dạ (chịu thêm 15% sát thương)."
+      },
+      "evoName": "Chúc Cửu Âm"
+    },
+    "kimO": {
+      "id": "kimO",
+      "name": "Kim Ô",
+      "art": "huyetNguyetQua",
+      "element": "hoa",
+      "mods": {
+        "dmgPct": 0.008,
+        "maxHpPct": 0.007,
+        "crit": 0.002
+      },
+      "size": 0.5,
+      "weight": 0,
+      "role": "cong",
+      "tier": "than",
+      "chung": "hongHoang",
+      "desc": "Quạ vàng ba chân sống trong vầng thái dương: sát thương, khí huyết và bạo kích.",
+      "innate": {
+        "id": "kimODiem",
+        "name": "Kim Ô Diễm",
+        "v": [
+          1,
+          2
+        ],
+        "desc": "Thiêu Đốt do chủ gieo lan sang 1 kẻ địch gần nhất trong 2 ô (Hóa Hình: 2 kẻ) — hợp phái Hỏa."
+      },
+      "ult": {
+        "id": "lietNhat",
+        "name": "Liệt Nhật Trụy",
+        "desc": "Mỗi 30 giây giao tranh: mặt trời nhỏ rơi xuống mục tiêu, nổ 3 ô bằng 6 lần sức đánh của thú (lên người chơi một nửa) và gieo Thiêu Đốt 4 giây."
+      },
+      "evoName": "Thái Dương Kim Ô"
+    },
+    "bachTrach": {
+      "id": "bachTrach",
+      "name": "Bạch Trạch",
+      "art": "tuyetLang",
+      "element": "kim",
+      "mods": {
+        "maxHpPct": 0.014,
+        "resPct": 0.01,
+        "dmgPct": 0.007
+      },
+      "size": 0.5,
+      "weight": 0,
+      "role": "tro",
+      "tier": "than",
+      "chung": "hongHoang",
+      "desc": "Thần thú trắng núi Côn Lôn, biết tên mọi loài yêu quái: khí huyết, kháng phép và sát thương.",
+      "innate": {
+        "id": "thongTue",
+        "name": "Thông Tuệ",
+        "v": [
+          0.04,
+          0.06
+        ],
+        "desc": "Chủ và đồng đội trong 8 ô chịu sát thương −4% (Hóa Hình: −6%; bản đồ PK: một nửa); nhiều Bạch Trạch trong đội chỉ tính con mạnh nhất."
+      },
+      "ult": {
+        "id": "vanYeuDo",
+        "name": "Vạn Yêu Đồ",
+        "desc": "Mỗi 30 giây giao tranh: mở Vạn Yêu Đồ hồi cho chủ và đồng đội trong 8 ô 8% khí huyết tối đa (bản đồ PK: một nửa) và gỡ một hiệu ứng xấu (không gỡ Choáng, Định Thân, Câm Lặng, Mê Hoặc, Băng Kết, Hất Tung); mỗi người nhận nhiều nhất một lần mỗi 30 giây."
+      },
+      "evoName": "Côn Lôn Bạch Trạch"
+    },
+    "cauMang": {
+      "id": "cauMang",
+      "name": "Câu Mang",
+      "art": "phongLoiUng",
+      "element": "moc",
+      "mods": {
+        "maxHpPct": 0.014,
+        "defPct": 0.01,
+        "dmgPct": 0.007
+      },
+      "size": 0.5,
+      "weight": 0,
+      "role": "ho",
+      "tier": "than",
+      "chung": "hongHoang",
+      "desc": "Mộc thần phương Đông thời Hồng Hoang, mặt người thân chim, cưỡi hai rồng xanh: khí huyết, phòng ngự và sát thương.",
+      "innate": {
+        "id": "xuanSinh",
+        "name": "Xuân Sinh",
+        "v": [
+          0.02,
+          0.03
+        ],
+        "desc": "Mỗi 6 giây giao tranh hồi cho chủ 2% khí huyết tối đa (Hóa Hình: 3%); chủ dưới 35% khí huyết thì gấp đôi; bản đồ PK: một nửa."
+      },
+      "ult": {
+        "id": "vanMocXuan",
+        "name": "Vạn Mộc Hồi Xuân",
+        "desc": "Mỗi 30 giây giao tranh: dựng tán Kiến Mộc quanh chủ 4 giây — chủ nhận khiên bằng 12% khí huyết tối đa (bản đồ PK: một nửa) và dính Kiến Mộc (chịu sát thương −20%)."
+      },
+      "evoName": "Xuân Thần Câu Mang"
+    }
+  },
+  "skills": {
+    "kienBich": {
+      "id": "kienBich",
+      "name": "Kiên Bích",
+      "icon": "pet-sk-kienBich",
+      "kind": "passive",
+      "element": "tho",
+      "mods": {
+        "defPct": 0.03,
+        "resPct": 0.03
+      },
+      "desc": "Chủ nhân: phòng ngự +3%, kháng phép +3%."
+    },
+    "cuongKich": {
+      "id": "cuongKich",
+      "name": "Cường Kích",
+      "icon": "pet-sk-cuongKich",
+      "kind": "passive",
+      "element": "kim",
+      "mods": {
+        "dmgPct": 0.025
+      },
+      "desc": "Chủ nhân: sát thương +2,5%."
+    },
+    "linhMan": {
+      "id": "linhMan",
+      "name": "Linh Mẫn",
+      "icon": "pet-sk-linhMan",
+      "kind": "passive",
+      "element": "hoa",
+      "mods": {
+        "crit": 0.015
+      },
+      "desc": "Chủ nhân: bạo kích +1,5%."
+    },
+    "truongSinh": {
+      "id": "truongSinh",
+      "name": "Trường Sinh",
+      "icon": "pet-sk-truongSinh",
+      "kind": "passive",
+      "element": "moc",
+      "mods": {
+        "maxHpPct": 0.03
+      },
+      "desc": "Chủ nhân: khí huyết tối đa +3%."
+    },
+    "tatPhong": {
+      "id": "tatPhong",
+      "name": "Tật Phong",
+      "icon": "pet-sk-tatPhong",
+      "kind": "passive",
+      "element": "thuy",
+      "mods": {
+        "speedPct": 0.03,
+        "dodge": 0.01
+      },
+      "desc": "Chủ nhân: tốc chạy +3%, né tránh +1%."
+    },
+    "lietDiem": {
+      "id": "lietDiem",
+      "name": "Liệt Diễm",
+      "icon": "pet-sk-lietDiem",
+      "kind": "active",
+      "element": "hoa",
+      "chance": 0.25,
+      "desc": "Mỗi đòn 25%: phun lửa đánh thêm một đòn hỏa mạnh gấp rưỡi."
+    },
+    "hanBang": {
+      "id": "hanBang",
+      "name": "Hàn Băng",
+      "icon": "pet-sk-hanBang",
+      "kind": "active",
+      "element": "thuy",
+      "chance": 0.18,
+      "desc": "Mỗi đòn 18%: đóng băng làm mục tiêu trì hoãn 3 giây."
+    },
+    "hapHuyet": {
+      "id": "hapHuyet",
+      "name": "Hấp Huyết",
+      "icon": "pet-sk-hapHuyet",
+      "kind": "active",
+      "element": "moc",
+      "chance": 1,
+      "desc": "Đòn của thú hồi cho chủ 30% sát thương gây ra."
+    },
+    "hoChu": {
+      "id": "hoChu",
+      "name": "Hộ Chủ",
+      "icon": "pet-sk-hoChu",
+      "kind": "active",
+      "element": "tho",
+      "desc": "Chủ dưới 40% khí huyết: thú dựng khiên bằng 12% khí huyết tối đa của chủ (hồi 30 giây)."
+    },
+    "phaGiap": {
+      "id": "phaGiap",
+      "name": "Phá Giáp",
+      "icon": "pet-sk-phaGiap",
+      "kind": "active",
+      "element": "kim",
+      "chance": 0.15,
+      "desc": "Mỗi đòn 15%: phá giáp mục tiêu 4 giây (phòng ngự, kháng phép −30%)."
+    },
+    "doanSinh": {
+      "id": "doanSinh",
+      "name": "Đoạn Sinh",
+      "icon": "pet-sk-doanSinh",
+      "kind": "active",
+      "element": "kim",
+      "chance": 0.3,
+      "desc": "Mỗi đòn 30%: khắc Đoạn Sinh lên mục tiêu 5 giây — hồi máu nhận được −20%, kể cả hút máu."
+    },
+    "phanChan": {
+      "id": "phanChan",
+      "name": "Phản Chấn",
+      "icon": "pet-sk-phanChan",
+      "kind": "passive",
+      "element": "tho",
+      "mods": {
+        "reflect": 0.02
+      },
+      "desc": "Chủ nhân: phản lại 2% sát thương nhận vào."
+    },
+    "kienTam": {
+      "id": "kienTam",
+      "name": "Kiên Tâm",
+      "icon": "pet-sk-kienTam",
+      "kind": "passive",
+      "element": "moc",
+      "mods": {
+        "effRes": 0.05
+      },
+      "desc": "Chủ nhân: kháng trạng thái +5% — khống chế khó dính và ngắn hơn."
+    },
+    "ngungThan": {
+      "id": "ngungThan",
+      "name": "Ngưng Thần",
+      "icon": "pet-sk-ngungThan",
+      "kind": "passive",
+      "element": "hoa",
+      "mods": {
+        "cdr": 0.015
+      },
+      "desc": "Chủ nhân: giảm hồi chiêu 1,5%."
+    }
+  },
+  "looks": {
+    "ngocKyLan": {
+      "id": "ngocKyLan",
+      "name": "Ngọc Kỳ Lân",
+      "src": "shop",
+      "tier": 2,
+      "desc": "Kỳ lân con bằng ngọc bích, sừng vàng, bờm mây — điềm lành theo chân chủ nhân."
+    },
+    "tieuPhuong": {
+      "id": "tieuPhuong",
+      "name": "Tiểu Phượng Hoàng",
+      "src": "shop",
+      "tier": 2,
+      "desc": "Phượng hoàng non lông đỏ vàng, đuôi dài ngũ sắc, lượn quanh chủ như ngọn lửa nhỏ."
+    },
+    "thanhLong": {
+      "id": "thanhLong",
+      "name": "Tiểu Thanh Long",
+      "src": "shop",
+      "tier": 3,
+      "desc": "Rồng xanh nhỏ uốn mình trên mây, râu dài, ngậm hạt minh châu."
+    },
+    "bachHac": {
+      "id": "bachHac",
+      "name": "Bạch Hạc Tiên",
+      "src": "tide",
+      "tier": 2,
+      "desc": "Hạc trắng đỉnh đầu son, đeo chuông ngọc — đổi bằng Thú Triều Yêu Lân."
+    },
+    "xichNguyetTho": {
+      "id": "xichNguyetTho",
+      "name": "Xích Nguyệt Ngọc Thố",
+      "src": "boss",
+      "tier": 4,
+      "boss": "huyetNguyetMaTon",
+      "desc": "Thỏ ngọc trắng mắt son ngồi trên vầng trăng máu — hàng giới hạn của Huyết Nguyệt Ma Tôn."
+    },
+    "ngaoQuy": {
+      "id": "ngaoQuy",
+      "name": "Ngao Quy Bổ Thiên",
+      "src": "boss",
+      "tier": 4,
+      "boss": "thienLietMaAnh",
+      "desc": "Rùa thần con mai khảm ngũ sắc thạch, tích xưa từng chống trời — hàng giới hạn của Thiên Liệt Ma Ảnh."
+    },
+    "kimThiem": {
+      "id": "kimThiem",
+      "name": "Chiêu Tài Kim Thiềm",
+      "src": "acc",
+      "tier": 4,
+      "ev": "thienBaoNap",
+      "fx": {
+        "part": "spark",
+        "tint": 16764992,
+        "every": 160
+      },
+      "desc": "Cóc vàng ba chân đeo xâu tiền đồng, ôm nén bạc — Thiên Bảo giáng lâm, tài lộc theo chân chủ nhân."
+    },
+    "tuyetDieu": {
+      "id": "tuyetDieu",
+      "name": "Tuyết Dạ Tiểu Điêu",
+      "src": "acc",
+      "tier": 4,
+      "ev": "tuyetDaNap",
+      "fx": {
+        "part": "spark",
+        "tint": 14217471,
+        "every": 190
+      },
+      "desc": "Chồn tuyết trắng đuôi treo đèn lồng nhỏ, bưng bát chè trôi bốc khói — ấm cả đêm Đông Chí."
+    },
+    "catDuong": {
+      "id": "catDuong",
+      "name": "Cát Tường Tiểu Dương",
+      "src": "acc",
+      "tier": 5,
+      "ev": "tetNap",
+      "fx": {
+        "part": "ember",
+        "tint": 16742970,
+        "every": 180
+      },
+      "desc": "Dê con năm Đinh Mùi sừng vàng xoắn, áo Tết đỏ, cầm cành mai và bao lì xì — một năm cát tường."
+    },
+    "nguyetLong": {
+      "id": "nguyetLong",
+      "name": "Liệt Nguyệt Tiểu Long",
+      "src": "boss",
+      "tier": 4,
+      "boss": "lietNguyetMaLong",
+      "desc": "Rồng bạc nhỏ bờm tử đằng ôm mảnh trăng khâu chỉ vàng — hàng giới hạn của Liệt Nguyệt Ma Long."
+    },
+    "vuMonLongNu": {
+      "id": "vuMonLongNu",
+      "name": "Vũ Môn Long Nữ",
+      "src": "vt",
+      "tier": 5,
+      "human": true,
+      "stages": [
+        3,
+        6
+      ],
+      "desc": "Cá chép vượt Vũ Môn hoá Long Nữ: tóc trắng loang đỏ như vảy chép, vây tai, đuôi rồng vây quạt, nâng minh châu vàng. Lớn lên theo sao Thăng Tinh: Hồng Lý → Khiêu Môn (3 sao) → Hóa Long (6 sao)."
+    },
+    "longMaTienCo": {
+      "id": "longMaTienCo",
+      "name": "Long Mã Tiên Cơ",
+      "src": "vt",
+      "tier": 5,
+      "human": true,
+      "ride": "longMaPhuDo",
+      "desc": "Long Mã hoá người: tóc trắng như bờm mây, sừng ngọc, tai ngựa, đuôi mây, ôm tấm Hà Đồ chấm sao vàng. Mở kèm vật cưỡi Long Mã Phụ Đồ."
+    },
+    "thuThanhSu": {
+      "id": "thuThanhSu",
+      "name": "Thủ Thành Thạch Sư",
+      "src": "boss",
+      "tier": 4,
+      "boss": "huyetThanhHoang",
+      "desc": "Sư tử đá con giữ cổng thành, xách đèn lồng tuần đêm — hàng giới hạn của Cố Thành Huyết Quân."
+    },
+    "oThuocTuoc": {
+      "id": "oThuocTuoc",
+      "name": "Ô Thước Linh Tước",
+      "src": "boss",
+      "tier": 4,
+      "boss": "phanHaHanBat",
+      "desc": "Chim khách con lam xám ôm bầu nước sao, từng nối cầu Ô Thước — hàng giới hạn của Phần Hà Hạn Bạt."
+    }
+  }
+}

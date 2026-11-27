@@ -1,0 +1,31 @@
+{
+  "login7": [
+    {"linhThach":1000,"items":[{"id":"hoiKhiDan","qty":20}]},
+    {"khoa":20,"items":[{"id":"tatHanhPhu","qty":5}]},
+    {"items":[{"id":"cuongHoaThach","qty":30}]},
+    {"khoa":30,"items":[{"id":"tuLinhDan","qty":2}]},
+    {"items":[{"id":"hoPhuThach","qty":2},{"id":"ngungThanDan","qty":20}]},
+    {"khoa":50,"items":[{"id":"chieuTaiDan","qty":2}]},
+    {"khoa":100,"items":[{"id":"taiTaoTinh","qty":50}]}
+  ],
+  "online": [
+    {"min":10,"reward":{"linhThach":500}},
+    {"min":30,"reward":{"items":[{"id":"cuongHoaThach","qty":5},{"id":"linhThao","qty":6},{"id":"langNha","qty":2}]}},
+    {"min":60,"reward":{"khoa":10}},
+    {"min":120,"reward":{"items":[{"id":"tuLinhDan","qty":1},{"id":"thuBi","qty":6},{"id":"langNha","qty":3}]}},
+    {"min":240,"reward":{"khoa":20}}
+  ],
+  "signBoxes": [
+    {"need":7,"reward":{"khoa":50,"items":[{"id":"hoPhuThach","qty":1},{"id":"linhThao","qty":18},{"id":"langNha","qty":6}]}},
+    {"need":14,"reward":{"khoa":80,"items":[{"id":"tuLinhDan","qty":1},{"id":"thuBi","qty":18},{"id":"langNha","qty":9}]}},
+    {"need":21,"reward":{"khoa":100,"items":[{"id":"hoPhuThach","qty":2},{"id":"nhamTinh","qty":9},{"id":"thuTam","qty":9},{"id":"docNang","qty":9},{"id":"nhamTinh","qty":6}]}},
+    {"need":28,"reward":{"khoa":150,"items":[{"id":"tuLinhDan","qty":2},{"id":"taiTaoTinh","qty":50},{"id":"linhThao","qty":30},{"id":"langNha","qty":10}]}}
+  ],
+  "activity": [
+    {"need":20,"reward":{"linhThach":1000}},
+    {"need":40,"reward":{"linhThach":2000,"items":[{"id":"linhThao","qty":6},{"id":"langNha","qty":2}]}},
+    {"need":60,"reward":{"khoa":10,"items":[{"id":"thuBi","qty":6},{"id":"langNha","qty":3}]}},
+    {"need":80,"reward":{"linhThach":3000,"items":[{"id":"tuLinhDan","qty":1},{"id":"nhamTinh","qty":3},{"id":"thuTam","qty":3}]}},
+    {"need":100,"reward":{"khoa":20,"items":[{"id":"docNang","qty":3},{"id":"nhamTinh","qty":2}]}}
+  ]
+}

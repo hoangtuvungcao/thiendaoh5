@@ -1,0 +1,70 @@
+{
+  "buildings": {
+    "linhDien": {
+      "name": "Linh Điền"
+    },
+    "danPhong": {
+      "name": "Đan Phòng"
+    },
+    "ngocTuyen": {
+      "name": "Ngọc Tuyền"
+    },
+    "tinhThat": {
+      "name": "Tĩnh Thất"
+    },
+    "hoVien": {
+      "name": "Hộ Viên Trận"
+    }
+  },
+  "herbs": {
+    "map": "lacPhong",
+    "x": 23.5,
+    "y": 27.5
+  },
+  "pills": {
+    "duongNguyen": {
+      "name": "Dưỡng Nguyên Đan",
+      "herb": "huyetLinhChi",
+      "from": 3,
+      "cap": {
+        "maxHpPct": 0.06
+      }
+    },
+    "thienCuong": {
+      "name": "Thiên Cương Đan",
+      "herb": "xichDuongQua",
+      "from": 3,
+      "cap": {
+        "patkPct": 0.035,
+        "matkPct": 0.035
+      }
+    },
+    "ngungGiap": {
+      "name": "Ngưng Giáp Đan",
+      "herb": "thietCotDang",
+      "from": 3,
+      "cap": {
+        "defPct": 0.08,
+        "resPct": 0.08
+      }
+    },
+    "linhMuc": {
+      "name": "Linh Mục Đan",
+      "herb": "tinhMucHoa",
+      "from": 3,
+      "cap": {
+        "crit": 0.012,
+        "critDmg": 0.05
+      }
+    },
+    "phieuVan": {
+      "name": "Phiêu Vân Đan",
+      "herb": "phongVuDiep",
+      "from": 4,
+      "cap": {
+        "dodge": 0.008,
+        "aspdPct": 0.02
+      }
+    }
+  }
+}

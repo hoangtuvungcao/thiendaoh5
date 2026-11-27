@@ -1,0 +1,376 @@
+//! Late progression. Public client numbers are kept verbatim; server-only
+//! acquisition/trial policies are documented in COMPLETION_LOCAL_RULES.
+use super::{add_modifiers, owned_material};
+use crate::state::{AppState, MapRoom};
+use crate::systems::inventory_smith::{character_level, hourly_linh_thach, insert_owned_item, pay_cost};
+use crate::ws::{broadcast_room_packet, send_room_msg};
+use anyhow::{ensure, Context};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+const FORMS: [&str; 4] = ["thanhLong", "huyenVu", "bachHo", "chuTuoc"];
+const LEGENDS: [(&str, &str, i64); 4] = [
+    ("lg_lyMoUyen", "honAnLyMoUyen", 2),
+    ("lg_tuyetKy", "honAnTuyetKy", 3),
+    ("lg_tieuPham", "honAnTieuPham", 4),
+    ("lg_vuongLam", "honAnVuongLam", 5),
+];
+
+pub(super) fn handles(msg: &str) -> bool {
+    matches!(msg, "lkStart" | "lkQuit" | "lkTemper" | "ttDraw" | "ttLight" | "ttLuc" | "ttMelt" | "dqPick" | "dqSwap" | "dqUp" | "legendPick" | "legendUp" | "tpApply" | "tpBuyPage" | "tpPage" | "tpRefund" | "tpReset")
+}
+fn object(v: &mut Value) { if !v.is_object() { *v = json!({}); } }
+fn n(data: &Value, key: &str, max: i64) -> anyhow::Result<i64> {
+    let value = data.get(key).map_or(Some(1), Value::as_i64).context("Số lượng không hợp lệ.")?;
+    ensure!((1..=max).contains(&value), "Số lượng không hợp lệ."); Ok(value)
+}
+fn grant(state: &AppState, ch: &mut Value, id: &str, qty: i64) -> anyhow::Result<()> {
+    if qty > 0 { insert_owned_item(state, ch, json!({"id":id,"qty":qty,"bound":true})).map_err(anyhow::Error::msg)?; } Ok(())
+}
+fn wallet(ch: &mut Value, amount: i64) -> anyhow::Result<()> {
+    ensure!(amount >= 0 && ch["wallet"]["ngoc"].as_i64().unwrap_or(0) >= amount, "Không đủ Tiên Ngọc.");
+    ch["wallet"]["ngoc"] = json!(ch["wallet"]["ngoc"].as_i64().unwrap_or(0) - amount); Ok(())
+}
+fn fee(level: i64, rank: i64) -> i64 { (0.02 * hourly_linh_thach(level) * (1. + rank as f64 / 30.) / 100.).round() as i64 * 100 }
+fn checked(draw: &mut dyn FnMut() -> f64) -> anyhow::Result<f64> {
+    let v = draw(); ensure!(v.is_finite() && (0.0..1.0).contains(&v), "Kết quả ngẫu nhiên không hợp lệ."); Ok(v)
+}
+pub(super) fn nodes() -> &'static Value {
+    static DATA: OnceLock<Value> = OnceLock::new();
+    DATA.get_or_init(|| serde_json::from_str(include_str!("progression_tam_phap_data.json")).expect("public tam phap nodes"))
+}
+fn node(id: &str) -> Option<&'static Value> { nodes().as_array()?.iter().find(|v| v["id"] == id) }
+fn points(id: &str, lv: i64) -> i64 {
+    if id.starts_with("core") { [0, 1, 4, 5, 10, 10].iter().take(lv.clamp(0, 5) as usize + 1).sum() } else { lv }
+}
+fn passive_ids(state: &AppState, ch: &Value) -> Vec<String> {
+    let mut skills: Vec<_> = state.skills_catalog.values().filter(|s| s["sect"] == ch["sect"] && s["type"] == "passive" && !s["basic"].is_object() && s["basic"] != true).collect();
+    skills.sort_by_key(|s| s["unlock"].as_i64().unwrap_or(0));
+    skills.iter().filter_map(|s| s["id"].as_str().map(str::to_owned)).collect()
+}
+fn validate_page(state: &AppState, ch: &Value, page: &Value) -> anyhow::Result<()> {
+    let page = page.as_object().context("Trang Tâm Pháp không hợp lệ.")?;
+    let total: i64 = page.iter().map(|(id, v)| points(id, v.as_i64().unwrap_or(0))).sum();
+    ensure!(total <= character_level(ch) + 1, "Không đủ điểm Tâm Pháp.");
+    let ids = passive_ids(state, ch);
+    let positive = |id: &str| id == "root" || page.get(id).and_then(Value::as_i64).unwrap_or(0) > 0;
+    let mut keys = 0;
+    for (id, value) in page {
+        let def = node(id).context("Nút Tâm Pháp không hợp lệ.")?;
+        let lv = value.as_i64().context("Điểm Tâm Pháp phải là số nguyên.")?;
+        ensure!(id != "root" && lv > 0 && lv <= def["max"].as_i64().unwrap_or(0), "Nút Tâm Pháp vượt giới hạn.");
+        let ring = def["ring"].as_u64().unwrap_or(0) as usize;
+        let before: i64 = page.iter().filter(|(k, _)| node(k).is_some_and(|d| d["ring"].as_u64().unwrap_or(99) < ring as u64)).map(|(k, v)| points(k, v.as_i64().unwrap_or(0))).sum();
+        ensure!(before >= [0, 0, 5, 15, 30, 45][ring.min(5)], "Chưa đủ điểm vòng Tâm Pháp trước.");
+        if let Some(req) = def["req"].as_array() { ensure!(req.iter().all(|v| v.as_str().is_some_and(&positive)), "Thiếu nút Tâm Pháp tiên quyết."); }
+        if let Some(any) = def["any"].as_array() { ensure!(any.iter().any(|v| v.as_str().is_some_and(&positive)), "Thiếu nhánh Tâm Pháp tiên quyết."); }
+        if let Some(bridge) = def["bridge"].as_array() {
+            for branch in bridge {
+                let spent: i64 = page.iter().filter(|(k,_)| node(k).is_some_and(|v| v["branch"] == *branch)).map(|(k,v)| points(k,v.as_i64().unwrap_or(0))).sum();
+                ensure!(spent >= 12, "Cầu nối cần 12 điểm ở mỗi nhánh.");
+            }
+        }
+        if def["kind"] == "key" { keys += 1; }
+        if def["kind"] == "core" {
+            let i = id.strip_prefix("core").and_then(|s| s.parse::<usize>().ok()).context("Lõi Tâm Pháp không hợp lệ.")?;
+            let skill = ids.get(i).and_then(|id| state.skills_catalog.get(id)).context("Phái chưa có lõi kỹ năng này.")?;
+            let required = [0, 1, 5, 10, 15, 20][lv as usize];
+            let cap = 1 + ch["realm"].as_i64().unwrap_or(0) * 2;
+            ensure!(character_level(ch) >= skill["unlock"].as_i64().unwrap_or(0) && required <= cap.min(skill["maxLevel"].as_i64().unwrap_or(20)), "Chưa đủ cấp/cảnh giới để luyện lõi.");
+        }
+    }
+    ensure!(keys <= 1, "Chỉ được chọn một Đạo Tâm Pháp."); Ok(())
+}
+fn sync_passives(state: &AppState, ch: &mut Value) {
+    let i = ch["tamPhap"]["cur"].as_u64().unwrap_or(0) as usize;
+    let page = ch["tamPhap"]["pages"][i].clone();
+    object(&mut ch["skills"]);
+    for (i, id) in passive_ids(state, ch).into_iter().enumerate() {
+        let lv = page[format!("core{i}")].as_u64().unwrap_or(0).min(5) as usize;
+        if lv > 0 { ch["skills"][&id] = json!([0, 1, 5, 10, 15, 20][lv]); } else { ch["skills"].as_object_mut().unwrap().remove(&id); }
+    }
+}
+fn tp(state: &AppState, ch: &mut Value, msg: &str, data: &Value, now: i64) -> anyhow::Result<()> {
+    if !ch["tamPhap"].is_object() { ch["tamPhap"] = json!({"pages":[{}],"cur":0,"free":true}); }
+    let mut tp = ch["tamPhap"].clone();
+    let cur = tp["cur"].as_u64().unwrap_or(0) as usize;
+    ensure!(tp["pages"].as_array().is_some_and(|v| !v.is_empty() && v.len()<=3) && tp["pages"].get(cur).is_some(), "Dữ liệu trang Tâm Pháp không hợp lệ.");
+    let mut page = tp["pages"][cur].clone();
+    match msg {
+        "tpApply" => {
+            let add = data["add"].as_object().filter(|v| !v.is_empty() && v.len() <= 43).context("Điểm Tâm Pháp không hợp lệ.")?;
+            for (id, value) in add {
+                let amount = value.as_i64().filter(|n| (1..=40).contains(n)).context("Điểm Tâm Pháp không hợp lệ.")?;
+                ensure!(node(id).is_some(), "Nút Tâm Pháp không hợp lệ.");
+                page[id] = json!(page[id].as_i64().unwrap_or(0) + amount);
+            }
+            validate_page(state,ch,&page)?; tp["pages"][cur]=page;
+        }
+        "tpRefund" => {
+            let id = data["id"].as_str().context("Nút Tâm Pháp không hợp lệ.")?;
+            let lv = page[id].as_i64().filter(|n| *n>0).context("Chưa học nút Tâm Pháp này.")?;
+            if lv == 1 { page.as_object_mut().unwrap().remove(id); } else { page[id] = json!(lv-1); }
+            validate_page(state,ch,&page)?;
+            pay_cost(ch, 5_000, &[])?; tp["pages"][cur]=page;
+        }
+        "tpReset" => {
+            ensure!(page.as_object().is_some_and(|p| !p.is_empty()), "Trang Tâm Pháp đang trống.");
+            if tp["free"] == true { tp["free"] = json!(false); } else { pay_cost(ch,0,&[("tayTamDan",1)])?; }
+            tp["pages"][cur] = json!({});
+        }
+        "tpBuyPage" => {
+            let count = tp["pages"].as_array().unwrap().len(); ensure!(count<3,"Đã mở đủ ba trang Tâm Pháp.");
+            wallet(ch,[0,300,600][count])?; tp["pages"].as_array_mut().unwrap().push(json!({}));
+        }
+        "tpPage" => {
+            let i = data["i"].as_u64().context("Trang Tâm Pháp không hợp lệ.")? as usize;
+            ensure!(tp["pages"].get(i).is_some() && i!=cur,"Trang Tâm Pháp không hợp lệ.");
+            ensure!(now>=tp["swapAt"].as_i64().unwrap_or(0)+30_000,"Hãy chờ 30 giây để đổi trang Tâm Pháp.");
+            validate_page(state,ch,&tp["pages"][i])?; tp["cur"]=json!(i); tp["swapAt"]=json!(now);
+        }
+        _=>unreachable!(),
+    }
+    ch["tamPhap"] = tp; sync_passives(state,ch); Ok(())
+}
+
+pub(super) fn action(state: &AppState, ch: &mut Value, msg: &str, data: &Value, day: &str, now: i64, draw: &mut dyn FnMut()->f64) -> anyhow::Result<bool> {
+    if !handles(msg) { return Ok(false); }
+    // All callers mutate an isolated persisted candidate. Keep direct helpers atomic too.
+    let mut next = ch.clone();
+    action_inner(state,&mut next,msg,data,day,now,draw)?;
+    *ch=next; Ok(true)
+}
+fn action_inner(state:&AppState,ch:&mut Value,msg:&str,data:&Value,day:&str,now:i64,draw:&mut dyn FnMut()->f64)->anyhow::Result<()> {
+    let level = character_level(ch);
+    if msg.starts_with("tp") { return tp(state,ch,msg,data,now); }
+    match msg {
+        "lkStart" => {
+            ensure!(level>=72,"Lôi Kiếp mở từ cấp 72."); ensure!(ch["trial"].is_null(),"Đang ở một thử luyện.");
+            object(&mut ch["lk"]);
+            if ch["lk"]["free"] != day { ch["lk"]["free"]=json!(day); } else { pay_cost(ch,0,&[("danLoiPhu",1)])?; }
+            let cleared = ch["lk"]["n"].as_i64().unwrap_or(0).clamp(0,81);
+            let cap = [8,8,8,9,9,9,10,10,10].iter().filter(|r| ch["realm"].as_i64().unwrap_or(0)>=**r).count() as i64 * 9;
+            let k = if cleared>=81 || cleared>=cap { (cleared-1).max(0) } else { cleared };
+            let secs = [60,64,68,72,76,80,84,88,96][(k%9) as usize];
+            ch["trial"] = json!({"lk":true,"k":k,"at":now,"ends":now+secs*1000,"next":now+3000,"map":ch["map"],"lastTick":now,"practice":cleared>=81||cleared>=cap,"maxHp":ch["stats"]["maxHp"]});
+            ch["action"]=json!("tribulation");
+        }
+        "lkQuit" => { ensure!(ch["trial"]["lk"]==true,"Không ở trong Lôi Kiếp."); ch["trial"]=Value::Null; ch["action"]=json!(""); }
+        "lkTemper" => {
+            ensure!(level>=72,"Lôi Kiếp mở từ cấp 72."); let amount=n(data,"n",100)?;
+            let old=ch["lk"]["tl"].as_i64().unwrap_or(0); ensure!((0..=100_000).contains(&old),"Cấp Lôi Thể không hợp lệ.");
+            let tuy=(old..old+amount).map(|r|5+r/4).sum(); let money=(old..old+amount).map(|r|fee(level,r)).sum();
+            pay_cost(ch,money,&[("loiTuy",tuy)])?; object(&mut ch["lk"]); ch["lk"]["tl"]=json!(old+amount);
+        }
+        "ttDraw" | "ttLight" | "ttLuc" | "ttMelt" => {
+            ensure!(level>=81,"Tinh Tú Đồ mở từ cấp 81."); object(&mut ch["tt"]); object(&mut ch["tt"]["n"]);
+            let total: i64=FORMS.iter().map(|id|ch["tt"]["n"][*id].as_i64().unwrap_or(0).clamp(0,28)).sum();
+            match msg {
+                "ttDraw" => {
+                    let amount=n(data,"n",100)?; let free=data["free"]==true;
+                    if free { ensure!(amount==1 && ch["tt"]["free"]!=day,"Đã dùng lượt Quan Tinh miễn phí hôm nay."); ch["tt"]["free"]=json!(day); }
+                    else { pay_cost(ch,0,&[("quanTinhLenh",amount)])?; }
+                    let mut pity=ch["tt"]["wp"].as_i64().unwrap_or(0).clamp(0,39); let mut got=Vec::new();
+                    for _ in 0..amount {
+                        let r=checked(draw)?*100.; let i=if pity>=39 || r>=97. {3} else if r>=87. {2} else if r>=62. {1} else {0};
+                        pity=if i==3 {0} else {pity+1};
+                        let (dang,tuy)=[(2,0),(5,0),(0,10),(30,30)][i]; grant(state,ch,"tinhDang",dang)?; grant(state,ch,"tinhTuy",tuy)?; got.push(json!(i));
+                    }
+                    ch["tt"]["wp"]=json!(pity); ch["tt"]["lastDraw"]=json!(got);
+                }
+                "ttLight" => {
+                    let ph=data["ph"].as_str().filter(|p|FORMS.contains(p)).context("Tinh tượng không hợp lệ.")?;
+                    let amount=n(data,"k",28)?; let old=ch["tt"]["n"][ph].as_i64().unwrap_or(0);
+                    ensure!(old>=0 && old+amount<=28,"Tinh tượng đã thắp đủ 28 sao.");
+                    let cost=(total..total+amount).map(|v|3+v/8).sum(); pay_cost(ch,0,&[("tinhDang",cost)])?; ch["tt"]["n"][ph]=json!(old+amount);
+                }
+                "ttLuc" => {
+                    let amount=n(data,"n",100)?; let old=ch["tt"]["luc"].as_i64().unwrap_or(0); ensure!((0..=100_000).contains(&old),"Tinh Lực không hợp lệ.");
+                    let gate=if total>=112 {i64::MAX} else {10*FORMS.iter().map(|id|ch["tt"]["n"][*id].as_i64().unwrap_or(0)/4).sum::<i64>()};
+                    ensure!(old+amount<=gate,"Hãy hoàn thành thêm tú tinh để tăng Tinh Lực.");
+                    pay_cost(ch,(old..old+amount).map(|r|fee(level,r)).sum(),&[("tinhTuy",(old..old+amount).map(|r|4+r/4).sum())])?; ch["tt"]["luc"]=json!(old+amount);
+                }
+                "ttMelt" => { ensure!(total==112,"Cần thắp đủ 112 sao trước khi Hóa Tủy."); let amount=n(data,"n",9999)?; pay_cost(ch,0,&[("tinhDang",3*amount)])?; grant(state,ch,"tinhTuy",amount)?; }
+                _=>unreachable!(),
+            }
+        }
+        "dqPick" | "dqSwap" | "dqUp" => {
+            ensure!(level>=90,"Đạo Quả mở từ cấp 90."); object(&mut ch["dq"]); if !ch["dq"]["pick"].is_array() {ch["dq"]["pick"]=json!([]);}
+            match msg {
+                "dqPick" => {
+                    let i=data["i"].as_u64().context("Quả Đạo không hợp lệ.")? as usize; let branch=data["b"].as_str().filter(|s|["sat","ho","hoa"].contains(s)).context("Nhánh Đạo Quả không hợp lệ.")?;
+                    ensure!(i==ch["dq"]["pick"].as_array().unwrap().len() && i<((level-89).clamp(0,9) as usize),"Hãy chọn Đạo Quả theo thứ tự mở khóa."); ch["dq"]["pick"].as_array_mut().unwrap().push(json!(branch));
+                }
+                "dqSwap" => {
+                    let picks=data["picks"].as_array().context("Nhánh Đạo Quả không hợp lệ.")?;
+                    ensure!(!picks.is_empty() && picks.len()==ch["dq"]["pick"].as_array().unwrap().len() && picks.iter().all(|s|s.as_str().is_some_and(|s|["sat","ho","hoa"].contains(&s))) && *picks!=*ch["dq"]["pick"].as_array().unwrap(),"Nhánh Đạo Quả không hợp lệ.");
+                    if ch["dq"]["free"]!=day {ch["dq"]["free"]=json!(day);} else {pay_cost(ch,0,&[("hoanQuaDan",1)])?;} ch["dq"]["pick"]=json!(picks);
+                }
+                "dqUp" => {
+                    ensure!(!ch["dq"]["pick"].as_array().unwrap().is_empty(),"Hãy chọn Đạo Quả trước.");
+                    let amount=n(data,"n",100)?; let old=ch["dq"]["vi"].as_i64().unwrap_or(0); ensure!((0..=100_000).contains(&old),"Quả Vị không hợp lệ.");
+                    let need=(old..old+amount).map(|r|4+r/4).sum::<i64>(); let owned=ch["dq"]["dn"].as_i64().unwrap_or(0).max(0); let used=owned.min(need);
+                    pay_cost(ch,(old..old+amount).map(|r|fee(level,r)).sum(),&[("daoNguyenDan",need-used)])?; ch["dq"]["dn"]=json!(owned-used); ch["dq"]["vi"]=json!(old+amount);
+                }
+                _=>unreachable!(),
+            }
+        }
+        "legendPick" | "legendUp" => {
+            ensure!(level>=18,"Truyền Thuyết mở từ cấp 18.");
+            let id=if msg=="legendPick" {data["id"].as_str().unwrap_or("")} else {ch["legend"]["pick"].as_str().unwrap_or("")}.to_owned();
+            let (_,token,realm)=LEGENDS.iter().find(|row|row.0==id).context("Truyền Thuyết không hợp lệ.")?;
+            ensure!(ch["realm"].as_i64().unwrap_or(0)>=*realm,"Chưa đủ cảnh giới lĩnh ngộ Truyền Thuyết.");
+            let old=ch["legend"]["lv"][&id].as_i64().unwrap_or(0);
+            if msg=="legendPick" {
+                ensure!(ch["legend"]["pick"]!=id,"Đang dùng Truyền Thuyết này.");
+                ensure!(ch["legend"]["pick"].is_null() || now>=ch["legend"]["at"].as_i64().unwrap_or(0)+86_400_000,"Chỉ đổi Truyền Thuyết sau 24 giờ.");
+                object(&mut ch["legend"]); object(&mut ch["legend"]["lv"]); ch["legend"]["pick"]=json!(id); ch["legend"]["at"]=json!(now); ch["legend"]["lv"][&id]=json!(old.max(1));
+            } else {
+                let cap=[2,3,4,5].iter().filter(|r|ch["realm"].as_i64().unwrap_or(0)>=**r).count() as i64;
+                ensure!(old>=1 && old<cap.min(4),"Truyền Thuyết đạt giới hạn cảnh giới.");
+                let mut remaining=[0,30,60,100][old as usize]; let exact=owned_material(ch,token).min(remaining); pay_cost(ch,0,&[(token,exact)])?; remaining-=exact;
+                let mut other:Vec<_>=LEGENDS.iter().filter(|r|r.1!=*token).collect(); other.sort_by_key(|r|std::cmp::Reverse(owned_material(ch,r.1)));
+                for row in other {let take=(owned_material(ch,row.1)/2).min(remaining); if take>0 {pay_cost(ch,0,&[(row.1,take*2)])?;remaining-=take;}}
+                ensure!(remaining==0,"Không đủ Hồn Ấn Truyền Thuyết."); ch["legend"]["lv"][&id]=json!(old+1);
+            }
+            object(&mut ch["skills"]);
+            for (skill,_,_) in LEGENDS {ch["skills"].as_object_mut().unwrap().remove(skill);}
+            ch["skills"][&id]=ch["legend"]["lv"][&id].clone();
+        }
+        _=>unreachable!(),
+    } Ok(())
+}
+
+pub(super) fn modifiers(ch:&Value)->HashMap<String,f64> {
+    let mut sum=HashMap::new();
+    let cleared=ch["lk"]["n"].as_i64().unwrap_or(0).clamp(0,81) as f64;
+    add_modifiers(&mut sum,&json!({"maxHpPct":0.0019,"effRes":0.0007,"critDmgRes":0.0007}),cleared);
+    add_modifiers(&mut sum,&json!({"maxHpPct":0.0039,"effRes":0.0014,"critDmgRes":0.0024}),(cleared/9.).floor());
+    add_modifiers(&mut sum,&json!({"maxHpPct":0.00072,"effRes":0.00027,"critDmgRes":0.00027}),ch["lk"]["tl"].as_i64().unwrap_or(0).clamp(0,100_000) as f64);
+    let mut full=0;
+    for (id,per,bonus) in [
+        ("thanhLong",json!({"patkPct":0.00045,"matkPct":0.00045}),json!({"patkPct":0.007,"matkPct":0.007})),
+        ("huyenVu",json!({"maxHpPct":0.0015,"defPct":0.0009,"resPct":0.0009}),json!({"maxHpPct":0.009,"dmgTakenPct":-0.009})),
+        ("bachHo",json!({"critDmg":0.00125}),json!({"crit":0.009})),
+        ("chuTuoc",json!({"dmgPct":0.0004}),json!({"pen":0.013})),
+    ] {let n=ch["tt"]["n"][id].as_i64().unwrap_or(0).clamp(0,28);add_modifiers(&mut sum,&per,n as f64);if n==28 {full+=1;add_modifiers(&mut sum,&bonus,1.);}}
+    let luc=ch["tt"]["luc"].as_i64().unwrap_or(0).clamp(0,100_000) as f64;
+    add_modifiers(&mut sum,&json!({"maxHpPct":0.00025,"patkPct":0.00025,"matkPct":0.00025,"defPct":0.00025,"resPct":0.00025}),luc+if full==4 {10.}else{0.});
+    let picks=ch["dq"]["pick"].as_array().cloned().unwrap_or_default(); let vi=ch["dq"]["vi"].as_i64().unwrap_or(0).clamp(0,100_000) as f64;
+    for (i,branch) in picks.iter().take(9).enumerate() {
+        let (base,per)=match branch.as_str().unwrap_or("") {
+            "sat"=>(json!({"patkPct":0.0028,"matkPct":0.0028,"critDmg":0.0026}),json!({"patkPct":0.00019,"matkPct":0.00019,"dmgPct":0.00006})),
+            "ho"=>(json!({"maxHpPct":0.009,"defPct":0.006,"resPct":0.006,"critRes":0.002}),json!({"maxHpPct":0.00086,"defPct":0.00046,"resPct":0.00046})),
+            "hoa"=>(json!({"cdr":0.002,"healPct":0.006,"patkPct":0.0015,"matkPct":0.0015,"maxHpPct":0.003}),json!({"patkPct":0.0001,"matkPct":0.0001,"maxHpPct":0.0004,"healPct":0.00025})),
+            _=>continue,
+        };
+        add_modifiers(&mut sum,&base,[1.,1.,1.5,1.,1.,1.5,1.,1.,2.][i]);
+        add_modifiers(&mut sum,&per,vi/picks.len().max(1) as f64);
+        let hp=ch["hp"].as_f64().unwrap_or(1.)/ch["stats"]["maxHp"].as_f64().unwrap_or(1.).max(1.);
+        if [2,5,8].contains(&i) {match branch.as_str().unwrap_or("") {"sat" if hp>=0.9=>add_modifiers(&mut sum,&json!({"dmgPct":0.0035}),1.),"ho" if hp<0.5=>add_modifiers(&mut sum,&json!({"dmgTakenPct":-0.01}),1.),"hoa"=>add_modifiers(&mut sum,&json!({"speedPct":0.01,"healOut":0.01}),1.),_=>{}}}
+    }
+    let cur=ch["tamPhap"]["cur"].as_u64().unwrap_or(0) as usize;
+    if let Some(page)=ch["tamPhap"]["pages"][cur].as_object() {for (id,value) in page {if let Some(def)=node(id) {let lv=value.as_i64().unwrap_or(0).clamp(0,def["max"].as_i64().unwrap_or(0));if lv<=0 {continue;} add_modifiers(&mut sum,&def["per"],lv as f64); if def["lowHp"]!=true || ch["hp"].as_f64().unwrap_or(1.)<ch["stats"]["maxHp"].as_f64().unwrap_or(1.)*0.5 {add_modifiers(&mut sum,&def["mods"],1.);}}}}
+    if let Some(atk)=sum.remove("atkPct") {*sum.entry("patkPct".into()).or_default()+=atk;*sum.entry("matkPct".into()).or_default()+=atk;}
+    sum
+}
+
+/// Only real hits call this helper. A one-second server cooldown blocks
+/// multi-hit / target-count farming; no energy is banked during a form.
+pub(crate) fn gain_combat_energy(ch:&mut Value,now:i64) {
+    if now<ch["svEnergyHitAt"].as_i64().unwrap_or(0)+1000 || ch["svPhapTuong"]["until"].as_i64().unwrap_or(0)>now {return;}
+    ch["svEnergyHitAt"]=json!(now);
+    object(&mut ch["tuLuyen"]);
+    if character_level(ch)>=18 {ch["tuLuyen"]["cn"]=json!((ch["tuLuyen"]["cn"].as_i64().unwrap_or(0)+1).min(100_000));}
+    if ch["tuLuyen"]["nt"]["lv"].as_i64().unwrap_or(0)>0 {ch["thanLuc"]=json!((ch["thanLuc"].as_i64().unwrap_or(0)+4).min(100));}
+}
+
+/// Runs under the world's existing character lock and save schedule.
+pub(crate) fn tick(state:&AppState,room:&mut MapRoom,characters:&mut HashMap<u64,Value>,now:i64) {
+    let mut packets=Vec::new();
+    for player in room.players.values_mut().filter(|p|p.account_id>0) {
+        let Some(ch)=characters.get_mut(&player.account_id) else {continue;};
+        let last=ch["svEnergyTickAt"].as_i64().unwrap_or(now); let secs=((now-last)/1000).clamp(0,2);
+        if secs>0 || ch["svEnergyTickAt"].is_null() {ch["svEnergyTickAt"]=json!(now);}
+        if secs>0 && player.hp>0 && player.dead_at==0 && player.meditate && character_level(ch)>=18 {
+            object(&mut ch["tuLuyen"]);ch["tuLuyen"]["cn"]=json!((ch["tuLuyen"]["cn"].as_i64().unwrap_or(0)+secs).min(100_000));
+            if ch["tuLuyen"]["nt"]["lv"].as_i64().unwrap_or(0)>0 && ch["svPhapTuong"]["until"].as_i64().unwrap_or(0)<=now {ch["thanLuc"]=json!((ch["thanLuc"].as_i64().unwrap_or(0)+secs).min(100));}
+        }
+        if character_level(ch)>=90 && secs>0 {
+            let current=ch["tuVi"].as_i64().unwrap_or(0); let prior=ch["svDqTuVi"].as_i64().unwrap_or(current); ch["svDqTuVi"]=json!(current);
+            let req=ch["tuViReq"].as_i64().unwrap_or(i64::MAX);
+            if current>=req && req>0 {
+                object(&mut ch["dq"]); let today=(chrono::DateTime::from_timestamp_millis(now).unwrap_or_else(chrono::Utc::now)+chrono::Duration::hours(7)).format("%Y-%m-%d").to_string();
+                if ch["dq"]["day"]!=today {ch["dq"]["day"]=json!(today);ch["dq"]["got"]=json!(0);}
+                let tv=(ch["dq"]["tv"].as_i64().unwrap_or(0)+(current-prior).max(0)).min(5_600_000);let got=ch["dq"]["got"].as_i64().unwrap_or(0).clamp(0,8);let earned=(tv/100_000).min(8-got);
+                ch["dq"]["tv"]=json!(tv-earned*100_000);ch["dq"]["got"]=json!(got+earned);ch["dq"]["dn"]=json!(ch["dq"]["dn"].as_i64().unwrap_or(0)+earned);
+            }
+        }
+        if ch["trial"]["lk"]!=true {continue;}
+        let mut trial=ch["trial"].clone();
+        if player.hp<=0 || player.dead_at>0 || trial["map"]!=room.map_id || now-trial["lastTick"].as_i64().unwrap_or(now)>5000 {
+            ch["trial"]=Value::Null;ch["action"]=json!("");send_room_msg(&player.tx,"me",json!({"trial":null,"action":""}));continue;
+        }
+        trial["lastTick"]=json!(now);
+        if now>=trial["ends"].as_i64().unwrap_or(i64::MAX) {
+            let practice=trial["practice"]==true; let k=trial["k"].as_i64().unwrap_or(0).clamp(0,80);
+            let mut won=ch.clone();
+            if grant(state,&mut won,"loiTuy",if practice {6}else{10}).is_ok() {
+                object(&mut won["lk"]);if !practice {won["lk"]["n"]=json!((k+1).max(won["lk"]["n"].as_i64().unwrap_or(0)));}
+                won["trial"]=Value::Null;won["action"]=json!("");*ch=won;state.recalculate_character_stats(ch);send_room_msg(&player.tx,"me",ch.clone());
+            }
+            continue;
+        }
+        if trial["hitAt"].as_i64().is_some_and(|at|now>=at) {
+            let x=trial["x"].as_f64().unwrap_or(player.x);let y=trial["y"].as_f64().unwrap_or(player.y);
+            if (player.x-x).hypot(player.y-y)<=1.3 {
+                let k=trial["k"].as_u64().unwrap_or(0).min(80) as usize;
+                let resist=(ch["lk"]["tl"].as_i64().unwrap_or(0).max(0) as f64*0.0015).min(0.4);
+                let damage=(player.max_hp.max(1) as f64*[0.28,0.29,0.30,0.31,0.32,0.33,0.34,0.35,0.37][k%9]*(1.-resist)).round() as i64;
+                player.hp=(player.hp-damage.max(1)).max(0);ch["hp"]=json!(player.hp);
+                if player.hp==0 {player.dead_at=now;player.action="dead".into();ch["trial"]=Value::Null;ch["action"]=json!("dead");send_room_msg(&player.tx,"me",ch.clone());continue;}
+            }
+            trial.as_object_mut().unwrap().remove("hitAt");
+        }
+        if now>=trial["next"].as_i64().unwrap_or(i64::MAX) {
+            trial["x"]=json!(player.x);trial["y"]=json!(player.y);trial["hitAt"]=json!(now+1300);trial["next"]=json!(now+7000);
+            packets.push(json!({"_op":"msg","type":"fx","data":{"kind":"telegraph","x":player.x,"y":player.y,"radius":1.3,"durationMs":1300,"color":11163135,"owner":player.session_id}}));
+        }
+        ch["trial"]=trial;send_room_msg(&player.tx,"me",json!({"trial":ch["trial"],"hp":player.hp,"tuLuyen":ch["tuLuyen"],"thanLuc":ch["thanLuc"]}));
+    }
+    for packet in packets {broadcast_room_packet(room,&packet);}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn character()->Value {json!({"realm":10,"layer":9,"sect":"thaiHu","linhThach":1_000_000_000,"wallet":{"ngoc":2000},"inventory":[],"equipment":{},"stats":{"maxHp":1000},"hp":1000,"tuLuyen":{},"skills":{},"map":"lacPhong"})}
+    #[test] fn constellation_pity_and_resources_are_real_and_atomic() {
+        let state=crate::state::test_support::state();let mut ch=character();ch["tt"]=json!({"wp":39});
+        action(&state,&mut ch,"ttDraw",&json!({"n":1,"free":true}),"2026-11-27",100_000,&mut ||0.).unwrap();
+        assert_eq!(ch["tt"]["wp"],0);assert_eq!(owned_material(&ch,"tinhDang"),30);assert_eq!(owned_material(&ch,"tinhTuy"),30);
+        let before=ch.clone();assert!(action(&state,&mut ch,"ttDraw",&json!({"n":1,"free":true}),"2026-11-27",100_000,&mut ||0.).is_err());assert_eq!(ch,before);
+        action(&state,&mut ch,"ttLight",&json!({"ph":"thanhLong","k":4}),"2026-11-27",100_000,&mut ||0.).unwrap();assert_eq!(ch["tt"]["n"]["thanhLong"],4);assert_eq!(owned_material(&ch,"tinhDang"),18);
+        action(&state,&mut ch,"ttLuc",&json!({"n":1}),"2026-11-27",100_000,&mut ||0.).unwrap();assert_eq!(owned_material(&ch,"tinhTuy"),26);assert!(modifiers(&ch)["patkPct"]>0.);
+    }
+    #[test] fn tam_phap_checks_whole_tree_refunds_and_active_page() {
+        let state=crate::state::test_support::state();let mut ch=character();
+        action(&state,&mut ch,"tpApply",&json!({"add":{"satY":8,"baoTam":8,"cuongKich":8}}),"d",100_000,&mut ||0.).unwrap();assert_eq!(modifiers(&ch)["patkPct"],0.048);
+        let before=ch.clone();assert!(action(&state,&mut ch,"tpRefund",&json!({"id":"satY"}),"d",100_000,&mut ||0.).is_ok());
+        ch=before.clone();ch["tamPhap"]["pages"][0]["satY"]=json!(1);let before=ch.clone();assert!(action(&state,&mut ch,"tpRefund",&json!({"id":"satY"}),"d",100_000,&mut ||0.).is_err());assert_eq!(ch,before);
+        action(&state,&mut ch,"tpBuyPage",&json!({}),"d",100_000,&mut ||0.).unwrap();action(&state,&mut ch,"tpPage",&json!({"i":1}),"d",100_000,&mut ||0.).unwrap();assert_eq!(modifiers(&ch).get("patkPct").copied().unwrap_or(0.),0.);assert_eq!(ch["wallet"]["ngoc"],1700);
+    }
+    #[test] fn dao_qua_and_legend_validate_gates_and_spend_owned_materials() {
+        let state=crate::state::test_support::state();let mut ch=character();
+        action(&state,&mut ch,"dqPick",&json!({"i":0,"b":"sat"}),"d",100_000,&mut ||0.).unwrap();ch["dq"]["dn"]=json!(4);
+        action(&state,&mut ch,"dqUp",&json!({}),"d",100_000,&mut ||0.).unwrap();assert_eq!(ch["dq"]["vi"],1);assert_eq!(ch["dq"]["dn"],0);
+        action(&state,&mut ch,"legendPick",&json!({"id":"lg_lyMoUyen"}),"d",100_000,&mut ||0.).unwrap();assert_eq!(ch["skills"]["lg_lyMoUyen"],1);
+        grant(&state,&mut ch,"honAnLyMoUyen",30).unwrap();action(&state,&mut ch,"legendUp",&json!({}),"d",100_000,&mut ||0.).unwrap();assert_eq!(ch["legend"]["lv"]["lg_lyMoUyen"],2);assert_eq!(owned_material(&ch,"honAnLyMoUyen"),0);
+        let before=ch.clone();assert!(action(&state,&mut ch,"legendPick",&json!({"id":"lg_vuongLam"}),"d",100_001,&mut ||0.).is_err());assert_eq!(ch,before);
+    }
+    #[test] fn combat_energy_has_real_source_cap_and_hit_cooldown() {
+        let mut ch=character();ch["tuLuyen"]["nt"]=json!({"lv":1});gain_combat_energy(&mut ch,10_000);gain_combat_energy(&mut ch,10_001);assert_eq!(ch["thanLuc"],4);assert_eq!(ch["tuLuyen"]["cn"],1);
+        for i in 1..40 {gain_combat_energy(&mut ch,10_000+i*1000);}assert_eq!(ch["thanLuc"],100);
+    }
+}

@@ -1,0 +1,382 @@
+{
+  "source": "Public maps.js kc/Cu, Oc/bl and go tier-income; extracted 2026-11-27",
+  "pools": {
+    "extra/0": [
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "cdr",
+        2.5
+      ],
+      [
+        "patk",
+        2
+      ],
+      [
+        "matk",
+        2
+      ],
+      [
+        "healPct",
+        2
+      ],
+      [
+        "reflect",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "critDmg",
+        2
+      ],
+      [
+        "maxHp",
+        1.5
+      ]
+    ],
+    "extra/1": [
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "cdr",
+        2.5
+      ],
+      [
+        "patk",
+        2
+      ],
+      [
+        "matk",
+        2
+      ],
+      [
+        "healPct",
+        2
+      ],
+      [
+        "reflect",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "critDmg",
+        2
+      ],
+      [
+        "maxHp",
+        1.5
+      ],
+      [
+        "elemAtk",
+        2
+      ],
+      [
+        "dotPct",
+        2
+      ]
+    ],
+    "extra/2": [
+      [
+        "maxHp",
+        3
+      ],
+      [
+        "canCot",
+        3
+      ],
+      [
+        "hpRegen",
+        2
+      ],
+      [
+        "maxHpPct",
+        2
+      ],
+      [
+        "def",
+        1
+      ],
+      [
+        "dodge",
+        1
+      ],
+      [
+        "res",
+        1
+      ]
+    ],
+    "extra/3": [
+      [
+        "res",
+        3
+      ],
+      [
+        "maxMp",
+        3
+      ],
+      [
+        "mpRegen",
+        2
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "healPct",
+        1
+      ]
+    ],
+    "extra/4": [
+      [
+        "res",
+        3
+      ],
+      [
+        "maxMp",
+        3
+      ],
+      [
+        "mpRegen",
+        2
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "healPct",
+        1
+      ],
+      [
+        "elemRes",
+        1
+      ],
+      [
+        "effRes",
+        1
+      ]
+    ]
+  },
+  "aliases": {
+    "robe/low": "robe/low",
+    "robe/high": "robe/high",
+    "belt/low": "belt/low",
+    "belt/high": "belt/high",
+    "boots/low": "boots/low",
+    "boots/high": "boots/high",
+    "pendant/low": "pendant/low",
+    "pendant/high": "pendant/high",
+    "artifact/low": "extra/0",
+    "artifact/high": "extra/1",
+    "wrist/low": "wrist/low",
+    "wrist/high": "wrist/high",
+    "ring/low": "ring/low",
+    "ring/high": "ring/high",
+    "head/low": "extra/2",
+    "head/high": "extra/2",
+    "earring/low": "extra/3",
+    "earring/high": "extra/4",
+    "unknown/low": "extra/0",
+    "unknown/high": "extra/1"
+  },
+  "bases": {
+    "1": {
+      "reflect": 0.02,
+      "elemAtk": 0.008,
+      "dotPct": 0.02,
+      "elemRes": 0.008,
+      "effRes": 0.012
+    },
+    "2": {
+      "reflect": 0.027000000000000003,
+      "elemAtk": 0.0108,
+      "dotPct": 0.027000000000000003,
+      "elemRes": 0.0108,
+      "effRes": 0.016200000000000003
+    },
+    "3": {
+      "reflect": 0.034,
+      "elemAtk": 0.0136,
+      "dotPct": 0.034,
+      "elemRes": 0.0136,
+      "effRes": 0.0204
+    },
+    "4": {
+      "reflect": 0.040999999999999995,
+      "elemAtk": 0.016399999999999998,
+      "dotPct": 0.040999999999999995,
+      "elemRes": 0.016399999999999998,
+      "effRes": 0.024599999999999997
+    },
+    "5": {
+      "reflect": 0.048,
+      "elemAtk": 0.0192,
+      "dotPct": 0.048,
+      "elemRes": 0.0192,
+      "effRes": 0.0288
+    },
+    "6": {
+      "reflect": 0.055,
+      "elemAtk": 0.022,
+      "dotPct": 0.055,
+      "elemRes": 0.022,
+      "effRes": 0.033
+    },
+    "7": {
+      "reflect": 0.06199999999999999,
+      "elemAtk": 0.0248,
+      "dotPct": 0.06199999999999999,
+      "elemRes": 0.0248,
+      "effRes": 0.0372
+    },
+    "8": {
+      "reflect": 0.06899999999999999,
+      "elemAtk": 0.0276,
+      "dotPct": 0.06899999999999999,
+      "elemRes": 0.0276,
+      "effRes": 0.0414
+    },
+    "9": {
+      "reflect": 0.076,
+      "elemAtk": 0.0304,
+      "dotPct": 0.076,
+      "elemRes": 0.0304,
+      "effRes": 0.0456
+    },
+    "10": {
+      "reflect": 0.083,
+      "elemAtk": 0.0332,
+      "dotPct": 0.083,
+      "elemRes": 0.0332,
+      "effRes": 0.049800000000000004
+    },
+    "11": {
+      "reflect": 0.09,
+      "elemAtk": 0.036000000000000004,
+      "dotPct": 0.09,
+      "elemRes": 0.036000000000000004,
+      "effRes": 0.054
+    },
+    "12": {
+      "reflect": 0.09699999999999999,
+      "elemAtk": 0.0388,
+      "dotPct": 0.09699999999999999,
+      "elemRes": 0.0388,
+      "effRes": 0.058199999999999995
+    },
+    "13": {
+      "reflect": 0.10399999999999998,
+      "elemAtk": 0.0416,
+      "dotPct": 0.10399999999999998,
+      "elemRes": 0.0416,
+      "effRes": 0.06239999999999999
+    },
+    "14": {
+      "reflect": 0.111,
+      "elemAtk": 0.0444,
+      "dotPct": 0.111,
+      "elemRes": 0.0444,
+      "effRes": 0.06659999999999999
+    },
+    "15": {
+      "reflect": 0.118,
+      "elemAtk": 0.0472,
+      "dotPct": 0.118,
+      "elemRes": 0.0472,
+      "effRes": 0.0708
+    },
+    "16": {
+      "reflect": 0.125,
+      "elemAtk": 0.05,
+      "dotPct": 0.125,
+      "elemRes": 0.05,
+      "effRes": 0.075
+    },
+    "17": {
+      "reflect": 0.132,
+      "elemAtk": 0.0528,
+      "dotPct": 0.132,
+      "elemRes": 0.0528,
+      "effRes": 0.07919999999999999
+    },
+    "18": {
+      "reflect": 0.13899999999999998,
+      "elemAtk": 0.0556,
+      "dotPct": 0.13899999999999998,
+      "elemRes": 0.0556,
+      "effRes": 0.08339999999999999
+    },
+    "19": {
+      "reflect": 0.146,
+      "elemAtk": 0.0584,
+      "dotPct": 0.146,
+      "elemRes": 0.0584,
+      "effRes": 0.0876
+    },
+    "20": {
+      "reflect": 0.153,
+      "elemAtk": 0.0612,
+      "dotPct": 0.153,
+      "elemRes": 0.0612,
+      "effRes": 0.09179999999999999
+    },
+    "21": {
+      "reflect": 0.16,
+      "elemAtk": 0.064,
+      "dotPct": 0.16,
+      "elemRes": 0.064,
+      "effRes": 0.096
+    },
+    "22": {
+      "reflect": 0.167,
+      "elemAtk": 0.0668,
+      "dotPct": 0.167,
+      "elemRes": 0.0668,
+      "effRes": 0.1002
+    },
+    "23": {
+      "reflect": 0.174,
+      "elemAtk": 0.0696,
+      "dotPct": 0.174,
+      "elemRes": 0.0696,
+      "effRes": 0.10439999999999999
+    }
+  },
+  "tierIncome": [
+    5000,
+    15000,
+    27500.000000000004,
+    37500,
+    58712.06874999999,
+    65348.000320468724,
+    80954.71366604706,
+    100288.69487378762,
+    131073.3132950333,
+    162376.85154898075,
+    212220.05094118993,
+    242638.92747721676,
+    253751.75277669748,
+    314353.9264790736,
+    410848.00976590195,
+    508968.64215822006,
+    665201.659817278,
+    824068.2138183092,
+    1077024.1980137394,
+    1334244.1258190412,
+    1743803.7112321244,
+    2160267.0233257143,
+    2823382.6026517362
+  ],
+  "jadePower": 3.5
+}

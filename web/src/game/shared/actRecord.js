@@ -1,0 +1,2 @@
+// Thiên Kiếp Lục — src/game/shared/actRecord.js
+var e={hoangLang:`sum`,vault:`w`,thiDau:`sum`,siege:`sum`,tienMinh:`sum`,thanTuong:`sum`};function t(e,t,n){let r=e.act??={},i=r[t]??={n:0,w:0,best:0,sum:0},a=Number.isFinite(n.score)?Math.max(0,Math.round(n.score)):0;if(i.n++,i.sum+=a,i.best=Math.max(i.best,a),n.win){i.w++;let e=n.sec!==void 0&&Number.isFinite(n.sec)&&n.sec>0?Math.round(n.sec):0;e&&(i.fast=i.fast?Math.min(i.fast,e):e)}return i}var n=(e,t)=>e?.act?.[t]??{n:0,w:0,best:0,sum:0};export{n,t as r,e as t};

@@ -1,0 +1,4732 @@
+{
+  "next_account_id": 14,
+  "accounts": {
+    "mwxwh9if": {
+      "id": 9,
+      "username": "mwxwh9if",
+      "password": "abc12345",
+      "token": "tok_9_59e389b4379f4f87ba69a3d9a5feca58",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795718581882
+    },
+    "gehihi": {
+      "id": 2,
+      "username": "gehihi",
+      "password": "gehihihi",
+      "token": "tok_2_a631b69f74c4449cb7e605869643c5b8",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795707654482
+    },
+    "ewxx5jwe": {
+      "id": 12,
+      "username": "ewxx5jwe",
+      "password": "abc12345",
+      "token": "tok_12_4adb0c526ba64994a52ea76ff5575c96",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795719715095
+    },
+    "twxw7ztq": {
+      "id": 5,
+      "username": "twxw7ztq",
+      "password": "abc12345",
+      "token": "tok_5_36b542cede954a6789cb274c8748a2ca",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795718149481
+    },
+    "cwxwai2ire": {
+      "id": 6,
+      "username": "cwxwai2ire",
+      "password": "abc12345",
+      "token": "tok_6_2e672fdd20bc4331bda89e526ebe0d72",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795718266405
+    },
+    "mwxweqvo": {
+      "id": 8,
+      "username": "mwxweqvo",
+      "password": "abc12345",
+      "token": "tok_8_50e9085c48b649799816305392244d5a",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795718464424
+    },
+    "dwxwza9a": {
+      "id": 10,
+      "username": "dwxwza9a",
+      "password": "abc12345",
+      "token": "tok_10_164055fb703141c48b17014a9d3a4b39",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795719422665
+    },
+    "ewxx7z3a": {
+      "id": 13,
+      "username": "ewxx7z3a",
+      "password": "abc12345",
+      "token": "tok_13_5bf832ecc39c4ec3b805b8f832c3bc34",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795719828091
+    },
+    "cwxx0bh5re": {
+      "id": 11,
+      "username": "cwxx0bh5re",
+      "password": "abc12345",
+      "token": "tok_11_5983340e8ae14931ae6c5b86c48be91b",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795719470896
+    },
+    "daohuu01": {
+      "id": 1,
+      "username": "daohuu01",
+      "password": "123456",
+      "token": "tok_1_870693958dda4504861dfddfc58d9811",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795706587594
+    },
+    "twxvwl04": {
+      "id": 4,
+      "username": "twxvwl04",
+      "password": "abc12345",
+      "token": "tok_4_5d32f83cc64341c9a245dd9b3f72c134",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795717617012
+    },
+    "mwxwcrs6": {
+      "id": 7,
+      "username": "mwxwcrs6",
+      "password": "abc12345",
+      "token": "tok_7_3d6f898ded934f10a92b0cd23421b668",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795718372352
+    },
+    "twxvv609": {
+      "id": 3,
+      "username": "twxvv609",
+      "password": "abc12345",
+      "token": "tok_3_44dbc4d746044ca3ad964e770344b2a6",
+      "banned": false,
+      "ban_reason": null,
+      "created_at": 1795717550954
+    }
+  },
+  "characters": {
+    "13": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": true,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 269,
+      "id": "r-13",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20,
+          "uid": "75072915-6b56-4c4b-a9a5-cbf1675cac4d"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "bf21b964-f783-4812-885c-fd8f605d8707"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "5654e6b9-ea4f-465b-87d8-7846dea9c26f"
+        },
+        {
+          "id": "linhThao",
+          "qty": 4,
+          "uid": "3b62cb02-966e-4378-9c8a-33de902dd580"
+        },
+        {
+          "id": "thuBi",
+          "qty": 1,
+          "uid": "5949e51b-7a51-46f5-837c-e29ac01abd0e"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 8,
+        "need": 50
+      },
+      "linhThach": 5032,
+      "mail": [
+        {
+          "at": 1795719828099,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798311828099,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "bichThao",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Erxx7z3a",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 5008,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe",
+        "bichThao"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 50.5,
+      "y": 64.5
+    },
+    "8": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": false,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 285,
+      "id": "r-8",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20,
+          "uid": "ee65affb-2d68-4643-b9d1-779781ea57c8"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "3f028b3d-49c4-4389-b84b-1c697c4ba7bf"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "a698e436-6e91-40f8-9932-820bd85f5a7d"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 0,
+        "need": 50
+      },
+      "linhThach": 5000,
+      "mail": [
+        {
+          "at": 1795718464437,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798310464437,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "bichThao",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Mvxweqvo",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 0,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe",
+        "bichThao"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 50.5,
+      "y": 64.5
+    },
+    "5": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": false,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 285,
+      "id": "r-5",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20,
+          "uid": "e761ed60-00ff-4a82-a198-0b2cf40fe293"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "8d3ac686-0ae3-4831-84eb-b4d706e54741"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "def4eb9f-afea-429b-8d3f-9dbf97ea4e4f"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 0,
+        "need": 50
+      },
+      "linhThach": 5000,
+      "mail": [
+        {
+          "at": 1795718149501,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798310149501,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "vanKhe",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Kiem7ztq",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 0,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 11.5,
+      "y": 16.5
+    },
+    "2": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 1
+      },
+      "attrFree": 0,
+      "attrPoints": 0,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": false,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 1.0,
+      "chanceWithPill": 1.0,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 249,
+      "id": "r-2",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 10,
+          "uid": "7c22f8e9-e6db-424d-b4fc-1ed7fc096d16"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 10,
+          "uid": "78b515c2-5fbf-4cf7-ae8d-a76a466e517e"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 0,
+        "need": 50
+      },
+      "linhThach": 500,
+      "mail": [
+        {
+          "at": 1795707659732,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798299659732,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "vanKhe",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 90,
+      "name": "VânKhiêm",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 1,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 0,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 0,
+        "ltThuong": 0,
+        "ngoc": 0,
+        "phieu": 0,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 11.5,
+      "y": 16.5
+    },
+    "3": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": false,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 285,
+      "id": "r-3",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20,
+          "uid": "6fa81231-0ba0-43d7-bc7f-872ac4342159"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "e915b098-d001-4e54-8ba1-7ab936312e35"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "acc195fd-7f9c-4b1c-8c9b-f195f6f76943"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 0,
+        "need": 50
+      },
+      "linhThach": 5000,
+      "mail": [
+        {
+          "at": 1795717550988,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798309550988,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "vanKhe",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Kiemv609",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 0,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 11.5,
+      "y": 16.5
+    },
+    "4": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": false,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 285,
+      "id": "r-4",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20,
+          "uid": "356b2096-c052-42dd-a7d5-9b8021bb3470"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "a06a01d4-8b3c-495e-8c07-738952a99f14"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "e9dfd293-1516-46fb-b203-fc852d179e5d"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 0,
+        "need": 50
+      },
+      "linhThach": 5000,
+      "mail": [
+        {
+          "at": 1795717617025,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798309617025,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "vanKhe",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Kiemwl04",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 0,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 11.5,
+      "y": 16.5
+    },
+    "11": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 9,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": true,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.024,
+        "attackSpeed": 1.024,
+        "attrs": {
+          "canCot": 12,
+          "linhThuc": 9,
+          "lucDao": 14,
+          "thanPhap": 12
+        },
+        "cdr": 0,
+        "crit": 0.08,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 23,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.006,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 41,
+        "maxHp": 329,
+        "maxMp": 133,
+        "mpRegen": 2,
+        "patk": 49,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 19,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 185,
+      "id": "r-11",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 25,
+          "uid": "29ec34d4-9d65-445d-b596-c6dbbe4f3d57"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "5c6d0d62-7d7f-45e4-8a7f-5d78aa016614"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "53565c82-038b-4319-9469-1b35d57c9257"
+        },
+        {
+          "id": "thuBi",
+          "qty": 21,
+          "uid": "b932e071-6b72-4e0e-80f1-cc6d65ad0d4f"
+        },
+        {
+          "id": "linhThao",
+          "qty": 25,
+          "uid": "309d0938-1c4e-4b72-85ae-b954cc5db4ff"
+        }
+      ],
+      "layer": 2,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 46,
+        "need": 50
+      },
+      "linhThach": 5184,
+      "mail": [
+        {
+          "at": 1795719470906,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798311470906,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "bichThao",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Ts0bh5re",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 351,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 4,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.024,
+        "attackSpeed": 1.024,
+        "attrs": {
+          "canCot": 12,
+          "linhThuc": 9,
+          "lucDao": 14,
+          "thanPhap": 12
+        },
+        "cdr": 0,
+        "crit": 0.08,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 23,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.006,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 41,
+        "maxHp": 329,
+        "maxMp": 133,
+        "mpRegen": 2,
+        "patk": 49,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 19,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 10196,
+      "tuViNext": 25668,
+      "tuViReq": 25668,
+      "tut": 0,
+      "visited": [
+        "vanKhe",
+        "bichThao"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 50.5,
+      "y": 64.5
+    },
+    "9": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": false,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 285,
+      "id": "r-9",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20,
+          "uid": "344438bc-9b93-4f76-a6a6-4e40221eb9db"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "3bdb22cb-342d-44ec-8ccb-b72e35856d02"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "8fcb56a2-7636-45dc-8745-9c8411fd4e7e"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 0,
+        "need": 50
+      },
+      "linhThach": 5000,
+      "mail": [
+        {
+          "at": 1795718581891,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798310581891,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "bichThao",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Mvxwh9if",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 0,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe",
+        "bichThao"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 50.5,
+      "y": 64.5
+    },
+    "6": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": true,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 239,
+      "id": "r-6",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 21,
+          "uid": "8c06d6b3-f1f4-417e-8d2e-a78087c116c2"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "1c15d7b6-69de-42d9-8109-0a6028d510a7"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "d891df51-4f51-45ea-837e-17106f893efd"
+        },
+        {
+          "id": "thuBi",
+          "qty": 9,
+          "uid": "5872d4f6-23a2-4209-b51e-74fba1ba0698"
+        },
+        {
+          "id": "linhThao",
+          "qty": 10,
+          "uid": "9c86c09e-3708-4dcb-a7d9-bc9e83b4a58b"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 19,
+        "need": 50
+      },
+      "linhThach": 5080,
+      "mail": [
+        {
+          "at": 1795718266424,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798310266424,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "bichThao",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Tsai2ire",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 11894,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe",
+        "bichThao"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 50.5,
+      "y": 64.5
+    },
+    "1": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 1
+      },
+      "attrFree": 0,
+      "attrPoints": 8,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": false,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.027,
+        "attackSpeed": 1.027,
+        "attrs": {
+          "canCot": 14,
+          "linhThuc": 11,
+          "lucDao": 16,
+          "thanPhap": 14
+        },
+        "cdr": 0,
+        "crit": 0.08375,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 27,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00675,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 49,
+        "maxHp": 375,
+        "maxMp": 158,
+        "mpRegen": 2,
+        "patk": 66,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 23,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 1.0,
+      "chanceWithPill": 1.0,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {
+        "weapon": {
+          "id": "wp_thaiHu_1",
+          "plus": 0,
+          "q": 0,
+          "qty": 1,
+          "uid": "1a8c6a49-406a-4bff-bc41-18c47b0cc2a5"
+        }
+      },
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 249,
+      "id": "r-1",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 10,
+          "uid": "9fc7a1e8-7cb0-4f98-a10c-c860ef578b64"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 10,
+          "uid": "cd300205-a042-48b6-b532-3e3d8f73801b"
+        },
+        {
+          "id": "macNgoc",
+          "plus": 0,
+          "q": 0,
+          "qty": 1,
+          "uid": "74ef9384-e731-4a37-a9dd-dfeb0b1a8527"
+        },
+        {
+          "id": "langNha",
+          "qty": 33,
+          "uid": "805cfb57-aa4b-49ef-b546-ec110fe4bdbb"
+        }
+      ],
+      "layer": 3,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 50,
+        "need": 50
+      },
+      "linhThach": 1182,
+      "mail": [
+        {
+          "at": 1795706638651,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798298638651,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "vanKhe",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 90,
+      "name": "MộViễn",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "thuSinh",
+      "originChoiceVersion": 1,
+      "originPending": false,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 431,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "c1_nhapMon": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [
+          "p_tinhLai",
+          "p_huyetLang",
+          "p_suGia"
+        ],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.027,
+        "attackSpeed": 1.027,
+        "attrs": {
+          "canCot": 14,
+          "linhThuc": 11,
+          "lucDao": 16,
+          "thanPhap": 14
+        },
+        "cdr": 0,
+        "crit": 0.08375,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 27,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00675,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 49,
+        "maxHp": 375,
+        "maxMp": 158,
+        "mpRegen": 2,
+        "patk": 66,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 23,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 4927,
+      "tuViNext": 35422,
+      "tuViReq": 35422,
+      "tut": 0,
+      "visited": [
+        "vanKhe",
+        "lacPhong"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 0,
+        "ltThuong": 0,
+        "ngoc": 0,
+        "phieu": 0,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 23.804,
+      "y": 18.254
+    },
+    "12": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": true,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 267,
+      "id": "r-12",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20,
+          "uid": "613cbcba-15ac-4b5f-8129-266ee90326a3"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "8f0cd7ed-a322-4865-b8ad-84a11610a37d"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "0e841a82-47f8-4add-ba23-4d05330a9430"
+        },
+        {
+          "id": "thuBi",
+          "qty": 2,
+          "uid": "07c13dc0-db4f-4fd5-8c52-9bcced79a9da"
+        },
+        {
+          "id": "linhThao",
+          "qty": 4,
+          "uid": "c9dcd4d1-0748-4fc4-92b6-8b6b80629d85"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 8,
+        "need": 50
+      },
+      "linhThach": 5030,
+      "mail": [
+        {
+          "at": 1795719715109,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798311715109,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "bichThao",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Erxx5jwe",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 5008,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe",
+        "bichThao"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 50.5,
+      "y": 64.5
+    },
+    "10": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": true,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 285,
+      "id": "r-10",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20,
+          "uid": "dbf84b2f-d73b-45f0-8736-59d7ed50389b"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "bbf609ee-8cf0-4870-85a8-72ee7f40e393"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "201c0a2d-fe77-466b-8613-84dd82471eca"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 0,
+        "need": 50
+      },
+      "linhThach": 5000,
+      "mail": [
+        {
+          "at": 1795719422680,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798311422680,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "lietThien",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Dexwza9a",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 0,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe",
+        "lietThien"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 34.0,
+      "y": 62.0
+    },
+    "7": {
+      "appearance": {
+        "gender": "nam",
+        "hair": 0,
+        "hairColor": 0,
+        "skin": 0
+      },
+      "attrFree": 0,
+      "attrPoints": 5,
+      "attrs": {
+        "canCot": 0,
+        "linhThuc": 0,
+        "lucDao": 0,
+        "thanPhap": 0
+      },
+      "auto": false,
+      "autoCfg": {
+        "away": true,
+        "buy": true,
+        "buyHp": "hoiKhiDan",
+        "elites": false,
+        "hp": 35,
+        "low": false,
+        "mp": 20,
+        "pill": false,
+        "prio": "near",
+        "pt": true,
+        "radius": 10,
+        "resume": true,
+        "salvage": 0,
+        "sell": 0,
+        "skills": [],
+        "stopFull": false,
+        "wine": false
+      },
+      "avatar": {
+        "on": "",
+        "own": []
+      },
+      "bagExtra": 0,
+      "baseStats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "canBreakthrough": false,
+      "chance": 0.65,
+      "chanceWithPill": 0.65,
+      "characterVersion": 1,
+      "companionCombat": {
+        "cd": {},
+        "hits": 0
+      },
+      "cooldowns": {},
+      "cos": {
+        "on": {},
+        "own": [],
+        "star": {}
+      },
+      "effects": [],
+      "equipment": {},
+      "foes": [],
+      "gearSets": [
+        {},
+        {},
+        {}
+      ],
+      "gearUnlockVersion": 1,
+      "guildTask": {
+        "day": "2026-11-26",
+        "got": 0,
+        "keys": [
+          "tide",
+          "market",
+          "daily"
+        ],
+        "n": [
+          0,
+          0,
+          0
+        ]
+      },
+      "hotbar": [
+        {
+          "id": "th_kiemPhap",
+          "t": "skill"
+        },
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "id": "hoiKhiDan",
+          "t": "item"
+        },
+        {
+          "id": "ngungThanDan",
+          "t": "item"
+        }
+      ],
+      "hp": 285,
+      "id": "r-7",
+      "inventory": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20,
+          "uid": "37b0efbb-16ff-4100-8492-d0041697f6ae"
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20,
+          "uid": "9dcb8796-8497-4d2d-aa10-cb73f0c6a6b8"
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5,
+          "uid": "ad089c67-9ec8-4118-a1a8-a4cb112f760a"
+        }
+      ],
+      "layer": 1,
+      "legacyGearSlots": [],
+      "lichLuyen": {
+        "m": "huyetLang",
+        "n": 0,
+        "need": 50
+      },
+      "linhThach": 5000,
+      "mail": [
+        {
+          "at": 1795718372395,
+          "body": "Chào mừng đạo hữu bước vào Thiên Kiếp Lục! Dùng Ấn Tu Tâm để tu hành và nhận quà tân thủ.",
+          "claimed": false,
+          "expires": 1798310372395,
+          "from": "Hệ thống",
+          "id": "tuTamAn:first",
+          "items": [
+            {
+              "id": "tuTamAn",
+              "qty": 1
+            },
+            {
+              "id": "hoiKhiDan",
+              "qty": 10
+            }
+          ],
+          "subject": "Ấn Tu Tâm & Quà Nhập Thế"
+        }
+      ],
+      "map": "bichThao",
+      "ml": {
+        "fp": 0,
+        "list": [],
+        "lv": 0,
+        "on": "",
+        "tp": 0,
+        "wp": 0
+      },
+      "mp": 110,
+      "name": "Mvxwcrs6",
+      "newcomerPending": true,
+      "offlineRuntime": {
+        "active": false,
+        "mode": "live"
+      },
+      "origin": "coNhi",
+      "originChoiceVersion": 1,
+      "originPending": true,
+      "overflow": [],
+      "pk": {
+        "karma": 0,
+        "left": 1800000,
+        "mode": "peace"
+      },
+      "pkColor": 0,
+      "power": 299,
+      "progressionVersion": 1,
+      "quests": {
+        "active": {
+          "p_tinhLai": [
+            0
+          ]
+        },
+        "daily": {},
+        "done": [],
+        "weekly": {}
+      },
+      "raceSpendVersion": 2,
+      "realm": 0,
+      "root": {
+        "elements": [
+          "kim"
+        ],
+        "pure": {
+          "kim": 25
+        }
+      },
+      "sect": "thaiHu",
+      "skillFree": 1,
+      "skillPoints": 3,
+      "skills": {
+        "th_kiemPhap": 1
+      },
+      "stats": {
+        "aspd": 1.021,
+        "attackSpeed": 1.021,
+        "attrs": {
+          "canCot": 10,
+          "linhThuc": 7,
+          "lucDao": 12,
+          "thanPhap": 11
+        },
+        "cdr": 0,
+        "crit": 0.07625,
+        "critDmg": 1.5,
+        "critDmgRes": 0,
+        "critRes": 0,
+        "def": 20,
+        "dmgPct": 0,
+        "dmgTakenPct": 0,
+        "dodge": 0.00525,
+        "dotPct": 0,
+        "effHit": 0,
+        "effRes": 0,
+        "elemAtk": 0,
+        "elemRes": 0,
+        "healOut": 0,
+        "healPct": 0,
+        "hit": 0,
+        "hpRegen": 4,
+        "lifesteal": 0,
+        "matk": 34,
+        "maxHp": 285,
+        "maxMp": 110,
+        "mpRegen": 2,
+        "patk": 42,
+        "pen": 0,
+        "pvpDmgPct": 0,
+        "pvpTakenPct": 0,
+        "range": 1.9,
+        "reflect": 0,
+        "res": 16,
+        "speed": 4.6
+      },
+      "tamPhap": {
+        "cur": 0,
+        "free": true,
+        "pages": [
+          {}
+        ]
+      },
+      "titles": {
+        "on": "",
+        "own": []
+      },
+      "tuTamGift": 1795703808416,
+      "tuVi": 0,
+      "tuViNext": 18600,
+      "tuViReq": 18600,
+      "tut": 0,
+      "visited": [
+        "vanKhe",
+        "bichThao"
+      ],
+      "wallet": {
+        "cardUntil": 0,
+        "events": {},
+        "firstPkgs": [],
+        "khoa": 1000,
+        "ltThuong": 0,
+        "ngoc": 500,
+        "phieu": 100,
+        "topupN": 0,
+        "topupVnd": 0,
+        "xu": 0
+      },
+      "welfare": {
+        "act": {
+          "day": "2026-11-26",
+          "got": 0,
+          "n": {}
+        },
+        "ev": {
+          "khaiMo": {
+            "got": 0,
+            "last": "2026-11-26",
+            "n": 1
+          }
+        },
+        "login": {
+          "got": 0,
+          "last": "2026-11-26",
+          "n": 1
+        },
+        "online": {
+          "day": "2026-11-26",
+          "got": 0,
+          "min": 0
+        },
+        "rc": {
+          "day": "2026-11-26",
+          "got": 0
+        }
+      },
+      "x": 50.5,
+      "y": 64.5
+    }
+  },
+  "orders": {},
+  "giftcodes": {
+    "TANTHU": {
+      "code": "TANTHU",
+      "items": [
+        {
+          "id": "hoiKhiDan",
+          "qty": 20
+        },
+        {
+          "id": "ngungThanDan",
+          "qty": 20
+        },
+        {
+          "id": "tuLinhDan",
+          "qty": 5
+        }
+      ],
+      "linh_thach": 5000,
+      "ngoc": 200,
+      "max_uses": 99999,
+      "used_by": []
+    },
+    "THIENKIEPLUC": {
+      "code": "THIENKIEPLUC",
+      "items": [
+        {
+          "id": "trucCoDan",
+          "qty": 2
+        },
+        {
+          "id": "kyDuyenThiem",
+          "qty": 10
+        }
+      ],
+      "linh_thach": 10000,
+      "ngoc": 500,
+      "max_uses": 99999,
+      "used_by": []
+    }
+  },
+  "market_listings": [],
+  "guilds": [],
+  "admin_history": [],
+  "tu_vi_rate": 1.0,
+  "full_realm_opening": true,
+  "sepay_transactions": {}
+}

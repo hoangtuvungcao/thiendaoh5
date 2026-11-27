@@ -1,0 +1,44 @@
+/**
+ * ============================================================================
+ * ROOT REACT 18 APPLICATION (frontend/src/App.jsx)
+ * ============================================================================
+ * Component gốc quản lý giao diện React 18 đồng bộ trực tiếp với Phaser 3 WebGL
+ * Engine và hệ thống Quản Trị Tiên Giới / Cơ Sở Dữ Liệu.
+ */
+import React, { useState, useEffect } from "react";
+import { ReactQuickAdminDock } from "./components/ReactQuickAdminDock.jsx";
+import { ReactAdminModal } from "./components/ReactAdminModal.jsx";
+
+export function ThienKiepLucReactApp() {
+  const [isReactAdminOpen, setIsReactAdminOpen] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "F8") {
+        event.preventDefault();
+        setIsReactAdminOpen((prev) => !prev);
+      }
+    };
+    const handleOpenReactAdmin = () => setIsReactAdminOpen(true);
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("tkl-react-admin-open", handleOpenReactAdmin);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("tkl-react-admin-open", handleOpenReactAdmin);
+    };
+  }, []);
+
+  return (
+    <>
+      <ReactQuickAdminDock onOpenReactAdminModal={() => setIsReactAdminOpen(true)} />
+      <ReactAdminModal
+        isOpen={isReactAdminOpen}
+        onClose={() => setIsReactAdminOpen(false)}
+        isStandalonePage={false}
+      />
+    </>
+  );
+}
+
+export default ThienKiepLucReactApp;

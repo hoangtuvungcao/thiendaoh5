@@ -1,0 +1,2 @@
+// Thiên Kiếp Lục — src/game/i18n/zhHant.js
+import{t as e}from"../shared/i18nZhHantItems.v2.js";import{t}from"../shared/i18nZhHantQuests.v2.js";import{t as n}from"../shared/i18nZhHantMonsters.v2.js";import{t as r}from"../shared/i18nZhHantSystems.v2.js";import{t as i}from"../shared/i18nZhHantWorld.js";import{t as a}from"../shared/i18nZhHantCultivation.js";var o={...e,...t,...n,...r,...i,...a};export{o as t};

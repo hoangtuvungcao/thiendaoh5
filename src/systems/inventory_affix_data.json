@@ -1,0 +1,7713 @@
+{
+  "source": "maps.js kc/Oc/wg and tongVan.js Jo/Rt",
+  "pools": {
+    "weapon/thaiHu/low": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/thaiHu/high": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "hit",
+        1.5
+      ]
+    ],
+    "weapon/tinhLien/low": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/tinhLien/high": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "effHit",
+        2
+      ]
+    ],
+    "weapon/viemHoang/low": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/viemHoang/high": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "effHit",
+        2
+      ]
+    ],
+    "weapon/uMinh/low": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/uMinh/high": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "hit",
+        1.5
+      ]
+    ],
+    "weapon/vanCo/low": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/vanCo/high": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "effHit",
+        2
+      ]
+    ],
+    "weapon/miAnh/low": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/miAnh/high": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "hit",
+        1.5
+      ]
+    ],
+    "weapon/thienCo/low": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/thienCo/high": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "effHit",
+        2
+      ]
+    ],
+    "weapon/biNgan/low": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/biNgan/high": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "effHit",
+        2
+      ]
+    ],
+    "weapon/tuLa/low": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/tuLa/high": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "hit",
+        1.5
+      ]
+    ],
+    "weapon/bangTam/low": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/bangTam/high": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "effHit",
+        2
+      ]
+    ],
+    "weapon/batCuc/low": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/batCuc/high": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "hit",
+        1.5
+      ]
+    ],
+    "weapon/nguThi/low": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/nguThi/high": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "effHit",
+        2
+      ]
+    ],
+    "weapon/thanhTruc/low": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/thanhTruc/high": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "hit",
+        1.5
+      ]
+    ],
+    "weapon/hacGiao/low": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/hacGiao/high": [
+      [
+        "patk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        2
+      ],
+      [
+        "lucDao",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "cdr",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "hit",
+        1.5
+      ]
+    ],
+    "weapon/minhDuc/low": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/minhDuc/high": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "effHit",
+        2
+      ]
+    ],
+    "weapon/thaiAm/low": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "weapon/thaiAm/high": [
+      [
+        "matk",
+        3
+      ],
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        3
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2.5
+      ],
+      [
+        "mpRegen",
+        1.5
+      ],
+      [
+        "lifesteal",
+        1.5
+      ],
+      [
+        "aspdPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "pen",
+        2
+      ],
+      [
+        "effHit",
+        2
+      ]
+    ],
+    "robe/low": [
+      [
+        "maxHp",
+        3
+      ],
+      [
+        "def",
+        3
+      ],
+      [
+        "res",
+        3
+      ],
+      [
+        "maxHpPct",
+        2
+      ],
+      [
+        "dmgTakenPct",
+        2
+      ],
+      [
+        "hpRegen",
+        2
+      ],
+      [
+        "canCot",
+        2
+      ],
+      [
+        "dodge",
+        1
+      ]
+    ],
+    "robe/high": [
+      [
+        "maxHp",
+        3
+      ],
+      [
+        "def",
+        3
+      ],
+      [
+        "res",
+        3
+      ],
+      [
+        "maxHpPct",
+        2
+      ],
+      [
+        "dmgTakenPct",
+        2
+      ],
+      [
+        "hpRegen",
+        2
+      ],
+      [
+        "canCot",
+        2
+      ],
+      [
+        "dodge",
+        1
+      ],
+      [
+        "critRes",
+        1.5
+      ],
+      [
+        "critDmgRes",
+        1.5
+      ],
+      [
+        "elemRes",
+        1.5
+      ]
+    ],
+    "belt/low": [
+      [
+        "maxHp",
+        3
+      ],
+      [
+        "def",
+        2
+      ],
+      [
+        "hpRegen",
+        2
+      ],
+      [
+        "mpRegen",
+        2
+      ],
+      [
+        "maxMp",
+        2
+      ],
+      [
+        "canCot",
+        2
+      ],
+      [
+        "res",
+        1.5
+      ],
+      [
+        "dmgTakenPct",
+        1
+      ]
+    ],
+    "belt/high": [
+      [
+        "maxHp",
+        3
+      ],
+      [
+        "def",
+        2
+      ],
+      [
+        "hpRegen",
+        2
+      ],
+      [
+        "mpRegen",
+        2
+      ],
+      [
+        "maxMp",
+        2
+      ],
+      [
+        "canCot",
+        2
+      ],
+      [
+        "res",
+        1.5
+      ],
+      [
+        "dmgTakenPct",
+        1
+      ],
+      [
+        "effRes",
+        2
+      ]
+    ],
+    "boots/low": [
+      [
+        "speedPct",
+        3
+      ],
+      [
+        "dodge",
+        3
+      ],
+      [
+        "def",
+        2
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "hpRegen",
+        1.5
+      ],
+      [
+        "maxHp",
+        1.5
+      ]
+    ],
+    "boots/high": [
+      [
+        "speedPct",
+        3
+      ],
+      [
+        "dodge",
+        3
+      ],
+      [
+        "def",
+        2
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "thanPhap",
+        2
+      ],
+      [
+        "hpRegen",
+        1.5
+      ],
+      [
+        "maxHp",
+        1.5
+      ],
+      [
+        "hit",
+        1.5
+      ],
+      [
+        "effRes",
+        1.5
+      ]
+    ],
+    "pendant/low": [
+      [
+        "maxMp",
+        3
+      ],
+      [
+        "res",
+        2
+      ],
+      [
+        "crit",
+        2.5
+      ],
+      [
+        "critDmg",
+        2
+      ],
+      [
+        "mpRegen",
+        2
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2
+      ],
+      [
+        "healPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ]
+    ],
+    "pendant/high": [
+      [
+        "maxMp",
+        3
+      ],
+      [
+        "res",
+        2
+      ],
+      [
+        "crit",
+        2.5
+      ],
+      [
+        "critDmg",
+        2
+      ],
+      [
+        "mpRegen",
+        2
+      ],
+      [
+        "cdr",
+        2
+      ],
+      [
+        "linhThuc",
+        2
+      ],
+      [
+        "healPct",
+        1.5
+      ],
+      [
+        "maxHp",
+        1
+      ],
+      [
+        "healOut",
+        1
+      ],
+      [
+        "critRes",
+        1.5
+      ]
+    ],
+    "wrist/low": [
+      [
+        "def",
+        3
+      ],
+      [
+        "res",
+        3
+      ],
+      [
+        "dmgTakenPct",
+        2
+      ],
+      [
+        "maxHp",
+        2
+      ],
+      [
+        "maxHpPct",
+        1.5
+      ],
+      [
+        "hpRegen",
+        1
+      ]
+    ],
+    "wrist/high": [
+      [
+        "def",
+        3
+      ],
+      [
+        "res",
+        3
+      ],
+      [
+        "dmgTakenPct",
+        2
+      ],
+      [
+        "maxHp",
+        2
+      ],
+      [
+        "critRes",
+        1
+      ],
+      [
+        "effRes",
+        1
+      ],
+      [
+        "critDmgRes",
+        1
+      ],
+      [
+        "maxHpPct",
+        1.5
+      ],
+      [
+        "hpRegen",
+        1
+      ]
+    ],
+    "ring/low": [
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        2
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "lifesteal",
+        1
+      ],
+      [
+        "cdr",
+        1
+      ]
+    ],
+    "ring/high": [
+      [
+        "dmgPct",
+        3
+      ],
+      [
+        "crit",
+        3
+      ],
+      [
+        "critDmg",
+        2
+      ],
+      [
+        "aspdPct",
+        2
+      ],
+      [
+        "hit",
+        1
+      ],
+      [
+        "pen",
+        1
+      ],
+      [
+        "lifesteal",
+        1
+      ],
+      [
+        "cdr",
+        1
+      ]
+    ]
+  },
+  "bases": {
+    "1": {
+      "patk": 5,
+      "dmgPct": 0.025,
+      "crit": 0.015,
+      "critDmg": 0.06,
+      "aspdPct": 0.03,
+      "lifesteal": 0.015,
+      "lucDao": 0.8,
+      "thanPhap": 0.8,
+      "cdr": 0.015,
+      "maxHp": 35,
+      "matk": 5,
+      "linhThuc": 0.8,
+      "mpRegen": 1.2,
+      "def": 4,
+      "res": 4,
+      "maxHpPct": 0.02,
+      "dmgTakenPct": -0.015,
+      "hpRegen": 2,
+      "canCot": 0.8,
+      "dodge": 0.012,
+      "maxMp": 20,
+      "speedPct": 0.02,
+      "healPct": 0.03
+    },
+    "2": {
+      "patk": 11,
+      "dmgPct": 0.03375,
+      "crit": 0.02025,
+      "critDmg": 0.081,
+      "aspdPct": 0.0405,
+      "lifesteal": 0.02025,
+      "lucDao": 2.08,
+      "thanPhap": 2.08,
+      "cdr": 0.02025,
+      "maxHp": 77,
+      "matk": 11,
+      "linhThuc": 2.08,
+      "mpRegen": 2.64,
+      "def": 8.8,
+      "res": 8.8,
+      "maxHpPct": 0.027000000000000003,
+      "dmgTakenPct": -0.02025,
+      "hpRegen": 4.4,
+      "canCot": 2.08,
+      "dodge": 0.016200000000000003,
+      "maxMp": 44,
+      "speedPct": 0.027000000000000003,
+      "healPct": 0.0405
+    },
+    "3": {
+      "patk": 20,
+      "dmgPct": 0.0425,
+      "crit": 0.0255,
+      "critDmg": 0.102,
+      "aspdPct": 0.051,
+      "lifesteal": 0.0255,
+      "lucDao": 3.6799999999999997,
+      "thanPhap": 3.6799999999999997,
+      "cdr": 0.0255,
+      "maxHp": 140,
+      "pen": 0.017,
+      "hit": 0.0204,
+      "matk": 20,
+      "linhThuc": 3.6799999999999997,
+      "mpRegen": 4.8,
+      "effHit": 0.0255,
+      "def": 16,
+      "res": 16,
+      "maxHpPct": 0.034,
+      "dmgTakenPct": -0.0255,
+      "hpRegen": 8,
+      "canCot": 3.6799999999999997,
+      "dodge": 0.0204,
+      "critRes": 0.0085,
+      "critDmgRes": 0.017,
+      "elemRes": 0.0136,
+      "maxMp": 80,
+      "effRes": 0.0204,
+      "speedPct": 0.034,
+      "healPct": 0.051,
+      "healOut": 0.0255
+    },
+    "4": {
+      "patk": 32.5,
+      "dmgPct": 0.05125,
+      "crit": 0.030749999999999996,
+      "critDmg": 0.12299999999999998,
+      "aspdPct": 0.06149999999999999,
+      "lifesteal": 0.030749999999999996,
+      "lucDao": 4.960000000000001,
+      "thanPhap": 4.960000000000001,
+      "cdr": 0.030749999999999996,
+      "maxHp": 227.5,
+      "pen": 0.020499999999999997,
+      "hit": 0.024599999999999997,
+      "matk": 32.5,
+      "linhThuc": 4.960000000000001,
+      "mpRegen": 7.8,
+      "effHit": 0.030749999999999996,
+      "def": 26,
+      "res": 26,
+      "maxHpPct": 0.040999999999999995,
+      "dmgTakenPct": -0.030749999999999996,
+      "hpRegen": 13,
+      "canCot": 4.960000000000001,
+      "dodge": 0.024599999999999997,
+      "critRes": 0.010249999999999999,
+      "critDmgRes": 0.020499999999999997,
+      "elemRes": 0.016399999999999998,
+      "maxMp": 130,
+      "effRes": 0.024599999999999997,
+      "speedPct": 0.040999999999999995,
+      "healPct": 0.06149999999999999,
+      "healOut": 0.030749999999999996
+    },
+    "5": {
+      "patk": 50,
+      "dmgPct": 0.06,
+      "crit": 0.036,
+      "critDmg": 0.144,
+      "aspdPct": 0.072,
+      "lifesteal": 0.036,
+      "lucDao": 6.56,
+      "thanPhap": 6.56,
+      "cdr": 0.036,
+      "maxHp": 350,
+      "pen": 0.024,
+      "hit": 0.0288,
+      "matk": 50,
+      "linhThuc": 6.56,
+      "mpRegen": 12,
+      "effHit": 0.036,
+      "def": 40,
+      "res": 40,
+      "maxHpPct": 0.048,
+      "dmgTakenPct": -0.036,
+      "hpRegen": 20,
+      "canCot": 6.56,
+      "dodge": 0.0288,
+      "critRes": 0.012,
+      "critDmgRes": 0.024,
+      "elemRes": 0.0192,
+      "maxMp": 200,
+      "effRes": 0.0288,
+      "speedPct": 0.048,
+      "healPct": 0.072,
+      "healOut": 0.036
+    },
+    "6": {
+      "patk": 70,
+      "dmgPct": 0.06875,
+      "crit": 0.041249999999999995,
+      "critDmg": 0.16499999999999998,
+      "aspdPct": 0.08249999999999999,
+      "lifesteal": 0.041249999999999995,
+      "lucDao": 7.2,
+      "thanPhap": 7.2,
+      "cdr": 0.041249999999999995,
+      "maxHp": 490,
+      "pen": 0.0275,
+      "hit": 0.033,
+      "matk": 70,
+      "linhThuc": 7.2,
+      "mpRegen": 16.8,
+      "effHit": 0.041249999999999995,
+      "def": 56,
+      "res": 56,
+      "maxHpPct": 0.055,
+      "dmgTakenPct": -0.041249999999999995,
+      "hpRegen": 28,
+      "canCot": 7.2,
+      "dodge": 0.033,
+      "critRes": 0.01375,
+      "critDmgRes": 0.0275,
+      "elemRes": 0.022,
+      "maxMp": 280,
+      "effRes": 0.033,
+      "speedPct": 0.055,
+      "healPct": 0.08249999999999999,
+      "healOut": 0.041249999999999995
+    },
+    "7": {
+      "patk": 95,
+      "dmgPct": 0.0775,
+      "crit": 0.04649999999999999,
+      "critDmg": 0.18599999999999997,
+      "aspdPct": 0.09299999999999999,
+      "lifesteal": 0.04649999999999999,
+      "lucDao": 8.480000000000002,
+      "thanPhap": 8.480000000000002,
+      "cdr": 0.04649999999999999,
+      "maxHp": 665,
+      "pen": 0.030999999999999996,
+      "hit": 0.0372,
+      "matk": 95,
+      "linhThuc": 8.480000000000002,
+      "mpRegen": 22.8,
+      "effHit": 0.04649999999999999,
+      "def": 76,
+      "res": 76,
+      "maxHpPct": 0.06199999999999999,
+      "dmgTakenPct": -0.04649999999999999,
+      "hpRegen": 38,
+      "canCot": 8.480000000000002,
+      "dodge": 0.0372,
+      "critRes": 0.015499999999999998,
+      "critDmgRes": 0.030999999999999996,
+      "elemRes": 0.0248,
+      "maxMp": 380,
+      "effRes": 0.0372,
+      "speedPct": 0.06199999999999999,
+      "healPct": 0.09299999999999999,
+      "healOut": 0.04649999999999999
+    },
+    "8": {
+      "patk": 127.5,
+      "dmgPct": 0.08625,
+      "crit": 0.05175,
+      "critDmg": 0.207,
+      "aspdPct": 0.1035,
+      "lifesteal": 0.05175,
+      "lucDao": 9.760000000000002,
+      "thanPhap": 9.760000000000002,
+      "cdr": 0.05175,
+      "maxHp": 892.5,
+      "pen": 0.034499999999999996,
+      "hit": 0.0414,
+      "matk": 127.5,
+      "linhThuc": 9.760000000000002,
+      "mpRegen": 30.599999999999998,
+      "effHit": 0.05175,
+      "def": 102,
+      "res": 102,
+      "maxHpPct": 0.06899999999999999,
+      "dmgTakenPct": -0.05175,
+      "hpRegen": 51,
+      "canCot": 9.760000000000002,
+      "dodge": 0.0414,
+      "critRes": 0.017249999999999998,
+      "critDmgRes": 0.034499999999999996,
+      "elemRes": 0.0276,
+      "maxMp": 510,
+      "effRes": 0.0414,
+      "speedPct": 0.06899999999999999,
+      "healPct": 0.1035,
+      "healOut": 0.05175
+    },
+    "9": {
+      "patk": 165,
+      "dmgPct": 0.095,
+      "crit": 0.056999999999999995,
+      "critDmg": 0.22799999999999998,
+      "aspdPct": 0.11399999999999999,
+      "lifesteal": 0.056999999999999995,
+      "lucDao": 11.360000000000001,
+      "thanPhap": 11.360000000000001,
+      "cdr": 0.056999999999999995,
+      "maxHp": 1155,
+      "pen": 0.038,
+      "hit": 0.0456,
+      "matk": 165,
+      "linhThuc": 11.360000000000001,
+      "mpRegen": 39.6,
+      "effHit": 0.056999999999999995,
+      "def": 132,
+      "res": 132,
+      "maxHpPct": 0.076,
+      "dmgTakenPct": -0.056999999999999995,
+      "hpRegen": 66,
+      "canCot": 11.360000000000001,
+      "dodge": 0.0456,
+      "critRes": 0.019,
+      "critDmgRes": 0.038,
+      "elemRes": 0.0304,
+      "maxMp": 660,
+      "effRes": 0.0456,
+      "speedPct": 0.076,
+      "healPct": 0.11399999999999999,
+      "healOut": 0.056999999999999995
+    },
+    "10": {
+      "patk": 210,
+      "dmgPct": 0.10375000000000001,
+      "crit": 0.06225,
+      "critDmg": 0.249,
+      "aspdPct": 0.1245,
+      "lifesteal": 0.06225,
+      "lucDao": 12.64,
+      "thanPhap": 12.64,
+      "cdr": 0.06225,
+      "maxHp": 1470,
+      "pen": 0.0415,
+      "hit": 0.049800000000000004,
+      "matk": 210,
+      "linhThuc": 12.64,
+      "mpRegen": 50.4,
+      "effHit": 0.06225,
+      "def": 168,
+      "res": 168,
+      "maxHpPct": 0.083,
+      "dmgTakenPct": -0.06225,
+      "hpRegen": 84,
+      "canCot": 12.64,
+      "dodge": 0.049800000000000004,
+      "critRes": 0.02075,
+      "critDmgRes": 0.0415,
+      "elemRes": 0.0332,
+      "maxMp": 840,
+      "effRes": 0.049800000000000004,
+      "speedPct": 0.083,
+      "healPct": 0.1245,
+      "healOut": 0.06225
+    },
+    "11": {
+      "patk": 275,
+      "dmgPct": 0.1125,
+      "crit": 0.0675,
+      "critDmg": 0.27,
+      "aspdPct": 0.135,
+      "lifesteal": 0.0675,
+      "lucDao": 14.240000000000002,
+      "thanPhap": 14.240000000000002,
+      "cdr": 0.0675,
+      "maxHp": 1925,
+      "pen": 0.045,
+      "hit": 0.054,
+      "matk": 275,
+      "linhThuc": 14.240000000000002,
+      "mpRegen": 66,
+      "effHit": 0.0675,
+      "def": 220,
+      "res": 220,
+      "maxHpPct": 0.09,
+      "dmgTakenPct": -0.0675,
+      "hpRegen": 110,
+      "canCot": 14.240000000000002,
+      "dodge": 0.054,
+      "critRes": 0.0225,
+      "critDmgRes": 0.045,
+      "elemRes": 0.036000000000000004,
+      "maxMp": 1100,
+      "effRes": 0.054,
+      "speedPct": 0.09,
+      "healPct": 0.135,
+      "healOut": 0.0675
+    },
+    "12": {
+      "patk": 360,
+      "dmgPct": 0.12125,
+      "crit": 0.07275,
+      "critDmg": 0.291,
+      "aspdPct": 0.1455,
+      "lifesteal": 0.07275,
+      "lucDao": 15.840000000000002,
+      "thanPhap": 15.840000000000002,
+      "cdr": 0.07275,
+      "maxHp": 2520,
+      "pen": 0.048499999999999995,
+      "hit": 0.058199999999999995,
+      "matk": 360,
+      "linhThuc": 15.840000000000002,
+      "mpRegen": 86.39999999999999,
+      "effHit": 0.07275,
+      "def": 288,
+      "res": 288,
+      "maxHpPct": 0.09699999999999999,
+      "dmgTakenPct": -0.07275,
+      "hpRegen": 144,
+      "canCot": 15.840000000000002,
+      "dodge": 0.058199999999999995,
+      "critRes": 0.024249999999999997,
+      "critDmgRes": 0.048499999999999995,
+      "elemRes": 0.0388,
+      "maxMp": 1440,
+      "effRes": 0.058199999999999995,
+      "speedPct": 0.09699999999999999,
+      "healPct": 0.1455,
+      "healOut": 0.07275
+    },
+    "13": {
+      "patk": 460,
+      "dmgPct": 0.12999999999999998,
+      "crit": 0.07799999999999999,
+      "critDmg": 0.31199999999999994,
+      "aspdPct": 0.15599999999999997,
+      "lifesteal": 0.07799999999999999,
+      "lucDao": 17.44,
+      "thanPhap": 17.44,
+      "cdr": 0.07799999999999999,
+      "maxHp": 3220,
+      "pen": 0.05199999999999999,
+      "hit": 0.06239999999999999,
+      "matk": 460,
+      "linhThuc": 17.44,
+      "mpRegen": 110.39999999999999,
+      "effHit": 0.07799999999999999,
+      "def": 368,
+      "res": 368,
+      "maxHpPct": 0.10399999999999998,
+      "dmgTakenPct": -0.07799999999999999,
+      "hpRegen": 184,
+      "canCot": 17.44,
+      "dodge": 0.06239999999999999,
+      "critRes": 0.025999999999999995,
+      "critDmgRes": 0.05199999999999999,
+      "elemRes": 0.0416,
+      "maxMp": 1840,
+      "effRes": 0.06239999999999999,
+      "speedPct": 0.10399999999999998,
+      "healPct": 0.15599999999999997,
+      "healOut": 0.07799999999999999
+    },
+    "14": {
+      "patk": 590,
+      "dmgPct": 0.13875,
+      "crit": 0.08324999999999999,
+      "critDmg": 0.33299999999999996,
+      "aspdPct": 0.16649999999999998,
+      "lifesteal": 0.08324999999999999,
+      "lucDao": 18.720000000000002,
+      "thanPhap": 18.720000000000002,
+      "cdr": 0.08324999999999999,
+      "maxHp": 4130,
+      "pen": 0.0555,
+      "hit": 0.06659999999999999,
+      "matk": 590,
+      "linhThuc": 18.720000000000002,
+      "mpRegen": 141.6,
+      "effHit": 0.08324999999999999,
+      "def": 472,
+      "res": 472,
+      "maxHpPct": 0.111,
+      "dmgTakenPct": -0.08324999999999999,
+      "hpRegen": 236,
+      "canCot": 18.720000000000002,
+      "dodge": 0.06659999999999999,
+      "critRes": 0.02775,
+      "critDmgRes": 0.0555,
+      "elemRes": 0.0444,
+      "maxMp": 2360,
+      "effRes": 0.06659999999999999,
+      "speedPct": 0.111,
+      "healPct": 0.16649999999999998,
+      "healOut": 0.08324999999999999
+    },
+    "15": {
+      "patk": 750,
+      "dmgPct": 0.1475,
+      "crit": 0.0885,
+      "critDmg": 0.354,
+      "aspdPct": 0.177,
+      "lifesteal": 0.0885,
+      "lucDao": 20.320000000000004,
+      "thanPhap": 20.320000000000004,
+      "cdr": 0.0885,
+      "maxHp": 5250,
+      "pen": 0.059,
+      "hit": 0.0708,
+      "matk": 750,
+      "linhThuc": 20.320000000000004,
+      "mpRegen": 180,
+      "effHit": 0.0885,
+      "def": 600,
+      "res": 600,
+      "maxHpPct": 0.118,
+      "dmgTakenPct": -0.0885,
+      "hpRegen": 300,
+      "canCot": 20.320000000000004,
+      "dodge": 0.0708,
+      "critRes": 0.0295,
+      "critDmgRes": 0.059,
+      "elemRes": 0.0472,
+      "maxMp": 3000,
+      "effRes": 0.0708,
+      "speedPct": 0.118,
+      "healPct": 0.177,
+      "healOut": 0.0885
+    },
+    "16": {
+      "patk": 950,
+      "dmgPct": 0.15625,
+      "crit": 0.09375,
+      "critDmg": 0.375,
+      "aspdPct": 0.1875,
+      "lifesteal": 0.09375,
+      "lucDao": 21.6,
+      "thanPhap": 21.6,
+      "cdr": 0.09375,
+      "maxHp": 6650,
+      "pen": 0.0625,
+      "hit": 0.075,
+      "matk": 950,
+      "linhThuc": 21.6,
+      "mpRegen": 228,
+      "effHit": 0.09375,
+      "def": 760,
+      "res": 760,
+      "maxHpPct": 0.125,
+      "dmgTakenPct": -0.09375,
+      "hpRegen": 380,
+      "canCot": 21.6,
+      "dodge": 0.075,
+      "critRes": 0.03125,
+      "critDmgRes": 0.0625,
+      "elemRes": 0.05,
+      "maxMp": 3800,
+      "effRes": 0.075,
+      "speedPct": 0.125,
+      "healPct": 0.1875,
+      "healOut": 0.09375
+    },
+    "17": {
+      "patk": 1200,
+      "dmgPct": 0.165,
+      "crit": 0.09899999999999999,
+      "critDmg": 0.39599999999999996,
+      "aspdPct": 0.19799999999999998,
+      "lifesteal": 0.09899999999999999,
+      "lucDao": 23.200000000000003,
+      "thanPhap": 23.200000000000003,
+      "cdr": 0.09899999999999999,
+      "maxHp": 8400,
+      "pen": 0.066,
+      "hit": 0.07919999999999999,
+      "matk": 1200,
+      "linhThuc": 23.200000000000003,
+      "mpRegen": 288,
+      "effHit": 0.09899999999999999,
+      "def": 960,
+      "res": 960,
+      "maxHpPct": 0.132,
+      "dmgTakenPct": -0.09899999999999999,
+      "hpRegen": 480,
+      "canCot": 23.200000000000003,
+      "dodge": 0.07919999999999999,
+      "critRes": 0.033,
+      "critDmgRes": 0.066,
+      "elemRes": 0.0528,
+      "maxMp": 4800,
+      "effRes": 0.07919999999999999,
+      "speedPct": 0.132,
+      "healPct": 0.19799999999999998,
+      "healOut": 0.09899999999999999
+    },
+    "18": {
+      "patk": 1510,
+      "dmgPct": 0.17375,
+      "crit": 0.10424999999999998,
+      "critDmg": 0.4169999999999999,
+      "aspdPct": 0.20849999999999996,
+      "lifesteal": 0.10424999999999998,
+      "lucDao": 24.480000000000004,
+      "thanPhap": 24.480000000000004,
+      "cdr": 0.10424999999999998,
+      "maxHp": 10570,
+      "pen": 0.06949999999999999,
+      "hit": 0.08339999999999999,
+      "matk": 1510,
+      "linhThuc": 24.480000000000004,
+      "mpRegen": 362.4,
+      "effHit": 0.10424999999999998,
+      "def": 1208,
+      "res": 1208,
+      "maxHpPct": 0.13899999999999998,
+      "dmgTakenPct": -0.10424999999999998,
+      "hpRegen": 604,
+      "canCot": 24.480000000000004,
+      "dodge": 0.08339999999999999,
+      "critRes": 0.034749999999999996,
+      "critDmgRes": 0.06949999999999999,
+      "elemRes": 0.0556,
+      "maxMp": 6040,
+      "effRes": 0.08339999999999999,
+      "speedPct": 0.13899999999999998,
+      "healPct": 0.20849999999999996,
+      "healOut": 0.10424999999999998
+    },
+    "19": {
+      "patk": 1900,
+      "dmgPct": 0.1825,
+      "crit": 0.1095,
+      "critDmg": 0.438,
+      "aspdPct": 0.219,
+      "lifesteal": 0.1095,
+      "lucDao": 26.080000000000002,
+      "thanPhap": 26.080000000000002,
+      "cdr": 0.1095,
+      "maxHp": 13300,
+      "pen": 0.073,
+      "hit": 0.0876,
+      "matk": 1900,
+      "linhThuc": 26.080000000000002,
+      "mpRegen": 456,
+      "effHit": 0.1095,
+      "def": 1520,
+      "res": 1520,
+      "maxHpPct": 0.146,
+      "dmgTakenPct": -0.1095,
+      "hpRegen": 760,
+      "canCot": 26.080000000000002,
+      "dodge": 0.0876,
+      "critRes": 0.0365,
+      "critDmgRes": 0.073,
+      "elemRes": 0.0584,
+      "maxMp": 7600,
+      "effRes": 0.0876,
+      "speedPct": 0.146,
+      "healPct": 0.219,
+      "healOut": 0.1095
+    },
+    "20": {
+      "patk": 2390,
+      "dmgPct": 0.19125,
+      "crit": 0.11474999999999999,
+      "critDmg": 0.45899999999999996,
+      "aspdPct": 0.22949999999999998,
+      "lifesteal": 0.11474999999999999,
+      "lucDao": 27.360000000000003,
+      "thanPhap": 27.360000000000003,
+      "cdr": 0.11474999999999999,
+      "maxHp": 16730,
+      "pen": 0.0765,
+      "hit": 0.09179999999999999,
+      "matk": 2390,
+      "linhThuc": 27.360000000000003,
+      "mpRegen": 573.6,
+      "effHit": 0.11474999999999999,
+      "def": 1912,
+      "res": 1912,
+      "maxHpPct": 0.153,
+      "dmgTakenPct": -0.11474999999999999,
+      "hpRegen": 956,
+      "canCot": 27.360000000000003,
+      "dodge": 0.09179999999999999,
+      "critRes": 0.03825,
+      "critDmgRes": 0.0765,
+      "elemRes": 0.0612,
+      "maxMp": 9560,
+      "effRes": 0.09179999999999999,
+      "speedPct": 0.153,
+      "healPct": 0.22949999999999998,
+      "healOut": 0.11474999999999999
+    },
+    "21": {
+      "patk": 3000,
+      "dmgPct": 0.2,
+      "crit": 0.12,
+      "critDmg": 0.48,
+      "aspdPct": 0.24,
+      "lifesteal": 0.12,
+      "lucDao": 28.960000000000004,
+      "thanPhap": 28.960000000000004,
+      "cdr": 0.12,
+      "maxHp": 21000,
+      "pen": 0.08,
+      "hit": 0.096,
+      "matk": 3000,
+      "linhThuc": 28.960000000000004,
+      "mpRegen": 720,
+      "effHit": 0.12,
+      "def": 2400,
+      "res": 2400,
+      "maxHpPct": 0.16,
+      "dmgTakenPct": -0.12,
+      "hpRegen": 1200,
+      "canCot": 28.960000000000004,
+      "dodge": 0.096,
+      "critRes": 0.04,
+      "critDmgRes": 0.08,
+      "elemRes": 0.064,
+      "maxMp": 12000,
+      "effRes": 0.096,
+      "speedPct": 0.16,
+      "healPct": 0.24,
+      "healOut": 0.12
+    },
+    "22": {
+      "patk": 3775,
+      "dmgPct": 0.20875,
+      "crit": 0.12525,
+      "critDmg": 0.501,
+      "aspdPct": 0.2505,
+      "lifesteal": 0.12525,
+      "lucDao": 30.240000000000006,
+      "thanPhap": 30.240000000000006,
+      "cdr": 0.12525,
+      "maxHp": 26425,
+      "pen": 0.0835,
+      "hit": 0.1002,
+      "matk": 3775,
+      "linhThuc": 30.240000000000006,
+      "mpRegen": 906,
+      "effHit": 0.12525,
+      "def": 3020,
+      "res": 3020,
+      "maxHpPct": 0.167,
+      "dmgTakenPct": -0.12525,
+      "hpRegen": 1510,
+      "canCot": 30.240000000000006,
+      "dodge": 0.1002,
+      "critRes": 0.04175,
+      "critDmgRes": 0.0835,
+      "elemRes": 0.0668,
+      "maxMp": 15100,
+      "effRes": 0.1002,
+      "speedPct": 0.167,
+      "healPct": 0.2505,
+      "healOut": 0.12525
+    },
+    "23": {
+      "patk": 4750,
+      "dmgPct": 0.2175,
+      "crit": 0.13049999999999998,
+      "critDmg": 0.5219999999999999,
+      "aspdPct": 0.26099999999999995,
+      "lifesteal": 0.13049999999999998,
+      "lucDao": 31.840000000000003,
+      "thanPhap": 31.840000000000003,
+      "cdr": 0.13049999999999998,
+      "maxHp": 33250,
+      "pen": 0.087,
+      "hit": 0.10439999999999999,
+      "matk": 4750,
+      "linhThuc": 31.840000000000003,
+      "mpRegen": 1140,
+      "effHit": 0.13049999999999998,
+      "def": 3800,
+      "res": 3800,
+      "maxHpPct": 0.174,
+      "dmgTakenPct": -0.13049999999999998,
+      "hpRegen": 1900,
+      "canCot": 31.840000000000003,
+      "dodge": 0.10439999999999999,
+      "critRes": 0.0435,
+      "critDmgRes": 0.087,
+      "elemRes": 0.0696,
+      "maxMp": 19000,
+      "effRes": 0.10439999999999999,
+      "speedPct": 0.174,
+      "healPct": 0.26099999999999995,
+      "healOut": 0.13049999999999998
+    }
+  },
+  "recipes": {
+    "wp_thaiHu_1": {
+      "id": "wp_thaiHu_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "thaiHu",
+      "reqLevel": 0,
+      "pool": "weapon/thaiHu/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_thaiHu_2": {
+      "id": "wp_thaiHu_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "thaiHu",
+      "reqLevel": 4,
+      "pool": "weapon/thaiHu/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_thaiHu_3": {
+      "id": "wp_thaiHu_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "thaiHu",
+      "reqLevel": 9,
+      "pool": "weapon/thaiHu/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_thaiHu_4": {
+      "id": "wp_thaiHu_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "thaiHu",
+      "reqLevel": 13,
+      "pool": "weapon/thaiHu/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_thaiHu_5": {
+      "id": "wp_thaiHu_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "thaiHu",
+      "reqLevel": 18,
+      "pool": "weapon/thaiHu/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_thaiHu_6": {
+      "id": "wp_thaiHu_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "thaiHu",
+      "reqLevel": 20,
+      "pool": "weapon/thaiHu/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_thaiHu_7": {
+      "id": "wp_thaiHu_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "thaiHu",
+      "reqLevel": 24,
+      "pool": "weapon/thaiHu/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_thaiHu_8": {
+      "id": "wp_thaiHu_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "thaiHu",
+      "reqLevel": 28,
+      "pool": "weapon/thaiHu/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_thaiHu_9": {
+      "id": "wp_thaiHu_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "thaiHu",
+      "reqLevel": 33,
+      "pool": "weapon/thaiHu/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_thaiHu_10": {
+      "id": "wp_thaiHu_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "thaiHu",
+      "reqLevel": 37,
+      "pool": "weapon/thaiHu/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_thaiHu_11": {
+      "id": "wp_thaiHu_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "thaiHu",
+      "reqLevel": 42,
+      "pool": "weapon/thaiHu/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_thaiHu_12": {
+      "id": "wp_thaiHu_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "thaiHu",
+      "reqLevel": 47,
+      "pool": "weapon/thaiHu/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_thaiHu_13": {
+      "id": "wp_thaiHu_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "thaiHu",
+      "reqLevel": 52,
+      "pool": "weapon/thaiHu/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_thaiHu_14": {
+      "id": "wp_thaiHu_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "thaiHu",
+      "reqLevel": 56,
+      "pool": "weapon/thaiHu/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_thaiHu_15": {
+      "id": "wp_thaiHu_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "thaiHu",
+      "reqLevel": 61,
+      "pool": "weapon/thaiHu/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_thaiHu_16": {
+      "id": "wp_thaiHu_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "thaiHu",
+      "reqLevel": 65,
+      "pool": "weapon/thaiHu/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_thaiHu_17": {
+      "id": "wp_thaiHu_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "thaiHu",
+      "reqLevel": 70,
+      "pool": "weapon/thaiHu/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_thaiHu_18": {
+      "id": "wp_thaiHu_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "thaiHu",
+      "reqLevel": 74,
+      "pool": "weapon/thaiHu/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_thaiHu_19": {
+      "id": "wp_thaiHu_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "thaiHu",
+      "reqLevel": 79,
+      "pool": "weapon/thaiHu/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_thaiHu_20": {
+      "id": "wp_thaiHu_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "thaiHu",
+      "reqLevel": 83,
+      "pool": "weapon/thaiHu/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_thaiHu_21": {
+      "id": "wp_thaiHu_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "thaiHu",
+      "reqLevel": 88,
+      "pool": "weapon/thaiHu/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_thaiHu_22": {
+      "id": "wp_thaiHu_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "thaiHu",
+      "reqLevel": 92,
+      "pool": "weapon/thaiHu/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_thaiHu_23": {
+      "id": "wp_thaiHu_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "thaiHu",
+      "reqLevel": 97,
+      "pool": "weapon/thaiHu/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_tinhLien_1": {
+      "id": "wp_tinhLien_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "tinhLien",
+      "reqLevel": 0,
+      "pool": "weapon/tinhLien/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_tinhLien_2": {
+      "id": "wp_tinhLien_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "tinhLien",
+      "reqLevel": 4,
+      "pool": "weapon/tinhLien/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_tinhLien_3": {
+      "id": "wp_tinhLien_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "tinhLien",
+      "reqLevel": 9,
+      "pool": "weapon/tinhLien/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_tinhLien_4": {
+      "id": "wp_tinhLien_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "tinhLien",
+      "reqLevel": 13,
+      "pool": "weapon/tinhLien/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_tinhLien_5": {
+      "id": "wp_tinhLien_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "tinhLien",
+      "reqLevel": 18,
+      "pool": "weapon/tinhLien/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_tinhLien_6": {
+      "id": "wp_tinhLien_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "tinhLien",
+      "reqLevel": 20,
+      "pool": "weapon/tinhLien/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_tinhLien_7": {
+      "id": "wp_tinhLien_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "tinhLien",
+      "reqLevel": 24,
+      "pool": "weapon/tinhLien/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_tinhLien_8": {
+      "id": "wp_tinhLien_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "tinhLien",
+      "reqLevel": 28,
+      "pool": "weapon/tinhLien/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_tinhLien_9": {
+      "id": "wp_tinhLien_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "tinhLien",
+      "reqLevel": 33,
+      "pool": "weapon/tinhLien/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_tinhLien_10": {
+      "id": "wp_tinhLien_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "tinhLien",
+      "reqLevel": 37,
+      "pool": "weapon/tinhLien/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_tinhLien_11": {
+      "id": "wp_tinhLien_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "tinhLien",
+      "reqLevel": 42,
+      "pool": "weapon/tinhLien/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_tinhLien_12": {
+      "id": "wp_tinhLien_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "tinhLien",
+      "reqLevel": 47,
+      "pool": "weapon/tinhLien/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_tinhLien_13": {
+      "id": "wp_tinhLien_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "tinhLien",
+      "reqLevel": 52,
+      "pool": "weapon/tinhLien/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_tinhLien_14": {
+      "id": "wp_tinhLien_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "tinhLien",
+      "reqLevel": 56,
+      "pool": "weapon/tinhLien/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_tinhLien_15": {
+      "id": "wp_tinhLien_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "tinhLien",
+      "reqLevel": 61,
+      "pool": "weapon/tinhLien/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_tinhLien_16": {
+      "id": "wp_tinhLien_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "tinhLien",
+      "reqLevel": 65,
+      "pool": "weapon/tinhLien/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_tinhLien_17": {
+      "id": "wp_tinhLien_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "tinhLien",
+      "reqLevel": 70,
+      "pool": "weapon/tinhLien/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_tinhLien_18": {
+      "id": "wp_tinhLien_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "tinhLien",
+      "reqLevel": 74,
+      "pool": "weapon/tinhLien/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_tinhLien_19": {
+      "id": "wp_tinhLien_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "tinhLien",
+      "reqLevel": 79,
+      "pool": "weapon/tinhLien/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_tinhLien_20": {
+      "id": "wp_tinhLien_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "tinhLien",
+      "reqLevel": 83,
+      "pool": "weapon/tinhLien/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_tinhLien_21": {
+      "id": "wp_tinhLien_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "tinhLien",
+      "reqLevel": 88,
+      "pool": "weapon/tinhLien/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_tinhLien_22": {
+      "id": "wp_tinhLien_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "tinhLien",
+      "reqLevel": 92,
+      "pool": "weapon/tinhLien/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_tinhLien_23": {
+      "id": "wp_tinhLien_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "tinhLien",
+      "reqLevel": 97,
+      "pool": "weapon/tinhLien/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_viemHoang_1": {
+      "id": "wp_viemHoang_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "viemHoang",
+      "reqLevel": 0,
+      "pool": "weapon/viemHoang/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_viemHoang_2": {
+      "id": "wp_viemHoang_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "viemHoang",
+      "reqLevel": 4,
+      "pool": "weapon/viemHoang/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_viemHoang_3": {
+      "id": "wp_viemHoang_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "viemHoang",
+      "reqLevel": 9,
+      "pool": "weapon/viemHoang/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_viemHoang_4": {
+      "id": "wp_viemHoang_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "viemHoang",
+      "reqLevel": 13,
+      "pool": "weapon/viemHoang/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_viemHoang_5": {
+      "id": "wp_viemHoang_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "viemHoang",
+      "reqLevel": 18,
+      "pool": "weapon/viemHoang/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_viemHoang_6": {
+      "id": "wp_viemHoang_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "viemHoang",
+      "reqLevel": 20,
+      "pool": "weapon/viemHoang/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_viemHoang_7": {
+      "id": "wp_viemHoang_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "viemHoang",
+      "reqLevel": 24,
+      "pool": "weapon/viemHoang/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_viemHoang_8": {
+      "id": "wp_viemHoang_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "viemHoang",
+      "reqLevel": 28,
+      "pool": "weapon/viemHoang/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_viemHoang_9": {
+      "id": "wp_viemHoang_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "viemHoang",
+      "reqLevel": 33,
+      "pool": "weapon/viemHoang/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_viemHoang_10": {
+      "id": "wp_viemHoang_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "viemHoang",
+      "reqLevel": 37,
+      "pool": "weapon/viemHoang/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_viemHoang_11": {
+      "id": "wp_viemHoang_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "viemHoang",
+      "reqLevel": 42,
+      "pool": "weapon/viemHoang/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_viemHoang_12": {
+      "id": "wp_viemHoang_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "viemHoang",
+      "reqLevel": 47,
+      "pool": "weapon/viemHoang/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_viemHoang_13": {
+      "id": "wp_viemHoang_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "viemHoang",
+      "reqLevel": 52,
+      "pool": "weapon/viemHoang/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_viemHoang_14": {
+      "id": "wp_viemHoang_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "viemHoang",
+      "reqLevel": 56,
+      "pool": "weapon/viemHoang/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_viemHoang_15": {
+      "id": "wp_viemHoang_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "viemHoang",
+      "reqLevel": 61,
+      "pool": "weapon/viemHoang/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_viemHoang_16": {
+      "id": "wp_viemHoang_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "viemHoang",
+      "reqLevel": 65,
+      "pool": "weapon/viemHoang/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_viemHoang_17": {
+      "id": "wp_viemHoang_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "viemHoang",
+      "reqLevel": 70,
+      "pool": "weapon/viemHoang/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_viemHoang_18": {
+      "id": "wp_viemHoang_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "viemHoang",
+      "reqLevel": 74,
+      "pool": "weapon/viemHoang/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_viemHoang_19": {
+      "id": "wp_viemHoang_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "viemHoang",
+      "reqLevel": 79,
+      "pool": "weapon/viemHoang/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_viemHoang_20": {
+      "id": "wp_viemHoang_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "viemHoang",
+      "reqLevel": 83,
+      "pool": "weapon/viemHoang/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_viemHoang_21": {
+      "id": "wp_viemHoang_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "viemHoang",
+      "reqLevel": 88,
+      "pool": "weapon/viemHoang/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_viemHoang_22": {
+      "id": "wp_viemHoang_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "viemHoang",
+      "reqLevel": 92,
+      "pool": "weapon/viemHoang/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_viemHoang_23": {
+      "id": "wp_viemHoang_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "viemHoang",
+      "reqLevel": 97,
+      "pool": "weapon/viemHoang/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_uMinh_1": {
+      "id": "wp_uMinh_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "uMinh",
+      "reqLevel": 0,
+      "pool": "weapon/uMinh/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_uMinh_2": {
+      "id": "wp_uMinh_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "uMinh",
+      "reqLevel": 4,
+      "pool": "weapon/uMinh/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_uMinh_3": {
+      "id": "wp_uMinh_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "uMinh",
+      "reqLevel": 9,
+      "pool": "weapon/uMinh/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_uMinh_4": {
+      "id": "wp_uMinh_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "uMinh",
+      "reqLevel": 13,
+      "pool": "weapon/uMinh/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_uMinh_5": {
+      "id": "wp_uMinh_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "uMinh",
+      "reqLevel": 18,
+      "pool": "weapon/uMinh/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_uMinh_6": {
+      "id": "wp_uMinh_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "uMinh",
+      "reqLevel": 20,
+      "pool": "weapon/uMinh/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_uMinh_7": {
+      "id": "wp_uMinh_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "uMinh",
+      "reqLevel": 24,
+      "pool": "weapon/uMinh/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_uMinh_8": {
+      "id": "wp_uMinh_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "uMinh",
+      "reqLevel": 28,
+      "pool": "weapon/uMinh/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_uMinh_9": {
+      "id": "wp_uMinh_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "uMinh",
+      "reqLevel": 33,
+      "pool": "weapon/uMinh/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_uMinh_10": {
+      "id": "wp_uMinh_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "uMinh",
+      "reqLevel": 37,
+      "pool": "weapon/uMinh/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_uMinh_11": {
+      "id": "wp_uMinh_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "uMinh",
+      "reqLevel": 42,
+      "pool": "weapon/uMinh/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_uMinh_12": {
+      "id": "wp_uMinh_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "uMinh",
+      "reqLevel": 47,
+      "pool": "weapon/uMinh/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_uMinh_13": {
+      "id": "wp_uMinh_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "uMinh",
+      "reqLevel": 52,
+      "pool": "weapon/uMinh/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_uMinh_14": {
+      "id": "wp_uMinh_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "uMinh",
+      "reqLevel": 56,
+      "pool": "weapon/uMinh/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_uMinh_15": {
+      "id": "wp_uMinh_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "uMinh",
+      "reqLevel": 61,
+      "pool": "weapon/uMinh/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_uMinh_16": {
+      "id": "wp_uMinh_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "uMinh",
+      "reqLevel": 65,
+      "pool": "weapon/uMinh/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_uMinh_17": {
+      "id": "wp_uMinh_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "uMinh",
+      "reqLevel": 70,
+      "pool": "weapon/uMinh/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_uMinh_18": {
+      "id": "wp_uMinh_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "uMinh",
+      "reqLevel": 74,
+      "pool": "weapon/uMinh/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_uMinh_19": {
+      "id": "wp_uMinh_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "uMinh",
+      "reqLevel": 79,
+      "pool": "weapon/uMinh/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_uMinh_20": {
+      "id": "wp_uMinh_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "uMinh",
+      "reqLevel": 83,
+      "pool": "weapon/uMinh/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_uMinh_21": {
+      "id": "wp_uMinh_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "uMinh",
+      "reqLevel": 88,
+      "pool": "weapon/uMinh/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_uMinh_22": {
+      "id": "wp_uMinh_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "uMinh",
+      "reqLevel": 92,
+      "pool": "weapon/uMinh/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_uMinh_23": {
+      "id": "wp_uMinh_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "uMinh",
+      "reqLevel": 97,
+      "pool": "weapon/uMinh/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_vanCo_1": {
+      "id": "wp_vanCo_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "vanCo",
+      "reqLevel": 0,
+      "pool": "weapon/vanCo/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_vanCo_2": {
+      "id": "wp_vanCo_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "vanCo",
+      "reqLevel": 4,
+      "pool": "weapon/vanCo/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_vanCo_3": {
+      "id": "wp_vanCo_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "vanCo",
+      "reqLevel": 9,
+      "pool": "weapon/vanCo/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_vanCo_4": {
+      "id": "wp_vanCo_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "vanCo",
+      "reqLevel": 13,
+      "pool": "weapon/vanCo/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_vanCo_5": {
+      "id": "wp_vanCo_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "vanCo",
+      "reqLevel": 18,
+      "pool": "weapon/vanCo/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_vanCo_6": {
+      "id": "wp_vanCo_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "vanCo",
+      "reqLevel": 20,
+      "pool": "weapon/vanCo/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_vanCo_7": {
+      "id": "wp_vanCo_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "vanCo",
+      "reqLevel": 24,
+      "pool": "weapon/vanCo/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_vanCo_8": {
+      "id": "wp_vanCo_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "vanCo",
+      "reqLevel": 28,
+      "pool": "weapon/vanCo/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_vanCo_9": {
+      "id": "wp_vanCo_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "vanCo",
+      "reqLevel": 33,
+      "pool": "weapon/vanCo/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_vanCo_10": {
+      "id": "wp_vanCo_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "vanCo",
+      "reqLevel": 37,
+      "pool": "weapon/vanCo/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_vanCo_11": {
+      "id": "wp_vanCo_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "vanCo",
+      "reqLevel": 42,
+      "pool": "weapon/vanCo/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_vanCo_12": {
+      "id": "wp_vanCo_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "vanCo",
+      "reqLevel": 47,
+      "pool": "weapon/vanCo/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_vanCo_13": {
+      "id": "wp_vanCo_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "vanCo",
+      "reqLevel": 52,
+      "pool": "weapon/vanCo/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_vanCo_14": {
+      "id": "wp_vanCo_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "vanCo",
+      "reqLevel": 56,
+      "pool": "weapon/vanCo/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_vanCo_15": {
+      "id": "wp_vanCo_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "vanCo",
+      "reqLevel": 61,
+      "pool": "weapon/vanCo/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_vanCo_16": {
+      "id": "wp_vanCo_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "vanCo",
+      "reqLevel": 65,
+      "pool": "weapon/vanCo/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_vanCo_17": {
+      "id": "wp_vanCo_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "vanCo",
+      "reqLevel": 70,
+      "pool": "weapon/vanCo/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_vanCo_18": {
+      "id": "wp_vanCo_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "vanCo",
+      "reqLevel": 74,
+      "pool": "weapon/vanCo/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_vanCo_19": {
+      "id": "wp_vanCo_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "vanCo",
+      "reqLevel": 79,
+      "pool": "weapon/vanCo/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_vanCo_20": {
+      "id": "wp_vanCo_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "vanCo",
+      "reqLevel": 83,
+      "pool": "weapon/vanCo/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_vanCo_21": {
+      "id": "wp_vanCo_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "vanCo",
+      "reqLevel": 88,
+      "pool": "weapon/vanCo/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_vanCo_22": {
+      "id": "wp_vanCo_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "vanCo",
+      "reqLevel": 92,
+      "pool": "weapon/vanCo/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_vanCo_23": {
+      "id": "wp_vanCo_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "vanCo",
+      "reqLevel": 97,
+      "pool": "weapon/vanCo/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_miAnh_1": {
+      "id": "wp_miAnh_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "miAnh",
+      "reqLevel": 0,
+      "pool": "weapon/miAnh/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_miAnh_2": {
+      "id": "wp_miAnh_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "miAnh",
+      "reqLevel": 4,
+      "pool": "weapon/miAnh/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_miAnh_3": {
+      "id": "wp_miAnh_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "miAnh",
+      "reqLevel": 9,
+      "pool": "weapon/miAnh/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_miAnh_4": {
+      "id": "wp_miAnh_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "miAnh",
+      "reqLevel": 13,
+      "pool": "weapon/miAnh/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_miAnh_5": {
+      "id": "wp_miAnh_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "miAnh",
+      "reqLevel": 18,
+      "pool": "weapon/miAnh/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_miAnh_6": {
+      "id": "wp_miAnh_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "miAnh",
+      "reqLevel": 20,
+      "pool": "weapon/miAnh/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_miAnh_7": {
+      "id": "wp_miAnh_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "miAnh",
+      "reqLevel": 24,
+      "pool": "weapon/miAnh/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_miAnh_8": {
+      "id": "wp_miAnh_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "miAnh",
+      "reqLevel": 28,
+      "pool": "weapon/miAnh/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_miAnh_9": {
+      "id": "wp_miAnh_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "miAnh",
+      "reqLevel": 33,
+      "pool": "weapon/miAnh/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_miAnh_10": {
+      "id": "wp_miAnh_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "miAnh",
+      "reqLevel": 37,
+      "pool": "weapon/miAnh/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_miAnh_11": {
+      "id": "wp_miAnh_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "miAnh",
+      "reqLevel": 42,
+      "pool": "weapon/miAnh/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_miAnh_12": {
+      "id": "wp_miAnh_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "miAnh",
+      "reqLevel": 47,
+      "pool": "weapon/miAnh/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_miAnh_13": {
+      "id": "wp_miAnh_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "miAnh",
+      "reqLevel": 52,
+      "pool": "weapon/miAnh/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_miAnh_14": {
+      "id": "wp_miAnh_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "miAnh",
+      "reqLevel": 56,
+      "pool": "weapon/miAnh/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_miAnh_15": {
+      "id": "wp_miAnh_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "miAnh",
+      "reqLevel": 61,
+      "pool": "weapon/miAnh/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_miAnh_16": {
+      "id": "wp_miAnh_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "miAnh",
+      "reqLevel": 65,
+      "pool": "weapon/miAnh/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_miAnh_17": {
+      "id": "wp_miAnh_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "miAnh",
+      "reqLevel": 70,
+      "pool": "weapon/miAnh/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_miAnh_18": {
+      "id": "wp_miAnh_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "miAnh",
+      "reqLevel": 74,
+      "pool": "weapon/miAnh/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_miAnh_19": {
+      "id": "wp_miAnh_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "miAnh",
+      "reqLevel": 79,
+      "pool": "weapon/miAnh/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_miAnh_20": {
+      "id": "wp_miAnh_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "miAnh",
+      "reqLevel": 83,
+      "pool": "weapon/miAnh/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_miAnh_21": {
+      "id": "wp_miAnh_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "miAnh",
+      "reqLevel": 88,
+      "pool": "weapon/miAnh/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_miAnh_22": {
+      "id": "wp_miAnh_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "miAnh",
+      "reqLevel": 92,
+      "pool": "weapon/miAnh/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_miAnh_23": {
+      "id": "wp_miAnh_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "miAnh",
+      "reqLevel": 97,
+      "pool": "weapon/miAnh/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_thienCo_1": {
+      "id": "wp_thienCo_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "thienCo",
+      "reqLevel": 0,
+      "pool": "weapon/thienCo/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_thienCo_2": {
+      "id": "wp_thienCo_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "thienCo",
+      "reqLevel": 4,
+      "pool": "weapon/thienCo/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_thienCo_3": {
+      "id": "wp_thienCo_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "thienCo",
+      "reqLevel": 9,
+      "pool": "weapon/thienCo/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_thienCo_4": {
+      "id": "wp_thienCo_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "thienCo",
+      "reqLevel": 13,
+      "pool": "weapon/thienCo/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_thienCo_5": {
+      "id": "wp_thienCo_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "thienCo",
+      "reqLevel": 18,
+      "pool": "weapon/thienCo/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_thienCo_6": {
+      "id": "wp_thienCo_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "thienCo",
+      "reqLevel": 20,
+      "pool": "weapon/thienCo/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_thienCo_7": {
+      "id": "wp_thienCo_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "thienCo",
+      "reqLevel": 24,
+      "pool": "weapon/thienCo/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_thienCo_8": {
+      "id": "wp_thienCo_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "thienCo",
+      "reqLevel": 28,
+      "pool": "weapon/thienCo/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_thienCo_9": {
+      "id": "wp_thienCo_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "thienCo",
+      "reqLevel": 33,
+      "pool": "weapon/thienCo/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_thienCo_10": {
+      "id": "wp_thienCo_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "thienCo",
+      "reqLevel": 37,
+      "pool": "weapon/thienCo/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_thienCo_11": {
+      "id": "wp_thienCo_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "thienCo",
+      "reqLevel": 42,
+      "pool": "weapon/thienCo/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_thienCo_12": {
+      "id": "wp_thienCo_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "thienCo",
+      "reqLevel": 47,
+      "pool": "weapon/thienCo/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_thienCo_13": {
+      "id": "wp_thienCo_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "thienCo",
+      "reqLevel": 52,
+      "pool": "weapon/thienCo/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_thienCo_14": {
+      "id": "wp_thienCo_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "thienCo",
+      "reqLevel": 56,
+      "pool": "weapon/thienCo/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_thienCo_15": {
+      "id": "wp_thienCo_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "thienCo",
+      "reqLevel": 61,
+      "pool": "weapon/thienCo/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_thienCo_16": {
+      "id": "wp_thienCo_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "thienCo",
+      "reqLevel": 65,
+      "pool": "weapon/thienCo/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_thienCo_17": {
+      "id": "wp_thienCo_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "thienCo",
+      "reqLevel": 70,
+      "pool": "weapon/thienCo/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_thienCo_18": {
+      "id": "wp_thienCo_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "thienCo",
+      "reqLevel": 74,
+      "pool": "weapon/thienCo/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_thienCo_19": {
+      "id": "wp_thienCo_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "thienCo",
+      "reqLevel": 79,
+      "pool": "weapon/thienCo/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_thienCo_20": {
+      "id": "wp_thienCo_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "thienCo",
+      "reqLevel": 83,
+      "pool": "weapon/thienCo/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_thienCo_21": {
+      "id": "wp_thienCo_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "thienCo",
+      "reqLevel": 88,
+      "pool": "weapon/thienCo/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_thienCo_22": {
+      "id": "wp_thienCo_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "thienCo",
+      "reqLevel": 92,
+      "pool": "weapon/thienCo/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_thienCo_23": {
+      "id": "wp_thienCo_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "thienCo",
+      "reqLevel": 97,
+      "pool": "weapon/thienCo/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_biNgan_1": {
+      "id": "wp_biNgan_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "biNgan",
+      "reqLevel": 0,
+      "pool": "weapon/biNgan/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_biNgan_2": {
+      "id": "wp_biNgan_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "biNgan",
+      "reqLevel": 4,
+      "pool": "weapon/biNgan/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_biNgan_3": {
+      "id": "wp_biNgan_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "biNgan",
+      "reqLevel": 9,
+      "pool": "weapon/biNgan/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_biNgan_4": {
+      "id": "wp_biNgan_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "biNgan",
+      "reqLevel": 13,
+      "pool": "weapon/biNgan/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_biNgan_5": {
+      "id": "wp_biNgan_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "biNgan",
+      "reqLevel": 18,
+      "pool": "weapon/biNgan/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_biNgan_6": {
+      "id": "wp_biNgan_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "biNgan",
+      "reqLevel": 20,
+      "pool": "weapon/biNgan/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_biNgan_7": {
+      "id": "wp_biNgan_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "biNgan",
+      "reqLevel": 24,
+      "pool": "weapon/biNgan/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_biNgan_8": {
+      "id": "wp_biNgan_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "biNgan",
+      "reqLevel": 28,
+      "pool": "weapon/biNgan/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_biNgan_9": {
+      "id": "wp_biNgan_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "biNgan",
+      "reqLevel": 33,
+      "pool": "weapon/biNgan/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_biNgan_10": {
+      "id": "wp_biNgan_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "biNgan",
+      "reqLevel": 37,
+      "pool": "weapon/biNgan/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_biNgan_11": {
+      "id": "wp_biNgan_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "biNgan",
+      "reqLevel": 42,
+      "pool": "weapon/biNgan/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_biNgan_12": {
+      "id": "wp_biNgan_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "biNgan",
+      "reqLevel": 47,
+      "pool": "weapon/biNgan/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_biNgan_13": {
+      "id": "wp_biNgan_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "biNgan",
+      "reqLevel": 52,
+      "pool": "weapon/biNgan/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_biNgan_14": {
+      "id": "wp_biNgan_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "biNgan",
+      "reqLevel": 56,
+      "pool": "weapon/biNgan/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_biNgan_15": {
+      "id": "wp_biNgan_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "biNgan",
+      "reqLevel": 61,
+      "pool": "weapon/biNgan/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_biNgan_16": {
+      "id": "wp_biNgan_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "biNgan",
+      "reqLevel": 65,
+      "pool": "weapon/biNgan/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_biNgan_17": {
+      "id": "wp_biNgan_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "biNgan",
+      "reqLevel": 70,
+      "pool": "weapon/biNgan/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_biNgan_18": {
+      "id": "wp_biNgan_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "biNgan",
+      "reqLevel": 74,
+      "pool": "weapon/biNgan/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_biNgan_19": {
+      "id": "wp_biNgan_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "biNgan",
+      "reqLevel": 79,
+      "pool": "weapon/biNgan/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_biNgan_20": {
+      "id": "wp_biNgan_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "biNgan",
+      "reqLevel": 83,
+      "pool": "weapon/biNgan/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_biNgan_21": {
+      "id": "wp_biNgan_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "biNgan",
+      "reqLevel": 88,
+      "pool": "weapon/biNgan/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_biNgan_22": {
+      "id": "wp_biNgan_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "biNgan",
+      "reqLevel": 92,
+      "pool": "weapon/biNgan/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_biNgan_23": {
+      "id": "wp_biNgan_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "biNgan",
+      "reqLevel": 97,
+      "pool": "weapon/biNgan/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_tuLa_1": {
+      "id": "wp_tuLa_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "tuLa",
+      "reqLevel": 0,
+      "pool": "weapon/tuLa/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_tuLa_2": {
+      "id": "wp_tuLa_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "tuLa",
+      "reqLevel": 4,
+      "pool": "weapon/tuLa/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_tuLa_3": {
+      "id": "wp_tuLa_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "tuLa",
+      "reqLevel": 9,
+      "pool": "weapon/tuLa/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_tuLa_4": {
+      "id": "wp_tuLa_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "tuLa",
+      "reqLevel": 13,
+      "pool": "weapon/tuLa/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_tuLa_5": {
+      "id": "wp_tuLa_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "tuLa",
+      "reqLevel": 18,
+      "pool": "weapon/tuLa/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_tuLa_6": {
+      "id": "wp_tuLa_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "tuLa",
+      "reqLevel": 20,
+      "pool": "weapon/tuLa/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_tuLa_7": {
+      "id": "wp_tuLa_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "tuLa",
+      "reqLevel": 24,
+      "pool": "weapon/tuLa/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_tuLa_8": {
+      "id": "wp_tuLa_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "tuLa",
+      "reqLevel": 28,
+      "pool": "weapon/tuLa/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_tuLa_9": {
+      "id": "wp_tuLa_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "tuLa",
+      "reqLevel": 33,
+      "pool": "weapon/tuLa/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_tuLa_10": {
+      "id": "wp_tuLa_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "tuLa",
+      "reqLevel": 37,
+      "pool": "weapon/tuLa/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_tuLa_11": {
+      "id": "wp_tuLa_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "tuLa",
+      "reqLevel": 42,
+      "pool": "weapon/tuLa/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_tuLa_12": {
+      "id": "wp_tuLa_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "tuLa",
+      "reqLevel": 47,
+      "pool": "weapon/tuLa/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_tuLa_13": {
+      "id": "wp_tuLa_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "tuLa",
+      "reqLevel": 52,
+      "pool": "weapon/tuLa/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_tuLa_14": {
+      "id": "wp_tuLa_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "tuLa",
+      "reqLevel": 56,
+      "pool": "weapon/tuLa/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_tuLa_15": {
+      "id": "wp_tuLa_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "tuLa",
+      "reqLevel": 61,
+      "pool": "weapon/tuLa/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_tuLa_16": {
+      "id": "wp_tuLa_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "tuLa",
+      "reqLevel": 65,
+      "pool": "weapon/tuLa/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_tuLa_17": {
+      "id": "wp_tuLa_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "tuLa",
+      "reqLevel": 70,
+      "pool": "weapon/tuLa/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_tuLa_18": {
+      "id": "wp_tuLa_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "tuLa",
+      "reqLevel": 74,
+      "pool": "weapon/tuLa/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_tuLa_19": {
+      "id": "wp_tuLa_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "tuLa",
+      "reqLevel": 79,
+      "pool": "weapon/tuLa/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_tuLa_20": {
+      "id": "wp_tuLa_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "tuLa",
+      "reqLevel": 83,
+      "pool": "weapon/tuLa/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_tuLa_21": {
+      "id": "wp_tuLa_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "tuLa",
+      "reqLevel": 88,
+      "pool": "weapon/tuLa/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_tuLa_22": {
+      "id": "wp_tuLa_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "tuLa",
+      "reqLevel": 92,
+      "pool": "weapon/tuLa/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_tuLa_23": {
+      "id": "wp_tuLa_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "tuLa",
+      "reqLevel": 97,
+      "pool": "weapon/tuLa/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_bangTam_1": {
+      "id": "wp_bangTam_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "bangTam",
+      "reqLevel": 0,
+      "pool": "weapon/bangTam/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_bangTam_2": {
+      "id": "wp_bangTam_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "bangTam",
+      "reqLevel": 4,
+      "pool": "weapon/bangTam/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_bangTam_3": {
+      "id": "wp_bangTam_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "bangTam",
+      "reqLevel": 9,
+      "pool": "weapon/bangTam/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_bangTam_4": {
+      "id": "wp_bangTam_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "bangTam",
+      "reqLevel": 13,
+      "pool": "weapon/bangTam/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_bangTam_5": {
+      "id": "wp_bangTam_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "bangTam",
+      "reqLevel": 18,
+      "pool": "weapon/bangTam/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_bangTam_6": {
+      "id": "wp_bangTam_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "bangTam",
+      "reqLevel": 20,
+      "pool": "weapon/bangTam/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_bangTam_7": {
+      "id": "wp_bangTam_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "bangTam",
+      "reqLevel": 24,
+      "pool": "weapon/bangTam/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_bangTam_8": {
+      "id": "wp_bangTam_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "bangTam",
+      "reqLevel": 28,
+      "pool": "weapon/bangTam/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_bangTam_9": {
+      "id": "wp_bangTam_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "bangTam",
+      "reqLevel": 33,
+      "pool": "weapon/bangTam/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_bangTam_10": {
+      "id": "wp_bangTam_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "bangTam",
+      "reqLevel": 37,
+      "pool": "weapon/bangTam/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_bangTam_11": {
+      "id": "wp_bangTam_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "bangTam",
+      "reqLevel": 42,
+      "pool": "weapon/bangTam/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_bangTam_12": {
+      "id": "wp_bangTam_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "bangTam",
+      "reqLevel": 47,
+      "pool": "weapon/bangTam/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_bangTam_13": {
+      "id": "wp_bangTam_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "bangTam",
+      "reqLevel": 52,
+      "pool": "weapon/bangTam/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_bangTam_14": {
+      "id": "wp_bangTam_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "bangTam",
+      "reqLevel": 56,
+      "pool": "weapon/bangTam/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_bangTam_15": {
+      "id": "wp_bangTam_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "bangTam",
+      "reqLevel": 61,
+      "pool": "weapon/bangTam/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_bangTam_16": {
+      "id": "wp_bangTam_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "bangTam",
+      "reqLevel": 65,
+      "pool": "weapon/bangTam/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_bangTam_17": {
+      "id": "wp_bangTam_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "bangTam",
+      "reqLevel": 70,
+      "pool": "weapon/bangTam/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_bangTam_18": {
+      "id": "wp_bangTam_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "bangTam",
+      "reqLevel": 74,
+      "pool": "weapon/bangTam/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_bangTam_19": {
+      "id": "wp_bangTam_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "bangTam",
+      "reqLevel": 79,
+      "pool": "weapon/bangTam/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_bangTam_20": {
+      "id": "wp_bangTam_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "bangTam",
+      "reqLevel": 83,
+      "pool": "weapon/bangTam/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_bangTam_21": {
+      "id": "wp_bangTam_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "bangTam",
+      "reqLevel": 88,
+      "pool": "weapon/bangTam/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_bangTam_22": {
+      "id": "wp_bangTam_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "bangTam",
+      "reqLevel": 92,
+      "pool": "weapon/bangTam/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_bangTam_23": {
+      "id": "wp_bangTam_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "bangTam",
+      "reqLevel": 97,
+      "pool": "weapon/bangTam/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_batCuc_1": {
+      "id": "wp_batCuc_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "batCuc",
+      "reqLevel": 0,
+      "pool": "weapon/batCuc/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_batCuc_2": {
+      "id": "wp_batCuc_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "batCuc",
+      "reqLevel": 4,
+      "pool": "weapon/batCuc/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_batCuc_3": {
+      "id": "wp_batCuc_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "batCuc",
+      "reqLevel": 9,
+      "pool": "weapon/batCuc/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_batCuc_4": {
+      "id": "wp_batCuc_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "batCuc",
+      "reqLevel": 13,
+      "pool": "weapon/batCuc/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_batCuc_5": {
+      "id": "wp_batCuc_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "batCuc",
+      "reqLevel": 18,
+      "pool": "weapon/batCuc/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_batCuc_6": {
+      "id": "wp_batCuc_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "batCuc",
+      "reqLevel": 20,
+      "pool": "weapon/batCuc/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_batCuc_7": {
+      "id": "wp_batCuc_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "batCuc",
+      "reqLevel": 24,
+      "pool": "weapon/batCuc/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_batCuc_8": {
+      "id": "wp_batCuc_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "batCuc",
+      "reqLevel": 28,
+      "pool": "weapon/batCuc/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_batCuc_9": {
+      "id": "wp_batCuc_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "batCuc",
+      "reqLevel": 33,
+      "pool": "weapon/batCuc/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_batCuc_10": {
+      "id": "wp_batCuc_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "batCuc",
+      "reqLevel": 37,
+      "pool": "weapon/batCuc/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_batCuc_11": {
+      "id": "wp_batCuc_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "batCuc",
+      "reqLevel": 42,
+      "pool": "weapon/batCuc/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_batCuc_12": {
+      "id": "wp_batCuc_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "batCuc",
+      "reqLevel": 47,
+      "pool": "weapon/batCuc/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_batCuc_13": {
+      "id": "wp_batCuc_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "batCuc",
+      "reqLevel": 52,
+      "pool": "weapon/batCuc/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_batCuc_14": {
+      "id": "wp_batCuc_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "batCuc",
+      "reqLevel": 56,
+      "pool": "weapon/batCuc/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_batCuc_15": {
+      "id": "wp_batCuc_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "batCuc",
+      "reqLevel": 61,
+      "pool": "weapon/batCuc/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_batCuc_16": {
+      "id": "wp_batCuc_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "batCuc",
+      "reqLevel": 65,
+      "pool": "weapon/batCuc/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_batCuc_17": {
+      "id": "wp_batCuc_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "batCuc",
+      "reqLevel": 70,
+      "pool": "weapon/batCuc/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_batCuc_18": {
+      "id": "wp_batCuc_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "batCuc",
+      "reqLevel": 74,
+      "pool": "weapon/batCuc/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_batCuc_19": {
+      "id": "wp_batCuc_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "batCuc",
+      "reqLevel": 79,
+      "pool": "weapon/batCuc/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_batCuc_20": {
+      "id": "wp_batCuc_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "batCuc",
+      "reqLevel": 83,
+      "pool": "weapon/batCuc/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_batCuc_21": {
+      "id": "wp_batCuc_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "batCuc",
+      "reqLevel": 88,
+      "pool": "weapon/batCuc/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_batCuc_22": {
+      "id": "wp_batCuc_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "batCuc",
+      "reqLevel": 92,
+      "pool": "weapon/batCuc/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_batCuc_23": {
+      "id": "wp_batCuc_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "batCuc",
+      "reqLevel": 97,
+      "pool": "weapon/batCuc/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_nguThi_1": {
+      "id": "wp_nguThi_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "nguThi",
+      "reqLevel": 0,
+      "pool": "weapon/nguThi/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_nguThi_2": {
+      "id": "wp_nguThi_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "nguThi",
+      "reqLevel": 4,
+      "pool": "weapon/nguThi/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_nguThi_3": {
+      "id": "wp_nguThi_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "nguThi",
+      "reqLevel": 9,
+      "pool": "weapon/nguThi/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_nguThi_4": {
+      "id": "wp_nguThi_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "nguThi",
+      "reqLevel": 13,
+      "pool": "weapon/nguThi/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_nguThi_5": {
+      "id": "wp_nguThi_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "nguThi",
+      "reqLevel": 18,
+      "pool": "weapon/nguThi/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_nguThi_6": {
+      "id": "wp_nguThi_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "nguThi",
+      "reqLevel": 20,
+      "pool": "weapon/nguThi/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_nguThi_7": {
+      "id": "wp_nguThi_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "nguThi",
+      "reqLevel": 24,
+      "pool": "weapon/nguThi/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_nguThi_8": {
+      "id": "wp_nguThi_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "nguThi",
+      "reqLevel": 28,
+      "pool": "weapon/nguThi/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_nguThi_9": {
+      "id": "wp_nguThi_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "nguThi",
+      "reqLevel": 33,
+      "pool": "weapon/nguThi/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_nguThi_10": {
+      "id": "wp_nguThi_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "nguThi",
+      "reqLevel": 37,
+      "pool": "weapon/nguThi/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_nguThi_11": {
+      "id": "wp_nguThi_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "nguThi",
+      "reqLevel": 42,
+      "pool": "weapon/nguThi/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_nguThi_12": {
+      "id": "wp_nguThi_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "nguThi",
+      "reqLevel": 47,
+      "pool": "weapon/nguThi/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_nguThi_13": {
+      "id": "wp_nguThi_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "nguThi",
+      "reqLevel": 52,
+      "pool": "weapon/nguThi/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_nguThi_14": {
+      "id": "wp_nguThi_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "nguThi",
+      "reqLevel": 56,
+      "pool": "weapon/nguThi/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_nguThi_15": {
+      "id": "wp_nguThi_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "nguThi",
+      "reqLevel": 61,
+      "pool": "weapon/nguThi/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_nguThi_16": {
+      "id": "wp_nguThi_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "nguThi",
+      "reqLevel": 65,
+      "pool": "weapon/nguThi/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_nguThi_17": {
+      "id": "wp_nguThi_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "nguThi",
+      "reqLevel": 70,
+      "pool": "weapon/nguThi/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_nguThi_18": {
+      "id": "wp_nguThi_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "nguThi",
+      "reqLevel": 74,
+      "pool": "weapon/nguThi/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_nguThi_19": {
+      "id": "wp_nguThi_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "nguThi",
+      "reqLevel": 79,
+      "pool": "weapon/nguThi/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_nguThi_20": {
+      "id": "wp_nguThi_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "nguThi",
+      "reqLevel": 83,
+      "pool": "weapon/nguThi/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_nguThi_21": {
+      "id": "wp_nguThi_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "nguThi",
+      "reqLevel": 88,
+      "pool": "weapon/nguThi/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_nguThi_22": {
+      "id": "wp_nguThi_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "nguThi",
+      "reqLevel": 92,
+      "pool": "weapon/nguThi/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_nguThi_23": {
+      "id": "wp_nguThi_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "nguThi",
+      "reqLevel": 97,
+      "pool": "weapon/nguThi/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_thanhTruc_1": {
+      "id": "wp_thanhTruc_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "thanhTruc",
+      "reqLevel": 0,
+      "pool": "weapon/thanhTruc/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_thanhTruc_2": {
+      "id": "wp_thanhTruc_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "thanhTruc",
+      "reqLevel": 4,
+      "pool": "weapon/thanhTruc/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_thanhTruc_3": {
+      "id": "wp_thanhTruc_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "thanhTruc",
+      "reqLevel": 9,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_thanhTruc_4": {
+      "id": "wp_thanhTruc_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "thanhTruc",
+      "reqLevel": 13,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_thanhTruc_5": {
+      "id": "wp_thanhTruc_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "thanhTruc",
+      "reqLevel": 18,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_thanhTruc_6": {
+      "id": "wp_thanhTruc_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "thanhTruc",
+      "reqLevel": 20,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_thanhTruc_7": {
+      "id": "wp_thanhTruc_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "thanhTruc",
+      "reqLevel": 24,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_thanhTruc_8": {
+      "id": "wp_thanhTruc_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "thanhTruc",
+      "reqLevel": 28,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_thanhTruc_9": {
+      "id": "wp_thanhTruc_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "thanhTruc",
+      "reqLevel": 33,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_thanhTruc_10": {
+      "id": "wp_thanhTruc_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "thanhTruc",
+      "reqLevel": 37,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_thanhTruc_11": {
+      "id": "wp_thanhTruc_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "thanhTruc",
+      "reqLevel": 42,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_thanhTruc_12": {
+      "id": "wp_thanhTruc_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "thanhTruc",
+      "reqLevel": 47,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_thanhTruc_13": {
+      "id": "wp_thanhTruc_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "thanhTruc",
+      "reqLevel": 52,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_thanhTruc_14": {
+      "id": "wp_thanhTruc_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "thanhTruc",
+      "reqLevel": 56,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_thanhTruc_15": {
+      "id": "wp_thanhTruc_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "thanhTruc",
+      "reqLevel": 61,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_thanhTruc_16": {
+      "id": "wp_thanhTruc_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "thanhTruc",
+      "reqLevel": 65,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_thanhTruc_17": {
+      "id": "wp_thanhTruc_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "thanhTruc",
+      "reqLevel": 70,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_thanhTruc_18": {
+      "id": "wp_thanhTruc_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "thanhTruc",
+      "reqLevel": 74,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_thanhTruc_19": {
+      "id": "wp_thanhTruc_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "thanhTruc",
+      "reqLevel": 79,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_thanhTruc_20": {
+      "id": "wp_thanhTruc_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "thanhTruc",
+      "reqLevel": 83,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_thanhTruc_21": {
+      "id": "wp_thanhTruc_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "thanhTruc",
+      "reqLevel": 88,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_thanhTruc_22": {
+      "id": "wp_thanhTruc_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "thanhTruc",
+      "reqLevel": 92,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_thanhTruc_23": {
+      "id": "wp_thanhTruc_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "thanhTruc",
+      "reqLevel": 97,
+      "pool": "weapon/thanhTruc/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_hacGiao_1": {
+      "id": "wp_hacGiao_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "hacGiao",
+      "reqLevel": 0,
+      "pool": "weapon/hacGiao/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_hacGiao_2": {
+      "id": "wp_hacGiao_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "hacGiao",
+      "reqLevel": 4,
+      "pool": "weapon/hacGiao/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_hacGiao_3": {
+      "id": "wp_hacGiao_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "hacGiao",
+      "reqLevel": 9,
+      "pool": "weapon/hacGiao/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_hacGiao_4": {
+      "id": "wp_hacGiao_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "hacGiao",
+      "reqLevel": 13,
+      "pool": "weapon/hacGiao/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_hacGiao_5": {
+      "id": "wp_hacGiao_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "hacGiao",
+      "reqLevel": 18,
+      "pool": "weapon/hacGiao/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_hacGiao_6": {
+      "id": "wp_hacGiao_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "hacGiao",
+      "reqLevel": 20,
+      "pool": "weapon/hacGiao/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_hacGiao_7": {
+      "id": "wp_hacGiao_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "hacGiao",
+      "reqLevel": 24,
+      "pool": "weapon/hacGiao/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_hacGiao_8": {
+      "id": "wp_hacGiao_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "hacGiao",
+      "reqLevel": 28,
+      "pool": "weapon/hacGiao/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_hacGiao_9": {
+      "id": "wp_hacGiao_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "hacGiao",
+      "reqLevel": 33,
+      "pool": "weapon/hacGiao/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_hacGiao_10": {
+      "id": "wp_hacGiao_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "hacGiao",
+      "reqLevel": 37,
+      "pool": "weapon/hacGiao/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_hacGiao_11": {
+      "id": "wp_hacGiao_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "hacGiao",
+      "reqLevel": 42,
+      "pool": "weapon/hacGiao/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_hacGiao_12": {
+      "id": "wp_hacGiao_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "hacGiao",
+      "reqLevel": 47,
+      "pool": "weapon/hacGiao/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_hacGiao_13": {
+      "id": "wp_hacGiao_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "hacGiao",
+      "reqLevel": 52,
+      "pool": "weapon/hacGiao/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_hacGiao_14": {
+      "id": "wp_hacGiao_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "hacGiao",
+      "reqLevel": 56,
+      "pool": "weapon/hacGiao/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_hacGiao_15": {
+      "id": "wp_hacGiao_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "hacGiao",
+      "reqLevel": 61,
+      "pool": "weapon/hacGiao/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_hacGiao_16": {
+      "id": "wp_hacGiao_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "hacGiao",
+      "reqLevel": 65,
+      "pool": "weapon/hacGiao/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_hacGiao_17": {
+      "id": "wp_hacGiao_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "hacGiao",
+      "reqLevel": 70,
+      "pool": "weapon/hacGiao/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_hacGiao_18": {
+      "id": "wp_hacGiao_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "hacGiao",
+      "reqLevel": 74,
+      "pool": "weapon/hacGiao/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_hacGiao_19": {
+      "id": "wp_hacGiao_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "hacGiao",
+      "reqLevel": 79,
+      "pool": "weapon/hacGiao/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_hacGiao_20": {
+      "id": "wp_hacGiao_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "hacGiao",
+      "reqLevel": 83,
+      "pool": "weapon/hacGiao/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_hacGiao_21": {
+      "id": "wp_hacGiao_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "hacGiao",
+      "reqLevel": 88,
+      "pool": "weapon/hacGiao/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_hacGiao_22": {
+      "id": "wp_hacGiao_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "hacGiao",
+      "reqLevel": 92,
+      "pool": "weapon/hacGiao/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_hacGiao_23": {
+      "id": "wp_hacGiao_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "hacGiao",
+      "reqLevel": 97,
+      "pool": "weapon/hacGiao/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_minhDuc_1": {
+      "id": "wp_minhDuc_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "minhDuc",
+      "reqLevel": 0,
+      "pool": "weapon/minhDuc/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_minhDuc_2": {
+      "id": "wp_minhDuc_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "minhDuc",
+      "reqLevel": 4,
+      "pool": "weapon/minhDuc/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_minhDuc_3": {
+      "id": "wp_minhDuc_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "minhDuc",
+      "reqLevel": 9,
+      "pool": "weapon/minhDuc/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_minhDuc_4": {
+      "id": "wp_minhDuc_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "minhDuc",
+      "reqLevel": 13,
+      "pool": "weapon/minhDuc/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_minhDuc_5": {
+      "id": "wp_minhDuc_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "minhDuc",
+      "reqLevel": 18,
+      "pool": "weapon/minhDuc/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_minhDuc_6": {
+      "id": "wp_minhDuc_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "minhDuc",
+      "reqLevel": 20,
+      "pool": "weapon/minhDuc/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_minhDuc_7": {
+      "id": "wp_minhDuc_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "minhDuc",
+      "reqLevel": 24,
+      "pool": "weapon/minhDuc/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_minhDuc_8": {
+      "id": "wp_minhDuc_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "minhDuc",
+      "reqLevel": 28,
+      "pool": "weapon/minhDuc/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_minhDuc_9": {
+      "id": "wp_minhDuc_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "minhDuc",
+      "reqLevel": 33,
+      "pool": "weapon/minhDuc/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_minhDuc_10": {
+      "id": "wp_minhDuc_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "minhDuc",
+      "reqLevel": 37,
+      "pool": "weapon/minhDuc/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_minhDuc_11": {
+      "id": "wp_minhDuc_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "minhDuc",
+      "reqLevel": 42,
+      "pool": "weapon/minhDuc/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_minhDuc_12": {
+      "id": "wp_minhDuc_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "minhDuc",
+      "reqLevel": 47,
+      "pool": "weapon/minhDuc/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_minhDuc_13": {
+      "id": "wp_minhDuc_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "minhDuc",
+      "reqLevel": 52,
+      "pool": "weapon/minhDuc/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_minhDuc_14": {
+      "id": "wp_minhDuc_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "minhDuc",
+      "reqLevel": 56,
+      "pool": "weapon/minhDuc/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_minhDuc_15": {
+      "id": "wp_minhDuc_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "minhDuc",
+      "reqLevel": 61,
+      "pool": "weapon/minhDuc/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_minhDuc_16": {
+      "id": "wp_minhDuc_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "minhDuc",
+      "reqLevel": 65,
+      "pool": "weapon/minhDuc/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_minhDuc_17": {
+      "id": "wp_minhDuc_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "minhDuc",
+      "reqLevel": 70,
+      "pool": "weapon/minhDuc/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_minhDuc_18": {
+      "id": "wp_minhDuc_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "minhDuc",
+      "reqLevel": 74,
+      "pool": "weapon/minhDuc/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_minhDuc_19": {
+      "id": "wp_minhDuc_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "minhDuc",
+      "reqLevel": 79,
+      "pool": "weapon/minhDuc/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_minhDuc_20": {
+      "id": "wp_minhDuc_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "minhDuc",
+      "reqLevel": 83,
+      "pool": "weapon/minhDuc/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_minhDuc_21": {
+      "id": "wp_minhDuc_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "minhDuc",
+      "reqLevel": 88,
+      "pool": "weapon/minhDuc/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_minhDuc_22": {
+      "id": "wp_minhDuc_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "minhDuc",
+      "reqLevel": 92,
+      "pool": "weapon/minhDuc/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_minhDuc_23": {
+      "id": "wp_minhDuc_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "minhDuc",
+      "reqLevel": 97,
+      "pool": "weapon/minhDuc/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "wp_thaiAm_1": {
+      "id": "wp_thaiAm_1",
+      "slot": "weapon",
+      "tier": 1,
+      "sect": "thaiAm",
+      "reqLevel": 0,
+      "pool": "weapon/thaiAm/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wp_thaiAm_2": {
+      "id": "wp_thaiAm_2",
+      "slot": "weapon",
+      "tier": 2,
+      "sect": "thaiAm",
+      "reqLevel": 4,
+      "pool": "weapon/thaiAm/low",
+      "essence": 7,
+      "fee": 80
+    },
+    "wp_thaiAm_3": {
+      "id": "wp_thaiAm_3",
+      "slot": "weapon",
+      "tier": 3,
+      "sect": "thaiAm",
+      "reqLevel": 9,
+      "pool": "weapon/thaiAm/high",
+      "essence": 9,
+      "fee": 197
+    },
+    "wp_thaiAm_4": {
+      "id": "wp_thaiAm_4",
+      "slot": "weapon",
+      "tier": 4,
+      "sect": "thaiAm",
+      "reqLevel": 13,
+      "pool": "weapon/thaiAm/high",
+      "essence": 10,
+      "fee": 408
+    },
+    "wp_thaiAm_5": {
+      "id": "wp_thaiAm_5",
+      "slot": "weapon",
+      "tier": 5,
+      "sect": "thaiAm",
+      "reqLevel": 18,
+      "pool": "weapon/thaiAm/high",
+      "essence": 12,
+      "fee": 778
+    },
+    "wp_thaiAm_6": {
+      "id": "wp_thaiAm_6",
+      "slot": "weapon",
+      "tier": 6,
+      "sect": "thaiAm",
+      "reqLevel": 20,
+      "pool": "weapon/thaiAm/high",
+      "essence": 14,
+      "fee": 1290
+    },
+    "wp_thaiAm_7": {
+      "id": "wp_thaiAm_7",
+      "slot": "weapon",
+      "tier": 7,
+      "sect": "thaiAm",
+      "reqLevel": 24,
+      "pool": "weapon/thaiAm/high",
+      "essence": 16,
+      "fee": 2040
+    },
+    "wp_thaiAm_8": {
+      "id": "wp_thaiAm_8",
+      "slot": "weapon",
+      "tier": 8,
+      "sect": "thaiAm",
+      "reqLevel": 28,
+      "pool": "weapon/thaiAm/high",
+      "essence": 17,
+      "fee": 3170
+    },
+    "wp_thaiAm_9": {
+      "id": "wp_thaiAm_9",
+      "slot": "weapon",
+      "tier": 9,
+      "sect": "thaiAm",
+      "reqLevel": 33,
+      "pool": "weapon/thaiAm/high",
+      "essence": 19,
+      "fee": 4668
+    },
+    "wp_thaiAm_10": {
+      "id": "wp_thaiAm_10",
+      "slot": "weapon",
+      "tier": 10,
+      "sect": "thaiAm",
+      "reqLevel": 37,
+      "pool": "weapon/thaiAm/high",
+      "essence": 20,
+      "fee": 6702
+    },
+    "wp_thaiAm_11": {
+      "id": "wp_thaiAm_11",
+      "slot": "weapon",
+      "tier": 11,
+      "sect": "thaiAm",
+      "reqLevel": 42,
+      "pool": "weapon/thaiAm/high",
+      "essence": 23,
+      "fee": 10043
+    },
+    "wp_thaiAm_12": {
+      "id": "wp_thaiAm_12",
+      "slot": "weapon",
+      "tier": 12,
+      "sect": "thaiAm",
+      "reqLevel": 47,
+      "pool": "weapon/thaiAm/high",
+      "essence": 24,
+      "fee": 15044
+    },
+    "wp_thaiAm_13": {
+      "id": "wp_thaiAm_13",
+      "slot": "weapon",
+      "tier": 13,
+      "sect": "thaiAm",
+      "reqLevel": 52,
+      "pool": "weapon/thaiAm/high",
+      "essence": 26,
+      "fee": 21729
+    },
+    "wp_thaiAm_14": {
+      "id": "wp_thaiAm_14",
+      "slot": "weapon",
+      "tier": 14,
+      "sect": "thaiAm",
+      "reqLevel": 56,
+      "pool": "weapon/thaiAm/high",
+      "essence": 27,
+      "fee": 31564
+    },
+    "wp_thaiAm_15": {
+      "id": "wp_thaiAm_15",
+      "slot": "weapon",
+      "tier": 15,
+      "sect": "thaiAm",
+      "reqLevel": 61,
+      "pool": "weapon/thaiAm/high",
+      "essence": 29,
+      "fee": 45237
+    },
+    "wp_thaiAm_16": {
+      "id": "wp_thaiAm_16",
+      "slot": "weapon",
+      "tier": 16,
+      "sect": "thaiAm",
+      "reqLevel": 65,
+      "pool": "weapon/thaiAm/high",
+      "essence": 31,
+      "fee": 64489
+    },
+    "wp_thaiAm_17": {
+      "id": "wp_thaiAm_17",
+      "slot": "weapon",
+      "tier": 17,
+      "sect": "thaiAm",
+      "reqLevel": 70,
+      "pool": "weapon/thaiAm/high",
+      "essence": 33,
+      "fee": 91553
+    },
+    "wp_thaiAm_18": {
+      "id": "wp_thaiAm_18",
+      "slot": "weapon",
+      "tier": 18,
+      "sect": "thaiAm",
+      "reqLevel": 74,
+      "pool": "weapon/thaiAm/high",
+      "essence": 34,
+      "fee": 129231
+    },
+    "wp_thaiAm_19": {
+      "id": "wp_thaiAm_19",
+      "slot": "weapon",
+      "tier": 19,
+      "sect": "thaiAm",
+      "reqLevel": 79,
+      "pool": "weapon/thaiAm/high",
+      "essence": 36,
+      "fee": 182404
+    },
+    "wp_thaiAm_20": {
+      "id": "wp_thaiAm_20",
+      "slot": "weapon",
+      "tier": 20,
+      "sect": "thaiAm",
+      "reqLevel": 83,
+      "pool": "weapon/thaiAm/high",
+      "essence": 37,
+      "fee": 257336
+    },
+    "wp_thaiAm_21": {
+      "id": "wp_thaiAm_21",
+      "slot": "weapon",
+      "tier": 21,
+      "sect": "thaiAm",
+      "reqLevel": 88,
+      "pool": "weapon/thaiAm/high",
+      "essence": 40,
+      "fee": 361898
+    },
+    "wp_thaiAm_22": {
+      "id": "wp_thaiAm_22",
+      "slot": "weapon",
+      "tier": 22,
+      "sect": "thaiAm",
+      "reqLevel": 92,
+      "pool": "weapon/thaiAm/high",
+      "essence": 41,
+      "fee": 510833
+    },
+    "wp_thaiAm_23": {
+      "id": "wp_thaiAm_23",
+      "slot": "weapon",
+      "tier": 23,
+      "sect": "thaiAm",
+      "reqLevel": 97,
+      "pool": "weapon/thaiAm/high",
+      "essence": 43,
+      "fee": 721015
+    },
+    "robe_1": {
+      "id": "robe_1",
+      "slot": "robe",
+      "tier": 1,
+      "sect": null,
+      "reqLevel": 0,
+      "pool": "robe/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "robe_2": {
+      "id": "robe_2",
+      "slot": "robe",
+      "tier": 2,
+      "sect": null,
+      "reqLevel": 4,
+      "pool": "robe/low",
+      "essence": 7,
+      "fee": 60
+    },
+    "robe_3": {
+      "id": "robe_3",
+      "slot": "robe",
+      "tier": 3,
+      "sect": null,
+      "reqLevel": 9,
+      "pool": "robe/high",
+      "essence": 9,
+      "fee": 147
+    },
+    "robe_4": {
+      "id": "robe_4",
+      "slot": "robe",
+      "tier": 4,
+      "sect": null,
+      "reqLevel": 13,
+      "pool": "robe/high",
+      "essence": 10,
+      "fee": 306
+    },
+    "robe_5": {
+      "id": "robe_5",
+      "slot": "robe",
+      "tier": 5,
+      "sect": null,
+      "reqLevel": 18,
+      "pool": "robe/high",
+      "essence": 12,
+      "fee": 584
+    },
+    "robe_6": {
+      "id": "robe_6",
+      "slot": "robe",
+      "tier": 6,
+      "sect": null,
+      "reqLevel": 20,
+      "pool": "robe/high",
+      "essence": 14,
+      "fee": 967
+    },
+    "robe_7": {
+      "id": "robe_7",
+      "slot": "robe",
+      "tier": 7,
+      "sect": null,
+      "reqLevel": 24,
+      "pool": "robe/high",
+      "essence": 16,
+      "fee": 1530
+    },
+    "robe_8": {
+      "id": "robe_8",
+      "slot": "robe",
+      "tier": 8,
+      "sect": null,
+      "reqLevel": 28,
+      "pool": "robe/high",
+      "essence": 17,
+      "fee": 2379
+    },
+    "robe_9": {
+      "id": "robe_9",
+      "slot": "robe",
+      "tier": 9,
+      "sect": null,
+      "reqLevel": 33,
+      "pool": "robe/high",
+      "essence": 19,
+      "fee": 3501
+    },
+    "robe_10": {
+      "id": "robe_10",
+      "slot": "robe",
+      "tier": 10,
+      "sect": null,
+      "reqLevel": 37,
+      "pool": "robe/high",
+      "essence": 20,
+      "fee": 5027
+    },
+    "robe_11": {
+      "id": "robe_11",
+      "slot": "robe",
+      "tier": 11,
+      "sect": null,
+      "reqLevel": 42,
+      "pool": "robe/high",
+      "essence": 23,
+      "fee": 7532
+    },
+    "robe_12": {
+      "id": "robe_12",
+      "slot": "robe",
+      "tier": 12,
+      "sect": null,
+      "reqLevel": 47,
+      "pool": "robe/high",
+      "essence": 24,
+      "fee": 11282
+    },
+    "robe_13": {
+      "id": "robe_13",
+      "slot": "robe",
+      "tier": 13,
+      "sect": null,
+      "reqLevel": 52,
+      "pool": "robe/high",
+      "essence": 26,
+      "fee": 16297
+    },
+    "robe_14": {
+      "id": "robe_14",
+      "slot": "robe",
+      "tier": 14,
+      "sect": null,
+      "reqLevel": 56,
+      "pool": "robe/high",
+      "essence": 27,
+      "fee": 23672
+    },
+    "robe_15": {
+      "id": "robe_15",
+      "slot": "robe",
+      "tier": 15,
+      "sect": null,
+      "reqLevel": 61,
+      "pool": "robe/high",
+      "essence": 29,
+      "fee": 33928
+    },
+    "robe_16": {
+      "id": "robe_16",
+      "slot": "robe",
+      "tier": 16,
+      "sect": null,
+      "reqLevel": 65,
+      "pool": "robe/high",
+      "essence": 31,
+      "fee": 48367
+    },
+    "robe_17": {
+      "id": "robe_17",
+      "slot": "robe",
+      "tier": 17,
+      "sect": null,
+      "reqLevel": 70,
+      "pool": "robe/high",
+      "essence": 33,
+      "fee": 68665
+    },
+    "robe_18": {
+      "id": "robe_18",
+      "slot": "robe",
+      "tier": 18,
+      "sect": null,
+      "reqLevel": 74,
+      "pool": "robe/high",
+      "essence": 34,
+      "fee": 96924
+    },
+    "robe_19": {
+      "id": "robe_19",
+      "slot": "robe",
+      "tier": 19,
+      "sect": null,
+      "reqLevel": 79,
+      "pool": "robe/high",
+      "essence": 36,
+      "fee": 136803
+    },
+    "robe_20": {
+      "id": "robe_20",
+      "slot": "robe",
+      "tier": 20,
+      "sect": null,
+      "reqLevel": 83,
+      "pool": "robe/high",
+      "essence": 37,
+      "fee": 193002
+    },
+    "robe_21": {
+      "id": "robe_21",
+      "slot": "robe",
+      "tier": 21,
+      "sect": null,
+      "reqLevel": 88,
+      "pool": "robe/high",
+      "essence": 40,
+      "fee": 271423
+    },
+    "robe_22": {
+      "id": "robe_22",
+      "slot": "robe",
+      "tier": 22,
+      "sect": null,
+      "reqLevel": 92,
+      "pool": "robe/high",
+      "essence": 41,
+      "fee": 383125
+    },
+    "robe_23": {
+      "id": "robe_23",
+      "slot": "robe",
+      "tier": 23,
+      "sect": null,
+      "reqLevel": 97,
+      "pool": "robe/high",
+      "essence": 43,
+      "fee": 540761
+    },
+    "belt_1": {
+      "id": "belt_1",
+      "slot": "belt",
+      "tier": 1,
+      "sect": null,
+      "reqLevel": 0,
+      "pool": "belt/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "belt_2": {
+      "id": "belt_2",
+      "slot": "belt",
+      "tier": 2,
+      "sect": null,
+      "reqLevel": 4,
+      "pool": "belt/low",
+      "essence": 7,
+      "fee": 60
+    },
+    "belt_3": {
+      "id": "belt_3",
+      "slot": "belt",
+      "tier": 3,
+      "sect": null,
+      "reqLevel": 9,
+      "pool": "belt/high",
+      "essence": 9,
+      "fee": 147
+    },
+    "belt_4": {
+      "id": "belt_4",
+      "slot": "belt",
+      "tier": 4,
+      "sect": null,
+      "reqLevel": 13,
+      "pool": "belt/high",
+      "essence": 10,
+      "fee": 306
+    },
+    "belt_5": {
+      "id": "belt_5",
+      "slot": "belt",
+      "tier": 5,
+      "sect": null,
+      "reqLevel": 18,
+      "pool": "belt/high",
+      "essence": 12,
+      "fee": 584
+    },
+    "belt_6": {
+      "id": "belt_6",
+      "slot": "belt",
+      "tier": 6,
+      "sect": null,
+      "reqLevel": 20,
+      "pool": "belt/high",
+      "essence": 14,
+      "fee": 967
+    },
+    "belt_7": {
+      "id": "belt_7",
+      "slot": "belt",
+      "tier": 7,
+      "sect": null,
+      "reqLevel": 24,
+      "pool": "belt/high",
+      "essence": 16,
+      "fee": 1530
+    },
+    "belt_8": {
+      "id": "belt_8",
+      "slot": "belt",
+      "tier": 8,
+      "sect": null,
+      "reqLevel": 28,
+      "pool": "belt/high",
+      "essence": 17,
+      "fee": 2379
+    },
+    "belt_9": {
+      "id": "belt_9",
+      "slot": "belt",
+      "tier": 9,
+      "sect": null,
+      "reqLevel": 33,
+      "pool": "belt/high",
+      "essence": 19,
+      "fee": 3501
+    },
+    "belt_10": {
+      "id": "belt_10",
+      "slot": "belt",
+      "tier": 10,
+      "sect": null,
+      "reqLevel": 37,
+      "pool": "belt/high",
+      "essence": 20,
+      "fee": 5027
+    },
+    "belt_11": {
+      "id": "belt_11",
+      "slot": "belt",
+      "tier": 11,
+      "sect": null,
+      "reqLevel": 42,
+      "pool": "belt/high",
+      "essence": 23,
+      "fee": 7532
+    },
+    "belt_12": {
+      "id": "belt_12",
+      "slot": "belt",
+      "tier": 12,
+      "sect": null,
+      "reqLevel": 47,
+      "pool": "belt/high",
+      "essence": 24,
+      "fee": 11282
+    },
+    "belt_13": {
+      "id": "belt_13",
+      "slot": "belt",
+      "tier": 13,
+      "sect": null,
+      "reqLevel": 52,
+      "pool": "belt/high",
+      "essence": 26,
+      "fee": 16297
+    },
+    "belt_14": {
+      "id": "belt_14",
+      "slot": "belt",
+      "tier": 14,
+      "sect": null,
+      "reqLevel": 56,
+      "pool": "belt/high",
+      "essence": 27,
+      "fee": 23672
+    },
+    "belt_15": {
+      "id": "belt_15",
+      "slot": "belt",
+      "tier": 15,
+      "sect": null,
+      "reqLevel": 61,
+      "pool": "belt/high",
+      "essence": 29,
+      "fee": 33928
+    },
+    "belt_16": {
+      "id": "belt_16",
+      "slot": "belt",
+      "tier": 16,
+      "sect": null,
+      "reqLevel": 65,
+      "pool": "belt/high",
+      "essence": 31,
+      "fee": 48367
+    },
+    "belt_17": {
+      "id": "belt_17",
+      "slot": "belt",
+      "tier": 17,
+      "sect": null,
+      "reqLevel": 70,
+      "pool": "belt/high",
+      "essence": 33,
+      "fee": 68665
+    },
+    "belt_18": {
+      "id": "belt_18",
+      "slot": "belt",
+      "tier": 18,
+      "sect": null,
+      "reqLevel": 74,
+      "pool": "belt/high",
+      "essence": 34,
+      "fee": 96924
+    },
+    "belt_19": {
+      "id": "belt_19",
+      "slot": "belt",
+      "tier": 19,
+      "sect": null,
+      "reqLevel": 79,
+      "pool": "belt/high",
+      "essence": 36,
+      "fee": 136803
+    },
+    "belt_20": {
+      "id": "belt_20",
+      "slot": "belt",
+      "tier": 20,
+      "sect": null,
+      "reqLevel": 83,
+      "pool": "belt/high",
+      "essence": 37,
+      "fee": 193002
+    },
+    "belt_21": {
+      "id": "belt_21",
+      "slot": "belt",
+      "tier": 21,
+      "sect": null,
+      "reqLevel": 88,
+      "pool": "belt/high",
+      "essence": 40,
+      "fee": 271423
+    },
+    "belt_22": {
+      "id": "belt_22",
+      "slot": "belt",
+      "tier": 22,
+      "sect": null,
+      "reqLevel": 92,
+      "pool": "belt/high",
+      "essence": 41,
+      "fee": 383125
+    },
+    "belt_23": {
+      "id": "belt_23",
+      "slot": "belt",
+      "tier": 23,
+      "sect": null,
+      "reqLevel": 97,
+      "pool": "belt/high",
+      "essence": 43,
+      "fee": 540761
+    },
+    "boots_1": {
+      "id": "boots_1",
+      "slot": "boots",
+      "tier": 1,
+      "sect": null,
+      "reqLevel": 0,
+      "pool": "boots/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "boots_2": {
+      "id": "boots_2",
+      "slot": "boots",
+      "tier": 2,
+      "sect": null,
+      "reqLevel": 4,
+      "pool": "boots/low",
+      "essence": 7,
+      "fee": 60
+    },
+    "boots_3": {
+      "id": "boots_3",
+      "slot": "boots",
+      "tier": 3,
+      "sect": null,
+      "reqLevel": 9,
+      "pool": "boots/high",
+      "essence": 9,
+      "fee": 147
+    },
+    "boots_4": {
+      "id": "boots_4",
+      "slot": "boots",
+      "tier": 4,
+      "sect": null,
+      "reqLevel": 13,
+      "pool": "boots/high",
+      "essence": 10,
+      "fee": 306
+    },
+    "boots_5": {
+      "id": "boots_5",
+      "slot": "boots",
+      "tier": 5,
+      "sect": null,
+      "reqLevel": 18,
+      "pool": "boots/high",
+      "essence": 12,
+      "fee": 584
+    },
+    "boots_6": {
+      "id": "boots_6",
+      "slot": "boots",
+      "tier": 6,
+      "sect": null,
+      "reqLevel": 20,
+      "pool": "boots/high",
+      "essence": 14,
+      "fee": 967
+    },
+    "boots_7": {
+      "id": "boots_7",
+      "slot": "boots",
+      "tier": 7,
+      "sect": null,
+      "reqLevel": 24,
+      "pool": "boots/high",
+      "essence": 16,
+      "fee": 1530
+    },
+    "boots_8": {
+      "id": "boots_8",
+      "slot": "boots",
+      "tier": 8,
+      "sect": null,
+      "reqLevel": 28,
+      "pool": "boots/high",
+      "essence": 17,
+      "fee": 2379
+    },
+    "boots_9": {
+      "id": "boots_9",
+      "slot": "boots",
+      "tier": 9,
+      "sect": null,
+      "reqLevel": 33,
+      "pool": "boots/high",
+      "essence": 19,
+      "fee": 3501
+    },
+    "boots_10": {
+      "id": "boots_10",
+      "slot": "boots",
+      "tier": 10,
+      "sect": null,
+      "reqLevel": 37,
+      "pool": "boots/high",
+      "essence": 20,
+      "fee": 5027
+    },
+    "boots_11": {
+      "id": "boots_11",
+      "slot": "boots",
+      "tier": 11,
+      "sect": null,
+      "reqLevel": 42,
+      "pool": "boots/high",
+      "essence": 23,
+      "fee": 7532
+    },
+    "boots_12": {
+      "id": "boots_12",
+      "slot": "boots",
+      "tier": 12,
+      "sect": null,
+      "reqLevel": 47,
+      "pool": "boots/high",
+      "essence": 24,
+      "fee": 11282
+    },
+    "boots_13": {
+      "id": "boots_13",
+      "slot": "boots",
+      "tier": 13,
+      "sect": null,
+      "reqLevel": 52,
+      "pool": "boots/high",
+      "essence": 26,
+      "fee": 16297
+    },
+    "boots_14": {
+      "id": "boots_14",
+      "slot": "boots",
+      "tier": 14,
+      "sect": null,
+      "reqLevel": 56,
+      "pool": "boots/high",
+      "essence": 27,
+      "fee": 23672
+    },
+    "boots_15": {
+      "id": "boots_15",
+      "slot": "boots",
+      "tier": 15,
+      "sect": null,
+      "reqLevel": 61,
+      "pool": "boots/high",
+      "essence": 29,
+      "fee": 33928
+    },
+    "boots_16": {
+      "id": "boots_16",
+      "slot": "boots",
+      "tier": 16,
+      "sect": null,
+      "reqLevel": 65,
+      "pool": "boots/high",
+      "essence": 31,
+      "fee": 48367
+    },
+    "boots_17": {
+      "id": "boots_17",
+      "slot": "boots",
+      "tier": 17,
+      "sect": null,
+      "reqLevel": 70,
+      "pool": "boots/high",
+      "essence": 33,
+      "fee": 68665
+    },
+    "boots_18": {
+      "id": "boots_18",
+      "slot": "boots",
+      "tier": 18,
+      "sect": null,
+      "reqLevel": 74,
+      "pool": "boots/high",
+      "essence": 34,
+      "fee": 96924
+    },
+    "boots_19": {
+      "id": "boots_19",
+      "slot": "boots",
+      "tier": 19,
+      "sect": null,
+      "reqLevel": 79,
+      "pool": "boots/high",
+      "essence": 36,
+      "fee": 136803
+    },
+    "boots_20": {
+      "id": "boots_20",
+      "slot": "boots",
+      "tier": 20,
+      "sect": null,
+      "reqLevel": 83,
+      "pool": "boots/high",
+      "essence": 37,
+      "fee": 193002
+    },
+    "boots_21": {
+      "id": "boots_21",
+      "slot": "boots",
+      "tier": 21,
+      "sect": null,
+      "reqLevel": 88,
+      "pool": "boots/high",
+      "essence": 40,
+      "fee": 271423
+    },
+    "boots_22": {
+      "id": "boots_22",
+      "slot": "boots",
+      "tier": 22,
+      "sect": null,
+      "reqLevel": 92,
+      "pool": "boots/high",
+      "essence": 41,
+      "fee": 383125
+    },
+    "boots_23": {
+      "id": "boots_23",
+      "slot": "boots",
+      "tier": 23,
+      "sect": null,
+      "reqLevel": 97,
+      "pool": "boots/high",
+      "essence": 43,
+      "fee": 540761
+    },
+    "pendant_1": {
+      "id": "pendant_1",
+      "slot": "pendant",
+      "tier": 1,
+      "sect": null,
+      "reqLevel": 0,
+      "pool": "pendant/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "pendant_2": {
+      "id": "pendant_2",
+      "slot": "pendant",
+      "tier": 2,
+      "sect": null,
+      "reqLevel": 4,
+      "pool": "pendant/low",
+      "essence": 7,
+      "fee": 60
+    },
+    "pendant_3": {
+      "id": "pendant_3",
+      "slot": "pendant",
+      "tier": 3,
+      "sect": null,
+      "reqLevel": 9,
+      "pool": "pendant/high",
+      "essence": 9,
+      "fee": 147
+    },
+    "pendant_4": {
+      "id": "pendant_4",
+      "slot": "pendant",
+      "tier": 4,
+      "sect": null,
+      "reqLevel": 13,
+      "pool": "pendant/high",
+      "essence": 10,
+      "fee": 306
+    },
+    "pendant_5": {
+      "id": "pendant_5",
+      "slot": "pendant",
+      "tier": 5,
+      "sect": null,
+      "reqLevel": 18,
+      "pool": "pendant/high",
+      "essence": 12,
+      "fee": 584
+    },
+    "pendant_6": {
+      "id": "pendant_6",
+      "slot": "pendant",
+      "tier": 6,
+      "sect": null,
+      "reqLevel": 20,
+      "pool": "pendant/high",
+      "essence": 14,
+      "fee": 967
+    },
+    "pendant_7": {
+      "id": "pendant_7",
+      "slot": "pendant",
+      "tier": 7,
+      "sect": null,
+      "reqLevel": 24,
+      "pool": "pendant/high",
+      "essence": 16,
+      "fee": 1530
+    },
+    "pendant_8": {
+      "id": "pendant_8",
+      "slot": "pendant",
+      "tier": 8,
+      "sect": null,
+      "reqLevel": 28,
+      "pool": "pendant/high",
+      "essence": 17,
+      "fee": 2379
+    },
+    "pendant_9": {
+      "id": "pendant_9",
+      "slot": "pendant",
+      "tier": 9,
+      "sect": null,
+      "reqLevel": 33,
+      "pool": "pendant/high",
+      "essence": 19,
+      "fee": 3501
+    },
+    "pendant_10": {
+      "id": "pendant_10",
+      "slot": "pendant",
+      "tier": 10,
+      "sect": null,
+      "reqLevel": 37,
+      "pool": "pendant/high",
+      "essence": 20,
+      "fee": 5027
+    },
+    "pendant_11": {
+      "id": "pendant_11",
+      "slot": "pendant",
+      "tier": 11,
+      "sect": null,
+      "reqLevel": 42,
+      "pool": "pendant/high",
+      "essence": 23,
+      "fee": 7532
+    },
+    "pendant_12": {
+      "id": "pendant_12",
+      "slot": "pendant",
+      "tier": 12,
+      "sect": null,
+      "reqLevel": 47,
+      "pool": "pendant/high",
+      "essence": 24,
+      "fee": 11282
+    },
+    "pendant_13": {
+      "id": "pendant_13",
+      "slot": "pendant",
+      "tier": 13,
+      "sect": null,
+      "reqLevel": 52,
+      "pool": "pendant/high",
+      "essence": 26,
+      "fee": 16297
+    },
+    "pendant_14": {
+      "id": "pendant_14",
+      "slot": "pendant",
+      "tier": 14,
+      "sect": null,
+      "reqLevel": 56,
+      "pool": "pendant/high",
+      "essence": 27,
+      "fee": 23672
+    },
+    "pendant_15": {
+      "id": "pendant_15",
+      "slot": "pendant",
+      "tier": 15,
+      "sect": null,
+      "reqLevel": 61,
+      "pool": "pendant/high",
+      "essence": 29,
+      "fee": 33928
+    },
+    "pendant_16": {
+      "id": "pendant_16",
+      "slot": "pendant",
+      "tier": 16,
+      "sect": null,
+      "reqLevel": 65,
+      "pool": "pendant/high",
+      "essence": 31,
+      "fee": 48367
+    },
+    "pendant_17": {
+      "id": "pendant_17",
+      "slot": "pendant",
+      "tier": 17,
+      "sect": null,
+      "reqLevel": 70,
+      "pool": "pendant/high",
+      "essence": 33,
+      "fee": 68665
+    },
+    "pendant_18": {
+      "id": "pendant_18",
+      "slot": "pendant",
+      "tier": 18,
+      "sect": null,
+      "reqLevel": 74,
+      "pool": "pendant/high",
+      "essence": 34,
+      "fee": 96924
+    },
+    "pendant_19": {
+      "id": "pendant_19",
+      "slot": "pendant",
+      "tier": 19,
+      "sect": null,
+      "reqLevel": 79,
+      "pool": "pendant/high",
+      "essence": 36,
+      "fee": 136803
+    },
+    "pendant_20": {
+      "id": "pendant_20",
+      "slot": "pendant",
+      "tier": 20,
+      "sect": null,
+      "reqLevel": 83,
+      "pool": "pendant/high",
+      "essence": 37,
+      "fee": 193002
+    },
+    "pendant_21": {
+      "id": "pendant_21",
+      "slot": "pendant",
+      "tier": 21,
+      "sect": null,
+      "reqLevel": 88,
+      "pool": "pendant/high",
+      "essence": 40,
+      "fee": 271423
+    },
+    "pendant_22": {
+      "id": "pendant_22",
+      "slot": "pendant",
+      "tier": 22,
+      "sect": null,
+      "reqLevel": 92,
+      "pool": "pendant/high",
+      "essence": 41,
+      "fee": 383125
+    },
+    "pendant_23": {
+      "id": "pendant_23",
+      "slot": "pendant",
+      "tier": 23,
+      "sect": null,
+      "reqLevel": 97,
+      "pool": "pendant/high",
+      "essence": 43,
+      "fee": 540761
+    },
+    "wrist_1": {
+      "id": "wrist_1",
+      "slot": "wrist",
+      "tier": 1,
+      "sect": null,
+      "reqLevel": 0,
+      "pool": "wrist/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "wrist_2": {
+      "id": "wrist_2",
+      "slot": "wrist",
+      "tier": 2,
+      "sect": null,
+      "reqLevel": 4,
+      "pool": "wrist/low",
+      "essence": 7,
+      "fee": 60
+    },
+    "wrist_3": {
+      "id": "wrist_3",
+      "slot": "wrist",
+      "tier": 3,
+      "sect": null,
+      "reqLevel": 9,
+      "pool": "wrist/high",
+      "essence": 9,
+      "fee": 147
+    },
+    "wrist_4": {
+      "id": "wrist_4",
+      "slot": "wrist",
+      "tier": 4,
+      "sect": null,
+      "reqLevel": 13,
+      "pool": "wrist/high",
+      "essence": 10,
+      "fee": 306
+    },
+    "wrist_5": {
+      "id": "wrist_5",
+      "slot": "wrist",
+      "tier": 5,
+      "sect": null,
+      "reqLevel": 18,
+      "pool": "wrist/high",
+      "essence": 12,
+      "fee": 584
+    },
+    "wrist_6": {
+      "id": "wrist_6",
+      "slot": "wrist",
+      "tier": 6,
+      "sect": null,
+      "reqLevel": 20,
+      "pool": "wrist/high",
+      "essence": 14,
+      "fee": 967
+    },
+    "wrist_7": {
+      "id": "wrist_7",
+      "slot": "wrist",
+      "tier": 7,
+      "sect": null,
+      "reqLevel": 24,
+      "pool": "wrist/high",
+      "essence": 16,
+      "fee": 1530
+    },
+    "wrist_8": {
+      "id": "wrist_8",
+      "slot": "wrist",
+      "tier": 8,
+      "sect": null,
+      "reqLevel": 28,
+      "pool": "wrist/high",
+      "essence": 17,
+      "fee": 2379
+    },
+    "wrist_9": {
+      "id": "wrist_9",
+      "slot": "wrist",
+      "tier": 9,
+      "sect": null,
+      "reqLevel": 33,
+      "pool": "wrist/high",
+      "essence": 19,
+      "fee": 3501
+    },
+    "wrist_10": {
+      "id": "wrist_10",
+      "slot": "wrist",
+      "tier": 10,
+      "sect": null,
+      "reqLevel": 37,
+      "pool": "wrist/high",
+      "essence": 20,
+      "fee": 5027
+    },
+    "wrist_11": {
+      "id": "wrist_11",
+      "slot": "wrist",
+      "tier": 11,
+      "sect": null,
+      "reqLevel": 42,
+      "pool": "wrist/high",
+      "essence": 23,
+      "fee": 7532
+    },
+    "wrist_12": {
+      "id": "wrist_12",
+      "slot": "wrist",
+      "tier": 12,
+      "sect": null,
+      "reqLevel": 47,
+      "pool": "wrist/high",
+      "essence": 24,
+      "fee": 11282
+    },
+    "wrist_13": {
+      "id": "wrist_13",
+      "slot": "wrist",
+      "tier": 13,
+      "sect": null,
+      "reqLevel": 52,
+      "pool": "wrist/high",
+      "essence": 26,
+      "fee": 16297
+    },
+    "wrist_14": {
+      "id": "wrist_14",
+      "slot": "wrist",
+      "tier": 14,
+      "sect": null,
+      "reqLevel": 56,
+      "pool": "wrist/high",
+      "essence": 27,
+      "fee": 23672
+    },
+    "wrist_15": {
+      "id": "wrist_15",
+      "slot": "wrist",
+      "tier": 15,
+      "sect": null,
+      "reqLevel": 61,
+      "pool": "wrist/high",
+      "essence": 29,
+      "fee": 33928
+    },
+    "wrist_16": {
+      "id": "wrist_16",
+      "slot": "wrist",
+      "tier": 16,
+      "sect": null,
+      "reqLevel": 65,
+      "pool": "wrist/high",
+      "essence": 31,
+      "fee": 48367
+    },
+    "wrist_17": {
+      "id": "wrist_17",
+      "slot": "wrist",
+      "tier": 17,
+      "sect": null,
+      "reqLevel": 70,
+      "pool": "wrist/high",
+      "essence": 33,
+      "fee": 68665
+    },
+    "wrist_18": {
+      "id": "wrist_18",
+      "slot": "wrist",
+      "tier": 18,
+      "sect": null,
+      "reqLevel": 74,
+      "pool": "wrist/high",
+      "essence": 34,
+      "fee": 96924
+    },
+    "wrist_19": {
+      "id": "wrist_19",
+      "slot": "wrist",
+      "tier": 19,
+      "sect": null,
+      "reqLevel": 79,
+      "pool": "wrist/high",
+      "essence": 36,
+      "fee": 136803
+    },
+    "wrist_20": {
+      "id": "wrist_20",
+      "slot": "wrist",
+      "tier": 20,
+      "sect": null,
+      "reqLevel": 83,
+      "pool": "wrist/high",
+      "essence": 37,
+      "fee": 193002
+    },
+    "wrist_21": {
+      "id": "wrist_21",
+      "slot": "wrist",
+      "tier": 21,
+      "sect": null,
+      "reqLevel": 88,
+      "pool": "wrist/high",
+      "essence": 40,
+      "fee": 271423
+    },
+    "wrist_22": {
+      "id": "wrist_22",
+      "slot": "wrist",
+      "tier": 22,
+      "sect": null,
+      "reqLevel": 92,
+      "pool": "wrist/high",
+      "essence": 41,
+      "fee": 383125
+    },
+    "wrist_23": {
+      "id": "wrist_23",
+      "slot": "wrist",
+      "tier": 23,
+      "sect": null,
+      "reqLevel": 97,
+      "pool": "wrist/high",
+      "essence": 43,
+      "fee": 540761
+    },
+    "ring_1": {
+      "id": "ring_1",
+      "slot": "ring",
+      "tier": 1,
+      "sect": null,
+      "reqLevel": 0,
+      "pool": "ring/low",
+      "essence": 6,
+      "fee": 33
+    },
+    "ring_2": {
+      "id": "ring_2",
+      "slot": "ring",
+      "tier": 2,
+      "sect": null,
+      "reqLevel": 4,
+      "pool": "ring/low",
+      "essence": 7,
+      "fee": 60
+    },
+    "ring_3": {
+      "id": "ring_3",
+      "slot": "ring",
+      "tier": 3,
+      "sect": null,
+      "reqLevel": 9,
+      "pool": "ring/high",
+      "essence": 9,
+      "fee": 147
+    },
+    "ring_4": {
+      "id": "ring_4",
+      "slot": "ring",
+      "tier": 4,
+      "sect": null,
+      "reqLevel": 13,
+      "pool": "ring/high",
+      "essence": 10,
+      "fee": 306
+    },
+    "ring_5": {
+      "id": "ring_5",
+      "slot": "ring",
+      "tier": 5,
+      "sect": null,
+      "reqLevel": 18,
+      "pool": "ring/high",
+      "essence": 12,
+      "fee": 584
+    },
+    "ring_6": {
+      "id": "ring_6",
+      "slot": "ring",
+      "tier": 6,
+      "sect": null,
+      "reqLevel": 20,
+      "pool": "ring/high",
+      "essence": 14,
+      "fee": 967
+    },
+    "ring_7": {
+      "id": "ring_7",
+      "slot": "ring",
+      "tier": 7,
+      "sect": null,
+      "reqLevel": 24,
+      "pool": "ring/high",
+      "essence": 16,
+      "fee": 1530
+    },
+    "ring_8": {
+      "id": "ring_8",
+      "slot": "ring",
+      "tier": 8,
+      "sect": null,
+      "reqLevel": 28,
+      "pool": "ring/high",
+      "essence": 17,
+      "fee": 2379
+    },
+    "ring_9": {
+      "id": "ring_9",
+      "slot": "ring",
+      "tier": 9,
+      "sect": null,
+      "reqLevel": 33,
+      "pool": "ring/high",
+      "essence": 19,
+      "fee": 3501
+    },
+    "ring_10": {
+      "id": "ring_10",
+      "slot": "ring",
+      "tier": 10,
+      "sect": null,
+      "reqLevel": 37,
+      "pool": "ring/high",
+      "essence": 20,
+      "fee": 5027
+    },
+    "ring_11": {
+      "id": "ring_11",
+      "slot": "ring",
+      "tier": 11,
+      "sect": null,
+      "reqLevel": 42,
+      "pool": "ring/high",
+      "essence": 23,
+      "fee": 7532
+    },
+    "ring_12": {
+      "id": "ring_12",
+      "slot": "ring",
+      "tier": 12,
+      "sect": null,
+      "reqLevel": 47,
+      "pool": "ring/high",
+      "essence": 24,
+      "fee": 11282
+    },
+    "ring_13": {
+      "id": "ring_13",
+      "slot": "ring",
+      "tier": 13,
+      "sect": null,
+      "reqLevel": 52,
+      "pool": "ring/high",
+      "essence": 26,
+      "fee": 16297
+    },
+    "ring_14": {
+      "id": "ring_14",
+      "slot": "ring",
+      "tier": 14,
+      "sect": null,
+      "reqLevel": 56,
+      "pool": "ring/high",
+      "essence": 27,
+      "fee": 23672
+    },
+    "ring_15": {
+      "id": "ring_15",
+      "slot": "ring",
+      "tier": 15,
+      "sect": null,
+      "reqLevel": 61,
+      "pool": "ring/high",
+      "essence": 29,
+      "fee": 33928
+    },
+    "ring_16": {
+      "id": "ring_16",
+      "slot": "ring",
+      "tier": 16,
+      "sect": null,
+      "reqLevel": 65,
+      "pool": "ring/high",
+      "essence": 31,
+      "fee": 48367
+    },
+    "ring_17": {
+      "id": "ring_17",
+      "slot": "ring",
+      "tier": 17,
+      "sect": null,
+      "reqLevel": 70,
+      "pool": "ring/high",
+      "essence": 33,
+      "fee": 68665
+    },
+    "ring_18": {
+      "id": "ring_18",
+      "slot": "ring",
+      "tier": 18,
+      "sect": null,
+      "reqLevel": 74,
+      "pool": "ring/high",
+      "essence": 34,
+      "fee": 96924
+    },
+    "ring_19": {
+      "id": "ring_19",
+      "slot": "ring",
+      "tier": 19,
+      "sect": null,
+      "reqLevel": 79,
+      "pool": "ring/high",
+      "essence": 36,
+      "fee": 136803
+    },
+    "ring_20": {
+      "id": "ring_20",
+      "slot": "ring",
+      "tier": 20,
+      "sect": null,
+      "reqLevel": 83,
+      "pool": "ring/high",
+      "essence": 37,
+      "fee": 193002
+    },
+    "ring_21": {
+      "id": "ring_21",
+      "slot": "ring",
+      "tier": 21,
+      "sect": null,
+      "reqLevel": 88,
+      "pool": "ring/high",
+      "essence": 40,
+      "fee": 271423
+    },
+    "ring_22": {
+      "id": "ring_22",
+      "slot": "ring",
+      "tier": 22,
+      "sect": null,
+      "reqLevel": 92,
+      "pool": "ring/high",
+      "essence": 41,
+      "fee": 383125
+    },
+    "ring_23": {
+      "id": "ring_23",
+      "slot": "ring",
+      "tier": 23,
+      "sect": null,
+      "reqLevel": 97,
+      "pool": "ring/high",
+      "essence": 43,
+      "fee": 540761
+    }
+  }
+}
+

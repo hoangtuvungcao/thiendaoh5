@@ -1,0 +1,20 @@
+{
+  "appId": "com.thienkiepluc.game",
+  "appName": "Thiên Kiếp Lục",
+  "webDir": "dist",
+  "server": {
+    "url": "http://10.0.2.2:3000",
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": []
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "always"
+  },
+  "_ghiChu": "server.url: địa chỉ máy chủ game (10.0.2.2 = máy host khi chạy Android emulator). Đổi thành IP/tên miền thật trước khi build APK phát hành."
+}

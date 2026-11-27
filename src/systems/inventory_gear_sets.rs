@@ -1,0 +1,284 @@
+//! Public preset UIDs with explicit local atomic-swap semantics for edge cases.
+//! Missing entries reject the whole request; omitted slots stay equipped.
+use super::{bag_capacity, character_level, GEAR_SET_SLOTS};
+use crate::state::AppState;
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+
+fn slot_open(ch: &Value, slot: &str) -> bool {
+    // Public maps.js He/Be: legacy ownership can retain an unlocked slot.
+    let at = match slot {
+        "weapon" => 0,
+        "robe" => 1,
+        "boots" => 2,
+        "belt" => 3,
+        "pendant" => 4,
+        "wrist" => 5,
+        "ring" => 7,
+        "artifact" => 8,
+        _ => return false,
+    };
+    character_level(ch) >= at
+        || ch["legacyGearSlots"]
+            .as_array()
+            .is_some_and(|slots| slots.iter().any(|v| v.as_str() == Some(slot)))
+}
+
+fn validate_item(
+    state: &AppState,
+    ch: &Value,
+    item: &Value,
+    slot: &str,
+    incoming: bool,
+) -> anyhow::Result<()> {
+    let id = item["id"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("Trang bị trong bộ không hợp lệ."))?;
+    let def = state
+        .items_catalog
+        .get(id)
+        .ok_or_else(|| anyhow::anyhow!("Trang bị trong bộ không tồn tại."))?;
+    anyhow::ensure!(
+        item.is_object()
+            && item["uid"].as_str().is_some_and(|uid| !uid.is_empty())
+            && item.get("qty").is_none_or(|n| n.as_i64() == Some(1))
+            && def["kind"] == "gear"
+            && def["slot"].as_str() == Some(slot)
+            && !id.starts_with("macNgoc"),
+        "Trang bị không đúng ô hoặc dữ liệu không hợp lệ."
+    );
+    if incoming {
+        anyhow::ensure!(slot_open(ch, slot), "Ô trang bị này chưa mở.");
+        anyhow::ensure!(
+            character_level(ch) >= def["reqLevel"].as_i64().unwrap_or(0)
+                && def["sect"]
+                    .as_str()
+                    .is_none_or(|sect| ch["sect"].as_str() == Some(sect)),
+            "Chưa đủ cấp hoặc không đúng môn phái để mặc bộ này."
+        );
+    }
+    // A lock protects against destructive operations. Equipping moves the same
+    // owned instance, preserving its UID, binding, lock, rolls and sockets.
+    Ok(())
+}
+
+pub(super) fn use_gear_set(state: &AppState, ch: &mut Value, data: &Value) -> anyhow::Result<()> {
+    let index = data["i"]
+        .as_u64()
+        .filter(|i| *i < 3)
+        .ok_or_else(|| anyhow::anyhow!("Bộ trang bị không hợp lệ."))? as usize;
+    let preset = ch["gearSets"]
+        .as_array()
+        .and_then(|sets| sets.get(index))
+        .and_then(Value::as_object)
+        .ok_or_else(|| anyhow::anyhow!("Chưa lưu bộ trang bị này."))?;
+    let inv = ch["inventory"]
+        .as_array()
+        .ok_or_else(|| anyhow::anyhow!("Dữ liệu túi đồ không hợp lệ."))?;
+    let eq = ch["equipment"]
+        .as_object()
+        .ok_or_else(|| anyhow::anyhow!("Dữ liệu trang bị không hợp lệ."))?;
+    let mut seen = HashSet::new();
+    let mut bag_by_uid = HashMap::new();
+    for (position, item) in inv.iter().enumerate() {
+        if let Some(uid) = item["uid"].as_str().filter(|uid| !uid.is_empty()) {
+            anyhow::ensure!(seen.insert(uid), "Dữ liệu vật phẩm có UID bị trùng.");
+            bag_by_uid.insert(uid, position);
+        }
+    }
+    for item in eq.values() {
+        if let Some(uid) = item["uid"].as_str().filter(|uid| !uid.is_empty()) {
+            anyhow::ensure!(seen.insert(uid), "Dữ liệu vật phẩm có UID bị trùng.");
+        }
+    }
+    let mut requested = HashSet::new();
+    let mut take = HashSet::new();
+    let mut replacements = Vec::new();
+    for slot in GEAR_SET_SLOTS {
+        let Some(value) = preset.get(slot) else {
+            continue;
+        };
+        let uid = value
+            .as_str()
+            .filter(|uid| !uid.is_empty())
+            .ok_or_else(|| anyhow::anyhow!("UID trong bộ trang bị không hợp lệ."))?;
+        anyhow::ensure!(requested.insert(uid), "Một vật phẩm bị chọn cho nhiều ô.");
+        let current = eq.get(slot).filter(|item| !item.is_null());
+        if let Some(item) = current.filter(|item| item["uid"].as_str() == Some(uid)) {
+            validate_item(state, ch, item, slot, true)?;
+            continue;
+        }
+        let position = bag_by_uid.get(uid).copied().ok_or_else(|| {
+            anyhow::anyhow!("Một trang bị đã lưu không còn trong túi hoặc đang mặc.")
+        })?;
+        let item = &inv[position];
+        validate_item(state, ch, item, slot, true)?;
+        if let Some(old) = current {
+            validate_item(state, ch, old, slot, false)?;
+        }
+        take.insert(position);
+        replacements.push((slot, item.clone(), current.cloned()));
+    }
+    anyhow::ensure!(!requested.is_empty(), "Bộ trang bị đang rỗng.");
+    // Evaluate final capacity after removing every incoming instance, so a
+    // full bag can atomically exchange all eight slots without overflow.
+    let displaced = replacements
+        .iter()
+        .filter(|(_, _, old)| old.is_some())
+        .count();
+    let final_len = inv.len() - take.len() + displaced;
+    anyhow::ensure!(final_len <= bag_capacity(state, ch), "Túi đồ đã đầy.");
+    if replacements.is_empty() {
+        return Ok(());
+    }
+    let mut next_inv: Vec<Value> = inv
+        .iter()
+        .enumerate()
+        .filter(|(position, _)| !take.contains(position))
+        .map(|(_, item)| item.clone())
+        .collect();
+    let mut next_eq = eq.clone();
+    for (slot, item, old) in replacements {
+        next_eq.insert(slot.to_owned(), item);
+        if let Some(old) = old {
+            next_inv.push(old);
+        }
+    }
+    ch["inventory"] = json!(next_inv);
+    ch["equipment"] = json!(next_eq);
+    crate::ws::record_quest_event(state, ch, "equip");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn character() -> Value {
+        json!({"realm":1,"layer":1,"sect":"thaiHu","inventory":[],"equipment":{},
+            "gearSets":[{}, {}, {}],"wallet":{"ngoc":7},"linhThach":19})
+    }
+
+    #[test]
+    fn swaps_all_public_slots_at_full_capacity_and_preserves_owned_instances() {
+        let state = crate::state::test_support::state();
+        let mut ch = character();
+        for slot in GEAR_SET_SLOTS {
+            let id = if slot == "weapon" {
+                "wp_thaiHu_1".to_owned()
+            } else {
+                format!("{slot}_1")
+            };
+            let old = format!("old-{slot}");
+            let new = format!("new-{slot}");
+            ch["equipment"][slot] =
+                json!({"id":id,"uid":old,"q":1,"locked":true,"bound":false,"aff":[["maxHp",7]]});
+            ch["inventory"].as_array_mut().unwrap().push(json!({"id":id,"uid":new,"q":4,"locked":true,"bound":true,"plus":5,"sock":["gem_kim_1"]}));
+            ch["gearSets"][0][slot] = json!(new);
+        }
+        ch["equipment"]["jade"] = json!({"uid":"jade-keep","id":"legacy-jade"});
+        for i in 8..64 {
+            ch["inventory"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"uid":format!("filler-{i}"),"id":"linhThao","qty":1}));
+        }
+        let before = ch.clone();
+        use_gear_set(
+            &state,
+            &mut ch,
+            &json!({"i":0,"equipment":{"weapon":{"uid":"forged"}}}),
+        )
+        .unwrap();
+        assert_eq!(ch["inventory"].as_array().unwrap().len(), 64);
+        for slot in GEAR_SET_SLOTS {
+            let uid = format!("new-{slot}");
+            let item = before["inventory"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|v| v["uid"] == uid)
+                .unwrap();
+            assert_eq!(&ch["equipment"][slot], item);
+            assert!(ch["inventory"]
+                .as_array()
+                .unwrap()
+                .contains(&before["equipment"][slot]));
+        }
+        assert_eq!(ch["equipment"]["jade"], before["equipment"]["jade"]);
+        assert_eq!(ch["wallet"], before["wallet"]);
+        assert_eq!(ch["linhThach"], before["linhThach"]);
+        assert_eq!(ch["gearSets"], before["gearSets"]);
+        let wearing = ch.clone();
+        use_gear_set(&state, &mut ch, &json!({"i":0})).unwrap();
+        assert_eq!(ch, wearing);
+    }
+
+    #[test]
+    fn omitted_slots_stay_and_missing_or_ambiguous_uids_reject_the_whole_set() {
+        let state = crate::state::test_support::state();
+        let mut ch = character();
+        ch["equipment"] =
+            json!({"weapon":{"id":"wp_thaiHu_1","uid":"old"},"robe":{"id":"robe_1","uid":"robe"}});
+        ch["inventory"] = json!([{"id":"wp_thaiHu_1","uid":"new"}]);
+        ch["gearSets"][0] = json!({"weapon":"new","ring":"missing"});
+        let before = ch.clone();
+        assert!(use_gear_set(&state, &mut ch, &json!({"i":0})).is_err());
+        assert_eq!(ch, before);
+        ch["gearSets"][0] = json!({"weapon":"new"});
+        use_gear_set(&state, &mut ch, &json!({"i":0})).unwrap();
+        assert_eq!(ch["equipment"]["robe"], before["equipment"]["robe"]);
+        ch["inventory"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":"linhThao","uid":"new"}));
+        let before = ch.clone();
+        assert!(use_gear_set(&state, &mut ch, &json!({"i":0})).is_err());
+        assert_eq!(ch, before);
+    }
+
+    #[test]
+    fn validates_slot_unlocks_levels_sect_and_all_request_types_without_mutation() {
+        let state = crate::state::test_support::state();
+        let mut valid = character();
+        valid["inventory"] = json!([{"id":"wp_thaiHu_1","uid":"new"}]);
+        valid["gearSets"][0] = json!({"weapon":"new"});
+        for data in [
+            json!({}),
+            json!({"i":-1}),
+            json!({"i":3}),
+            json!({"i":"0"}),
+            json!({"i":0.0}),
+            json!({"i":false}),
+        ] {
+            let mut ch = valid.clone();
+            assert!(use_gear_set(&state, &mut ch, &data).is_err());
+            assert_eq!(ch, valid);
+        }
+        for (slot, id, realm, layer) in [
+            ("weapon", "wp_viemHoang_1", 1, 1),
+            ("weapon", "wp_thaiHu_3", 0, 1),
+            ("weapon", "robe_1", 1, 1),
+            ("ring", "ring_1", 0, 1),
+        ] {
+            let mut ch = character();
+            ch["realm"] = json!(realm);
+            ch["layer"] = json!(layer);
+            ch["inventory"] = json!([{"id":id,"uid":"new"}]);
+            ch["gearSets"][0] = json!({slot:"new"});
+            let before = ch.clone();
+            assert!(
+                use_gear_set(&state, &mut ch, &json!({"i":0})).is_err(),
+                "{id}"
+            );
+            assert_eq!(ch, before);
+        }
+        let mut ch = character();
+        ch["realm"] = json!(0);
+        ch["inventory"] = json!([{"id":"ring_1","uid":"new"}]);
+        ch["gearSets"][0] = json!({"ring":"new"});
+        ch["legacyGearSlots"] = json!(["ring"]);
+        use_gear_set(&state, &mut ch, &json!({"i":0})).unwrap();
+        assert_eq!(ch["equipment"]["ring"]["uid"], "new");
+    }
+}

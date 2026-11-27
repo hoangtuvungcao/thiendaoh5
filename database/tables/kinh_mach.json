@@ -1,0 +1,283 @@
+[
+  {
+    "id": "nham",
+    "name": "Nhâm Mạch",
+    "color": "#5fc9a8",
+    "full": {
+      "maxHpPct": 0.04
+    },
+    "tal": [
+      {
+        "name": "Dưỡng Huyết",
+        "mods": {
+          "maxHpPct": 0.015
+        }
+      },
+      {
+        "name": "Hồi Xuân",
+        "mods": {
+          "healPct": 0.03
+        }
+      }
+    ],
+    "points": [
+      "Hội Âm",
+      "Khúc Cốt",
+      "Trung Cực",
+      "Quan Nguyên",
+      "Khí Hải",
+      "Thần Khuyết",
+      "Trung Quản",
+      "Đản Trung",
+      "Thiên Đột"
+    ],
+    "lore": "Biển của các âm mạch, chạy dọc giữa thân trước — gốc của khí huyết."
+  },
+  {
+    "id": "doc",
+    "name": "Đốc Mạch",
+    "color": "#ff8a5a",
+    "full": {
+      "patkPct": 0.012,
+      "matkPct": 0.012
+    },
+    "tal": [
+      {
+        "name": "Cương Dương",
+        "mods": {
+          "patkPct": 0.008,
+          "matkPct": 0.008
+        }
+      },
+      {
+        "name": "Phá Quân",
+        "mods": {
+          "critDmg": 0.03
+        }
+      }
+    ],
+    "points": [
+      "Trường Cường",
+      "Yêu Dương Quan",
+      "Mệnh Môn",
+      "Chí Dương",
+      "Thân Trụ",
+      "Đại Chùy",
+      "Phong Phủ",
+      "Bách Hội",
+      "Thần Đình"
+    ],
+    "lore": "Biển của các dương mạch, chạy dọc sống lưng lên đỉnh đầu — nơi dương khí bốc lên thành sức đánh."
+  },
+  {
+    "id": "xung",
+    "name": "Xung Mạch",
+    "color": "#7ab0ff",
+    "full": {
+      "defPct": 0.03,
+      "resPct": 0.03,
+      "critRes": 0.01
+    },
+    "tal": [
+      {
+        "name": "Thiết Bích",
+        "mods": {
+          "defPct": 0.02
+        }
+      },
+      {
+        "name": "Linh Chướng",
+        "mods": {
+          "resPct": 0.02
+        }
+      }
+    ],
+    "points": [
+      "Khí Xung",
+      "Hoành Cốt",
+      "Đại Hách",
+      "Khí Huyệt",
+      "Tứ Mãn",
+      "Trung Chú",
+      "Hoang Du",
+      "Thương Khúc",
+      "U Môn"
+    ],
+    "lore": "Biển của mười hai kinh, xông thẳng từ dưới lên — khí đầy thì thân như tường đồng."
+  },
+  {
+    "id": "doi",
+    "name": "Đới Mạch",
+    "color": "#ffd45a",
+    "full": {
+      "crit": 0.008,
+      "critDmg": 0.015
+    },
+    "tal": [
+      {
+        "name": "Nhuệ Phong",
+        "mods": {
+          "crit": 0.006
+        }
+      },
+      {
+        "name": "Liệt Phong",
+        "mods": {
+          "critDmg": 0.025
+        }
+      }
+    ],
+    "points": [
+      "Đới Mạch",
+      "Ngũ Xu",
+      "Duy Đạo",
+      "Chương Môn",
+      "Kinh Môn",
+      "Kỳ Môn",
+      "Nhật Nguyệt",
+      "Thiên Xu",
+      "Đại Hoành"
+    ],
+    "lore": "Mạch duy nhất chạy vòng quanh eo như dải đai, bó các kinh lại — xoay eo phát lực, đòn nào cũng hiểm."
+  },
+  {
+    "id": "amDuy",
+    "name": "Âm Duy Mạch",
+    "color": "#b48cff",
+    "full": {
+      "resPct": 0.02,
+      "healPct": 0.03
+    },
+    "tal": [
+      {
+        "name": "Thủy Nhu",
+        "mods": {
+          "dmgTakenPct": -0.01
+        }
+      },
+      {
+        "name": "Ngưng Hồn",
+        "mods": {
+          "maxMpPct": 0.05
+        }
+      }
+    ],
+    "points": [
+      "Trúc Tân",
+      "Phủ Xá",
+      "Phúc Ai",
+      "Thực Đậu",
+      "Thiên Khê",
+      "Hung Hương",
+      "Chu Vinh",
+      "Liêm Tuyền",
+      "Nội Quan"
+    ],
+    "lore": "Giữ mối nối của các âm kinh — thông rồi thì tâm yên, thương thế mau lành."
+  },
+  {
+    "id": "duongDuy",
+    "name": "Dương Duy Mạch",
+    "color": "#ff7a9a",
+    "full": {
+      "dmgPct": 0.012
+    },
+    "tal": [
+      {
+        "name": "Bá Đạo",
+        "mods": {
+          "dmgPct": 0.008
+        }
+      },
+      {
+        "name": "Truy Phong",
+        "mods": {
+          "cdr": 0.01
+        }
+      }
+    ],
+    "points": [
+      "Kim Môn",
+      "Dương Giao",
+      "Nhu Du",
+      "Thiên Liêu",
+      "Kiên Tỉnh",
+      "Phong Trì",
+      "Não Không",
+      "Thừa Linh",
+      "Bản Thần"
+    ],
+    "lore": "Giữ mối nối của các dương kinh — dương khí liền mạch thì chiêu nào cũng nặng."
+  },
+  {
+    "id": "amKieu",
+    "name": "Âm Kiểu Mạch",
+    "color": "#8fd8ff",
+    "full": {
+      "dodge": 0.01,
+      "maxHpPct": 0.02,
+      "hit": 0.015
+    },
+    "tal": [
+      {
+        "name": "Ảo Ảnh",
+        "mods": {
+          "dodge": 0.006
+        }
+      },
+      {
+        "name": "Kim Thân",
+        "mods": {
+          "maxHpPct": 0.015
+        }
+      }
+    ],
+    "points": [
+      "Chiếu Hải",
+      "Giao Tín",
+      "Nhiên Cốc",
+      "Tam Âm Giao",
+      "Âm Lăng Tuyền",
+      "Huyết Hải",
+      "Khuyết Bồn",
+      "Nhân Nghênh",
+      "Tình Minh"
+    ],
+    "lore": "Mạch của bước chân bên trong — thân nhẹ, mắt tinh, né được đòn trước khi nó tới."
+  },
+  {
+    "id": "duongKieu",
+    "name": "Dương Kiểu Mạch",
+    "color": "#a8e070",
+    "full": {
+      "aspdPct": 0.012,
+      "speedPct": 0.03
+    },
+    "tal": [
+      {
+        "name": "Tật Phong",
+        "mods": {
+          "aspdPct": 0.008
+        }
+      },
+      {
+        "name": "Lưu Vân",
+        "mods": {
+          "speedPct": 0.04
+        }
+      }
+    ],
+    "points": [
+      "Thân Mạch",
+      "Bộc Tham",
+      "Phụ Dương",
+      "Cư Liêu",
+      "Hoàn Khiêu",
+      "Kiên Ngung",
+      "Cự Cốt",
+      "Địa Thương",
+      "Cự Liêu"
+    ],
+    "lore": "Mạch của bước chân bên ngoài — thông rồi thì ra đòn như gió, đi như mây."
+  }
+]

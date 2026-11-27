@@ -1,0 +1,8521 @@
+[
+  {
+    "id": "th_kiemPhap",
+    "sect": "thaiHu",
+    "name": "Thái Hư Kiếm Pháp",
+    "icon": "skx-th_kiemPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Kiếm pháp nhập môn của Thái Hư — chính là đòn đánh thường. Luyện càng sâu, mỗi nhát càng nặng và càng xuyên qua hộ thể của đối thủ; nhát thứ ba của chuỗi chém mạnh hơn và khắc một tầng Kiếm Ấn.",
+    "element": "kim",
+    "variant": "loi",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 1.9,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "swordMark",
+        "to": "target",
+        "durationMs": 8000,
+        "stacks": 1
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "th_kiemKhi",
+    "sect": "thaiHu",
+    "name": "Thái Hư Kiếm Khí",
+    "icon": "skx-th_kiemKhi",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Phóng một đạo kiếm khí xuyên thẳng, chém mọi kẻ địch trên đường đi.",
+    "element": "kim",
+    "mp": 10,
+    "cooldownMs": 3000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 7,
+      "width": 1
+    },
+    "power": 2.2,
+    "fx": "swordQi",
+    "traits": [
+      "quang",
+      "lien"
+    ]
+  },
+  {
+    "id": "th_loiDinh",
+    "sect": "thaiHu",
+    "name": "Lôi Đình Kiếm Quyết",
+    "icon": "skx-th_loiDinh",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Dẫn thiên lôi theo mũi kiếm đánh xuống, gây sát thương diện rộng và làm choáng.",
+    "element": "kim",
+    "variant": "loi",
+    "mp": 28,
+    "cooldownMs": 12000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.5,
+      "at": "target"
+    },
+    "power": 2.8,
+    "effects": [
+      {
+        "id": "stun",
+        "to": "target",
+        "durationMs": 1000
+      }
+    ],
+    "fx": "thunder",
+    "traits": [
+      "tri",
+      "cuong"
+    ]
+  },
+  {
+    "id": "th_kiemTam",
+    "sect": "thaiHu",
+    "name": "Kiếm Tâm Thông Minh",
+    "icon": "skx-th_kiemTam",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Tâm kiếm hợp nhất, nhìn thấu sơ hở của địch. Tăng bạo kích và sát thương bạo kích.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "crit": 0.04,
+        "critDmg": 0.1
+      },
+      "perLevel": {
+        "crit": 0.008,
+        "critDmg": 0.03
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "th_phiKiem",
+    "sect": "thaiHu",
+    "name": "Phi Kiếm Truy Hồn",
+    "icon": "skx-th_phiKiem",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Ngự phi kiếm đâm liên tiếp 3 lần. Mỗi đòn khắc thêm một tầng Kiếm Ấn lên mục tiêu.",
+    "element": "kim",
+    "mp": 14,
+    "cooldownMs": 6000,
+    "range": 6,
+    "needTarget": true,
+    "projectile": "flyingSword",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 0.8,
+    "hits": 3,
+    "hitDelayMs": 160,
+    "effects": [
+      {
+        "id": "swordMark",
+        "to": "target",
+        "durationMs": 8000,
+        "stacks": 1
+      }
+    ],
+    "fx": "pierce",
+    "traits": [
+      "lien",
+      "bao"
+    ]
+  },
+  {
+    "id": "th_nguKiem",
+    "sect": "thaiHu",
+    "name": "Ngự Kiếm Phi Hành",
+    "icon": "skx-th_nguKiem",
+    "type": "active",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Đạp kiếm lướt tới phía trước, chém xuyên kẻ địch trên đường lướt.",
+    "element": "kim",
+    "mp": 16,
+    "cooldownMs": 10000,
+    "range": 5,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 5,
+      "width": 1.4
+    },
+    "power": 1.5,
+    "dash": 5,
+    "fx": "dashSlash",
+    "traits": [
+      "quang",
+      "bao"
+    ]
+  },
+  {
+    "id": "th_kiemTran",
+    "sect": "thaiHu",
+    "name": "Thiên La Kiếm Trận",
+    "icon": "skx-th_kiemTran",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Bày kiếm trận quanh thân: kiếm khí xoay ba vòng chém mọi kẻ địch xung quanh, mỗi vòng khắc một tầng Kiếm Ấn.",
+    "element": "kim",
+    "mp": 24,
+    "cooldownMs": 10000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.5,
+      "at": "self"
+    },
+    "power": 0.95,
+    "hits": 3,
+    "hitDelayMs": 260,
+    "effects": [
+      {
+        "id": "swordMark",
+        "to": "target",
+        "durationMs": 8000,
+        "stacks": 1
+      }
+    ],
+    "fx": "swordRain",
+    "traits": [
+      "quang",
+      "lien"
+    ]
+  },
+  {
+    "id": "th_vanKiem",
+    "sect": "thaiHu",
+    "name": "Vạn Kiếm Quy Tông",
+    "icon": "skx-th_vanKiem",
+    "type": "ultimate",
+    "unlock": 18,
+    "maxLevel": 10,
+    "desc": "Tuyệt học trấn phái. Vạn thanh kiếm từ hư không trút xuống như mưa trong một vùng rộng.",
+    "element": "kim",
+    "mp": 60,
+    "cooldownMs": 45000,
+    "castMs": 500,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 4,
+      "at": "target"
+    },
+    "power": 0.75,
+    "hits": 8,
+    "hitDelayMs": 220,
+    "fx": "vanKiem",
+    "traits": [
+      "quang",
+      "bao"
+    ]
+  },
+  {
+    "id": "th_kiemY",
+    "sect": "thaiHu",
+    "name": "Kiếm Ý Tung Hoành",
+    "icon": "skx-th_kiemY",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Mỗi nhát bạo kích hun đúc thêm một tầng Kiếm Ý, bạo kích càng dày thì nhát sau càng sắc. Kèm tăng bạo kích.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "crit": 0.0042
+      },
+      "perLevel": {
+        "crit": 0.0008
+      },
+      "procs": [
+        {
+          "on": "crit",
+          "chance": 1,
+          "icd": 500,
+          "effect": {
+            "id": "kiemY",
+            "to": "self",
+            "durationMs": 5000,
+            "stacks": 1
+          },
+          "desc": "Khi bạo kích, nhận 1 tầng Kiếm Ý (tối đa 5 tầng, 5 giây): mỗi tầng +3% sát thương bạo kích."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "th_kiemAnPha",
+    "sect": "thaiHu",
+    "name": "Kiếm Ấn Phá Không",
+    "icon": "skx-th_kiemAnPha",
+    "type": "active",
+    "unlock": 24,
+    "maxLevel": 20,
+    "desc": "Dẫn bạo toàn bộ Kiếm Ấn trên một mục tiêu: mỗi tầng ấn là một nhát chém nặng, ấn tan sau đòn.",
+    "element": "kim",
+    "mp": 22,
+    "cooldownMs": 12000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 0.55,
+    "detonate": "swordMark",
+    "fx": "markCut",
+    "traits": [
+      "bao",
+      "tru"
+    ]
+  },
+  {
+    "id": "th_anTruy",
+    "sect": "thaiHu",
+    "name": "Kiếm Ấn Truy Mệnh",
+    "icon": "skx-th_anTruy",
+    "type": "passive",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Kiếm theo ấn mà tới. Đòn đánh có thể tự khắc Kiếm Ấn, và gây thêm sát thương lên kẻ đang mang Kiếm Ấn.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "swordMark"
+        ],
+        "dmg": 0.0168,
+        "perLevel": 0.0025
+      },
+      "procs": [
+        {
+          "on": "hit",
+          "chance": 0.2,
+          "icd": 2500,
+          "effect": {
+            "id": "swordMark",
+            "to": "target",
+            "durationMs": 8000,
+            "stacks": 1
+          },
+          "desc": "Khi trúng đòn, 20% khắc thêm 1 tầng Kiếm Ấn lên mục tiêu (hồi 2,5 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "th_hoanhTao",
+    "sect": "thaiHu",
+    "name": "Hoành Tảo Thiên Quân",
+    "icon": "skx-th_hoanhTao",
+    "type": "active",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Vung kiếm quét ngang một vòng cung rộng phía trước, hất văng và làm chậm mọi kẻ địch trúng chiêu.",
+    "element": "kim",
+    "mp": 22,
+    "cooldownMs": 9000,
+    "range": 3.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "cone",
+      "length": 3.5,
+      "angle": 150
+    },
+    "power": 1.6,
+    "knockback": 1.5,
+    "effects": [
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 2000
+      }
+    ],
+    "fx": "crescentWave",
+    "traits": [
+      "quang",
+      "tri"
+    ]
+  },
+  {
+    "id": "th_nhatKiem",
+    "sect": "thaiHu",
+    "name": "Nhất Kiếm Khai Thiên",
+    "icon": "skx-th_nhatKiem",
+    "type": "passive",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Kiếm khách lúc toàn thịnh, nhát đầu tiên là nhát bạo kích. Khi khí huyết từ 90% trở lên: tăng mạnh bạo kích và sát thương bạo kích.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "crit": 0.021,
+        "critDmg": 0.042
+      },
+      "perLevel": {
+        "crit": 0.0013,
+        "critDmg": 0.0052
+      },
+      "fullHp": 0.9
+    },
+    "fx": ""
+  },
+  {
+    "id": "th_kiemCuong",
+    "sect": "thaiHu",
+    "name": "Kiếm Cương Hộ Thể",
+    "icon": "skx-th_kiemCuong",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Kiếm khí ngưng thành cương bọc quanh thân: tăng phòng ngự, phản đòn, và khi bị đánh có thể dựng khiên kiếm cương.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "reflect": 0.0084,
+        "defPct": 0.0084
+      },
+      "perLevel": {
+        "reflect": 0.0008,
+        "defPct": 0.0021
+      },
+      "procs": [
+        {
+          "on": "hurt",
+          "chance": 0.15,
+          "icd": 12000,
+          "effect": {
+            "id": "shield",
+            "to": "self",
+            "durationMs": 6000,
+            "shieldPct": 0.12
+          },
+          "desc": "Khi bị đánh, 15% dựng Hộ Thể hấp thụ 12% khí huyết trong 6 giây (hồi 12 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "th_loiAm",
+    "sect": "thaiHu",
+    "name": "Lôi Âm Chấn Mạch",
+    "icon": "skx-th_loiAm",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Tiếng sấm theo lưỡi kiếm chấn vào kinh mạch. Gây thêm sát thương lên kẻ đang bị choáng, chậm hoặc định thân; đòn đánh đôi khi dẫn thêm một tia sét.",
+    "element": "kim",
+    "variant": "loi",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "stun",
+          "slow",
+          "root"
+        ],
+        "dmg": 0.0126,
+        "perLevel": 0.0021
+      },
+      "procs": [
+        {
+          "on": "hit",
+          "chance": 0.12,
+          "icd": 5000,
+          "bonus": 0.147,
+          "effect": {
+            "id": "slow",
+            "to": "target",
+            "durationMs": 2000
+          },
+          "desc": "Khi trúng đòn, 12% giáng thêm một tia sét và làm chậm mục tiêu 2 giây (hồi 5 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "th_nhanKiem",
+    "sect": "thaiHu",
+    "name": "Nhân Kiếm Hợp Nhất",
+    "icon": "skx-th_nhanKiem",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Người hóa thành kiếm: tốc đánh, bạo kích và sát thương bạo kích tăng vọt trong một thời gian.",
+    "element": "kim",
+    "mp": 50,
+    "cooldownMs": 60000,
+    "castMs": 300,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "nhanKiem",
+        "to": "self",
+        "durationMs": 10000
+      }
+    ],
+    "fx": "bladeAura",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "tl_truongPhap",
+    "sect": "tinhLien",
+    "name": "Tịnh Liên Trượng Pháp",
+    "icon": "skx-tl_truongPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Trượng pháp nhập môn của Tịnh Liên — chính là đòn đánh thường. Luyện càng sâu, mỗi gậy càng nặng và càng xuyên qua hộ thể của đối thủ; gậy thứ ba của chuỗi giáng mạnh hơn và phá giáp mục tiêu.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 1.7,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "armorBreak",
+        "to": "target",
+        "durationMs": 3000
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "tl_kimCuong",
+    "sect": "tinhLien",
+    "name": "Kim Cương Chưởng",
+    "icon": "skx-tl_kimCuong",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Một chưởng kim quang, buộc kẻ địch phải nhắm vào mình.",
+    "element": "tho",
+    "mp": 8,
+    "cooldownMs": 2000,
+    "range": 2.2,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 2.9,
+    "taunt": true,
+    "fx": "palm",
+    "traits": [
+      "ho",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tl_suTu",
+    "sect": "tinhLien",
+    "name": "Sư Tử Hống",
+    "icon": "skx-tl_suTu",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Tiếng gầm Phật môn chấn động tâm thần, gây sát thương và làm choáng mọi kẻ địch quanh mình.",
+    "element": "tho",
+    "mp": 26,
+    "cooldownMs": 10000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 4.6,
+      "at": "self"
+    },
+    "power": 3,
+    "taunt": true,
+    "effects": [
+      {
+        "id": "stun",
+        "to": "target",
+        "durationMs": 1500
+      }
+    ],
+    "fx": "roar",
+    "traits": [
+      "tri",
+      "quang"
+    ]
+  },
+  {
+    "id": "tl_phatQuang",
+    "sect": "tinhLien",
+    "name": "Phật Quang Phổ Chiếu",
+    "icon": "skx-tl_phatQuang",
+    "type": "active",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Phật quang lan tỏa, hồi khí huyết cho bản thân và đồng đạo xung quanh, kèm gia trì công thủ.",
+    "element": "tho",
+    "mp": 30,
+    "cooldownMs": 15000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 5,
+      "at": "self"
+    },
+    "heal": 0.22,
+    "effects": [
+      {
+        "id": "bless",
+        "to": "allies",
+        "durationMs": 8000
+      },
+      {
+        "id": "regen",
+        "to": "allies",
+        "durationMs": 8000
+      }
+    ],
+    "fx": "holyLight",
+    "traits": [
+      "quang",
+      "truong"
+    ]
+  },
+  {
+    "id": "tl_batNha",
+    "sect": "tinhLien",
+    "name": "Bát Nhã Hộ Thân",
+    "icon": "skx-tl_batNha",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Niệm Bát Nhã tâm kinh, kết thành kim chung hấp thụ sát thương.",
+    "element": "tho",
+    "mp": 20,
+    "cooldownMs": 18000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "shield",
+        "to": "self",
+        "durationMs": 8000,
+        "shieldPct": 0.22
+      }
+    ],
+    "fx": "goldenBell",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "tl_kimThan",
+    "sect": "tinhLien",
+    "name": "Kim Thân Bất Hoại",
+    "icon": "skx-tl_kimThan",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Luyện thân như kim cương. Tăng phòng ngự và khí huyết tối đa. Khi giao đấu với người chơi, đòn hệ Mộc đánh vào nhẹ đi 30%, độc ngấm vào nhẹ đi 55%.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "defPct": 0.08,
+        "maxHpPct": 0.05
+      },
+      "perLevel": {
+        "defPct": 0.02,
+        "maxHpPct": 0.015
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tl_kimCang",
+    "sect": "tinhLien",
+    "name": "Kim Cang Liệt Địa",
+    "icon": "skx-tl_kimCang",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Kim cang chưởng giáng xuống, mặt đất quanh mục tiêu nứt toác: gây sát thương diện rộng, làm chậm và buộc kẻ địch nhắm vào mình.",
+    "element": "tho",
+    "mp": 24,
+    "cooldownMs": 10000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 4.8,
+      "at": "target"
+    },
+    "power": 2.7,
+    "taunt": true,
+    "effects": [
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 2500
+      }
+    ],
+    "fx": "palmQuake",
+    "traits": [
+      "quang",
+      "ho"
+    ]
+  },
+  {
+    "id": "tl_nhuLai",
+    "sect": "tinhLien",
+    "name": "Như Lai Thần Chưởng",
+    "icon": "skx-tl_nhuLai",
+    "type": "ultimate",
+    "unlock": 18,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Phật môn. Bàn tay vàng khổng lồ từ trời giáng xuống, đẩy lùi kẻ địch, bản thân hóa Kim Cương Bất Hoại.",
+    "element": "tho",
+    "mp": 70,
+    "cooldownMs": 50000,
+    "castMs": 600,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3.5,
+      "at": "target"
+    },
+    "power": 5.5,
+    "knockback": 2,
+    "effects": [
+      {
+        "id": "diamond",
+        "to": "self",
+        "durationMs": 6000
+      }
+    ],
+    "fx": "buddhaPalm",
+    "traits": [
+      "cuong",
+      "truong"
+    ]
+  },
+  {
+    "id": "tl_phanChan",
+    "sect": "tinhLien",
+    "name": "Phản Chấn Kim Cương",
+    "icon": "skx-tl_phanChan",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Thân như chuông đồng, đánh vào là dội ngược. Tăng phản đòn; kẻ tấn công có thể bị chấn đến khiếp sợ.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "reflect": 0.0126
+      },
+      "perLevel": {
+        "reflect": 0.0013
+      },
+      "procs": [
+        {
+          "on": "hurt",
+          "chance": 0.12,
+          "icd": 8000,
+          "effect": {
+            "id": "weaken",
+            "to": "target",
+            "durationMs": 4000
+          },
+          "desc": "Khi bị đánh, 12% làm kẻ tấn công Khiếp Sợ 4 giây (hồi 8 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "tl_hangMa",
+    "sect": "tinhLien",
+    "name": "Hàng Ma Xử",
+    "icon": "skx-tl_hangMa",
+    "type": "active",
+    "unlock": 24,
+    "maxLevel": 20,
+    "desc": "Phóng hàng ma xử móc lấy một kẻ địch ở xa, kéo về trước mặt, đánh choáng và buộc nó nhắm vào mình.",
+    "element": "tho",
+    "mp": 22,
+    "cooldownMs": 12000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.8,
+    "pull": true,
+    "taunt": true,
+    "effects": [
+      {
+        "id": "stun",
+        "to": "target",
+        "durationMs": 1000
+      }
+    ],
+    "fx": "vajra",
+    "traits": [
+      "tri",
+      "ho"
+    ]
+  },
+  {
+    "id": "tl_noMuc",
+    "sect": "tinhLien",
+    "name": "Nộ Mục Kim Cương",
+    "icon": "skx-tl_noMuc",
+    "type": "passive",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Bồ Tát cúi mày, Kim Cương trợn mắt. Càng bị đánh, cơn giận của Kim Cương càng dâng: mỗi đòn phải nhận có thể tích một tầng Nộ, tăng sát thương gây ra.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.0063
+      },
+      "perLevel": {
+        "matkPct": 0.012
+      },
+      "procs": [
+        {
+          "on": "hurt",
+          "chance": 0.4,
+          "icd": 1000,
+          "effect": {
+            "id": "kimCuongNo",
+            "to": "self",
+            "durationMs": 6000,
+            "stacks": 1
+          },
+          "desc": "Khi bị đánh, 40% tích 1 tầng Kim Cương Nộ (tối đa 5 tầng, 6 giây): mỗi tầng +3% sát thương."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "tl_phapDan",
+    "sect": "tinhLien",
+    "name": "Kim Liên Pháp Đàn",
+    "icon": "skx-tl_phapDan",
+    "type": "active",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Lập pháp đàn sen vàng dưới chân: kẻ địch đứng trong đàn liên tục chịu sát thương và khiếp sợ, đồng đạo quanh mình được hồi xuân.",
+    "element": "tho",
+    "mp": 30,
+    "cooldownMs": 16000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 3.2,
+      "at": "self"
+    },
+    "zone": {
+      "radius": 3.2,
+      "durationMs": 6000,
+      "tickMs": 1000,
+      "power": 0.55,
+      "effects": [
+        {
+          "id": "weaken",
+          "to": "target",
+          "durationMs": 1500
+        }
+      ],
+      "fx": "holyLight"
+    },
+    "effects": [
+      {
+        "id": "regen",
+        "to": "allies",
+        "durationMs": 6000
+      }
+    ],
+    "fx": "lotusMandala",
+    "traits": [
+      "truong",
+      "quang"
+    ]
+  },
+  {
+    "id": "tl_boDe",
+    "sect": "tinhLien",
+    "name": "Bồ Đề Thanh Tịnh",
+    "icon": "skx-tl_boDe",
+    "type": "passive",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Tâm tịnh như gương sáng. Khi khí huyết từ 90% trở lên: tăng sát thương gây ra và hiệu quả hồi phục.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "dmgPct": 0.0168,
+        "healPct": 0.0126
+      },
+      "perLevel": {
+        "dmgPct": 0.0025,
+        "healPct": 0.0021
+      },
+      "fullHp": 0.9
+    },
+    "fx": ""
+  },
+  {
+    "id": "tl_sieuDo",
+    "sect": "tinhLien",
+    "name": "Siêu Độ Vãng Sinh",
+    "icon": "skx-tl_sieuDo",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Mỗi vong hồn được siêu độ để lại một chút phúc báo. Hạ quái hồi khí huyết — lối tu cho người hạ quái lâu.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "procs": [
+        {
+          "on": "kill",
+          "chance": 1,
+          "icd": 1000,
+          "heal": 0.035,
+          "desc": "Mỗi lần hạ quái, hồi khí huyết theo % tối đa (hồi 1 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "tl_phucMa",
+    "sect": "tinhLien",
+    "name": "Phục Ma Kim Ấn",
+    "icon": "skx-tl_phucMa",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Ấn Phật trấn ma. Gây thêm sát thương lên kẻ đang bị choáng, chậm, định thân hoặc mê hoặc; đòn đánh đôi khi đóng ấn làm choáng.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "stun",
+          "slow",
+          "root",
+          "charm"
+        ],
+        "dmg": 0.0168,
+        "perLevel": 0.008
+      },
+      "procs": [
+        {
+          "on": "hit",
+          "chance": 0.1,
+          "icd": 8000,
+          "effect": {
+            "id": "stun",
+            "to": "target",
+            "durationMs": 800
+          },
+          "desc": "Khi trúng đòn, 10% làm mục tiêu Choáng 0,8 giây (hồi 8 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "tl_vanPhat",
+    "sect": "tinhLien",
+    "name": "Vạn Phật Triều Tông",
+    "icon": "skx-tl_vanPhat",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Vạn Phật hiện thân trên không, phủ kim chung cho bản thân và mọi đồng đạo trong vùng rộng, kèm gia trì công thủ.",
+    "element": "tho",
+    "mp": 70,
+    "cooldownMs": 60000,
+    "castMs": 500,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 6,
+      "at": "self"
+    },
+    "effects": [
+      {
+        "id": "shield",
+        "to": "allies",
+        "durationMs": 8000,
+        "shieldPct": 0.18
+      },
+      {
+        "id": "bless",
+        "to": "allies",
+        "durationMs": 10000
+      }
+    ],
+    "fx": "buddhaShade",
+    "traits": [
+      "truong",
+      "quang"
+    ]
+  },
+  {
+    "id": "vh_phienPhap",
+    "sect": "viemHoang",
+    "name": "Viêm Hoàng Phiến Pháp",
+    "icon": "skx-vh_phienPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Phiến pháp nhập môn của Viêm Hoàng — chính là đòn đánh thường. Luyện càng sâu, mỗi quạt lửa càng nặng và càng xuyên qua hộ thể của đối thủ; lần quạt thứ ba của chuỗi mạnh hơn và thiêu đốt mục tiêu.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "burn",
+        "to": "target",
+        "durationMs": 3000,
+        "power": 0.06
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "vh_lietHoa",
+    "sect": "viemHoang",
+    "name": "Liệt Hỏa Phù",
+    "icon": "skx-vh_lietHoa",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Ném một đạo hỏa phù, nổ tung và thiêu đốt mục tiêu.",
+    "element": "hoa",
+    "mp": 10,
+    "cooldownMs": 2500,
+    "range": 7,
+    "needTarget": true,
+    "projectile": "fireBolt",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.7,
+    "effects": [
+      {
+        "id": "burn",
+        "to": "target",
+        "durationMs": 3000,
+        "power": 0.22
+      }
+    ],
+    "fx": "fireTalisman",
+    "traits": [
+      "an",
+      "toc"
+    ]
+  },
+  {
+    "id": "vh_hoaLien",
+    "sect": "viemHoang",
+    "name": "Hỏa Liên Trận",
+    "icon": "skx-vh_hoaLien",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Bày trận sen lửa trên mặt đất, thiêu đốt mọi kẻ địch đứng trong trận.",
+    "element": "hoa",
+    "mp": 20,
+    "cooldownMs": 8000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.2,
+      "at": "target"
+    },
+    "zone": {
+      "radius": 2.2,
+      "durationMs": 4000,
+      "tickMs": 500,
+      "power": 0.45,
+      "effects": [
+        {
+          "id": "burn",
+          "to": "target",
+          "durationMs": 2000,
+          "power": 0.12
+        }
+      ],
+      "fx": "fireLotus"
+    },
+    "fx": "fireLotus",
+    "traits": [
+      "quang",
+      "truong"
+    ]
+  },
+  {
+    "id": "vh_viemTam",
+    "sect": "viemHoang",
+    "name": "Viêm Tâm Quyết",
+    "icon": "skx-vh_viemTam",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Luyện chân hỏa vào tâm mạch. Tăng công pháp thuật và giảm hồi chiêu.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.06,
+        "cdr": 0.03
+      },
+      "perLevel": {
+        "matkPct": 0.015,
+        "cdr": 0.005
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "vh_hoaLong",
+    "sect": "viemHoang",
+    "name": "Hỏa Long Tức",
+    "icon": "skx-vh_hoaLong",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Phun ra một luồng hỏa long hình quạt, thiêu cháy kẻ địch phía trước.",
+    "element": "hoa",
+    "mp": 22,
+    "cooldownMs": 9000,
+    "range": 4.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "cone",
+      "length": 4.5,
+      "angle": 70
+    },
+    "power": 2.2,
+    "effects": [
+      {
+        "id": "burn",
+        "to": "target",
+        "durationMs": 3000,
+        "power": 0.18
+      }
+    ],
+    "fx": "fireBreath",
+    "traits": [
+      "quang",
+      "an"
+    ]
+  },
+  {
+    "id": "vh_huyenHoa",
+    "sect": "viemHoang",
+    "name": "Huyền Hỏa Thuẫn",
+    "icon": "skx-vh_huyenHoa",
+    "type": "active",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Ngưng tụ huyền hỏa thành khiên, hấp thụ sát thương và phản lại một phần cho kẻ tấn công.",
+    "element": "hoa",
+    "mp": 24,
+    "cooldownMs": 22000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "flameShield",
+        "to": "self",
+        "durationMs": 8000,
+        "shieldPct": 0.18
+      }
+    ],
+    "fx": "flameShield",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "vh_hoaXa",
+    "sect": "viemHoang",
+    "name": "Hỏa Xà Liệt Địa",
+    "icon": "skx-vh_hoaXa",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Một con hỏa xà xé đất lao thẳng về phía trước, thiêu cháy cả hàng kẻ địch trên đường đi.",
+    "element": "hoa",
+    "mp": 24,
+    "cooldownMs": 9000,
+    "range": 8,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 8,
+      "width": 1.8
+    },
+    "power": 2,
+    "effects": [
+      {
+        "id": "burn",
+        "to": "target",
+        "durationMs": 3000,
+        "power": 0.15
+      }
+    ],
+    "fx": "fireSnake",
+    "traits": [
+      "an",
+      "quang"
+    ]
+  },
+  {
+    "id": "vh_cuuThien",
+    "sect": "viemHoang",
+    "name": "Cửu Thiên Lưu Hỏa",
+    "icon": "skx-vh_cuuThien",
+    "type": "ultimate",
+    "unlock": 18,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Viêm Hoàng. Triệu hồi mưa thiên thạch từ chín tầng trời giáng xuống một vùng rộng.",
+    "element": "hoa",
+    "mp": 75,
+    "cooldownMs": 50000,
+    "castMs": 800,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 4.5,
+      "at": "target"
+    },
+    "power": 2,
+    "meteors": {
+      "count": 7,
+      "radius": 4.5,
+      "impact": 1.4,
+      "delayMs": 250
+    },
+    "effects": [
+      {
+        "id": "burn",
+        "to": "target",
+        "durationMs": 3000,
+        "power": 0.2
+      }
+    ],
+    "fx": "meteor",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "vh_phanThien",
+    "sect": "viemHoang",
+    "name": "Phần Thiên Chi Hỏa",
+    "icon": "skx-vh_phanThien",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Lửa đã bén thì không tắt. Gây thêm sát thương lên kẻ đang bị Thiêu Đốt; đòn đánh có thể tự châm lửa.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "burn"
+        ],
+        "dmg": 0.0126,
+        "perLevel": 0.0021
+      },
+      "procs": [
+        {
+          "on": "hit",
+          "chance": 0.15,
+          "icd": 3000,
+          "effect": {
+            "id": "burn",
+            "to": "target",
+            "durationMs": 3000,
+            "power": 0.12
+          },
+          "desc": "Khi trúng đòn, 15% thiêu đốt mục tiêu 3 giây (hồi 3 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "vh_viemBao",
+    "sect": "viemHoang",
+    "name": "Liệt Viêm Bạo",
+    "icon": "skx-vh_viemBao",
+    "type": "active",
+    "unlock": 24,
+    "maxLevel": 20,
+    "desc": "Kích nổ lửa đang cháy trên người kẻ địch quanh mục tiêu: mỗi tầng Thiêu Đốt bùng thành một vụ nổ, rồi tắt hẳn.",
+    "element": "hoa",
+    "mp": 26,
+    "cooldownMs": 12000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3,
+      "at": "target"
+    },
+    "power": 1,
+    "detonate": "burn",
+    "fx": "flarePop",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "vh_phanThan",
+    "sect": "viemHoang",
+    "name": "Phần Thân Quyết",
+    "icon": "skx-vh_phanThan",
+    "type": "passive",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Đốt chính tinh huyết làm củi. Khi khí huyết dưới 50%: công pháp thuật tăng mạnh và hồi chiêu nhanh hơn.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.0252,
+        "cdr": 0.0105
+      },
+      "perLevel": {
+        "matkPct": 0.0034,
+        "cdr": 0.0008
+      },
+      "lowHp": 0.5
+    },
+    "fx": ""
+  },
+  {
+    "id": "vh_hoaNguc",
+    "sect": "viemHoang",
+    "name": "Hỏa Ngục Lao Lung",
+    "icon": "skx-vh_hoaNguc",
+    "type": "active",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Dựng lồng lửa quanh mục tiêu: kẻ địch bên trong bị định thân trong chốc lát, lồng lửa cháy thêm vài giây.",
+    "element": "hoa",
+    "mp": 26,
+    "cooldownMs": 14000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 1.8,
+      "at": "target"
+    },
+    "effects": [
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 1500
+      }
+    ],
+    "zone": {
+      "radius": 1.8,
+      "durationMs": 4000,
+      "tickMs": 500,
+      "power": 0.3,
+      "effects": [
+        {
+          "id": "burn",
+          "to": "target",
+          "durationMs": 2000,
+          "power": 0.1
+        }
+      ],
+      "fx": "fireLotus"
+    },
+    "fx": "fireCage",
+    "traits": [
+      "tri",
+      "truong"
+    ]
+  },
+  {
+    "id": "vh_luuTinh",
+    "sect": "viemHoang",
+    "name": "Lưu Tinh Hỏa Vũ",
+    "icon": "skx-vh_luuTinh",
+    "type": "passive",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Đòn bạo kích kéo theo một sao lửa rơi xuống mục tiêu. Kèm tăng bạo kích.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "crit": 0.0042
+      },
+      "perLevel": {
+        "crit": 0.0006
+      },
+      "procs": [
+        {
+          "on": "crit",
+          "chance": 0.25,
+          "icd": 5000,
+          "bonus": 0.21,
+          "effect": {
+            "id": "burn",
+            "to": "target",
+            "durationMs": 3000,
+            "power": 0.15
+          },
+          "desc": "Khi bạo kích, 25% giáng một sao lửa gây thêm sát thương và thiêu đốt (hồi 5 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "vh_hoaGiap",
+    "sect": "viemHoang",
+    "name": "Xích Viêm Giáp",
+    "icon": "skx-vh_hoaGiap",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Áo giáp bằng lửa: tăng phòng ngự, kẻ chạm vào bị bỏng, và khi bị dồn ép có thể bùng thành Huyền Hỏa Thuẫn.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "defPct": 0.0084
+      },
+      "perLevel": {
+        "defPct": 0.0021
+      },
+      "procs": [
+        {
+          "on": "hurt",
+          "chance": 0.25,
+          "icd": 3000,
+          "effect": {
+            "id": "burn",
+            "to": "target",
+            "durationMs": 3000,
+            "power": 0.15
+          },
+          "desc": "Khi bị đánh, 25% thiêu đốt kẻ tấn công 3 giây (hồi 3 giây)."
+        },
+        {
+          "on": "hurt",
+          "chance": 0.15,
+          "icd": 12000,
+          "effect": {
+            "id": "flameShield",
+            "to": "self",
+            "durationMs": 6000,
+            "shieldPct": 0.12
+          },
+          "desc": "Khi bị đánh, 15% dựng Huyền Hỏa Thuẫn hấp thụ 12% khí huyết trong 6 giây (hồi 12 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "vh_niBan",
+    "sect": "viemHoang",
+    "name": "Dục Hỏa Trùng Sinh",
+    "icon": "skx-vh_niBan",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Lửa thiêu xong một kẻ thì nuôi lại người phóng lửa. Hạ quái hồi khí huyết và đôi khi được tăng tốc chạy sang bãi kế.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "procs": [
+        {
+          "on": "kill",
+          "chance": 1,
+          "icd": 1500,
+          "heal": 0.015,
+          "desc": "Mỗi lần hạ quái, hồi khí huyết theo % tối đa (hồi 1,5 giây)."
+        },
+        {
+          "on": "kill",
+          "chance": 0.3,
+          "icd": 6000,
+          "effect": {
+            "id": "haste",
+            "to": "self",
+            "durationMs": 3000
+          },
+          "desc": "Khi hạ quái, 30% nhận Tật Hành 3 giây (hồi 6 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "vh_phuongHoang",
+    "sect": "viemHoang",
+    "name": "Phượng Hoàng Niết Bàn",
+    "icon": "skx-vh_phuongHoang",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Hóa thân hỏa phượng: công pháp thuật tăng vọt, hồi chiêu nhanh hơn hẳn — nhưng thân lửa mỏng manh, phải nhận thêm sát thương.",
+    "element": "hoa",
+    "mp": 60,
+    "cooldownMs": 60000,
+    "castMs": 400,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "phuongHoang",
+        "to": "self",
+        "durationMs": 12000
+      }
+    ],
+    "fx": "phoenixWings",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "um_conPhap",
+    "sect": "uMinh",
+    "name": "U Minh Côn Pháp",
+    "icon": "skx-um_conPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Côn pháp nhập môn của U Minh — chính là đòn đánh thường. Luyện càng sâu, mỗi côn càng nặng và càng xuyên qua hộ thể của đối thủ; côn thứ ba của chuỗi mạnh hơn và gieo Huyết Khí Nhập Thể (giảm hồi phục).",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 1.8,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "corrupt",
+        "to": "target",
+        "durationMs": 6000,
+        "power": 0.06,
+        "stacks": 1
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "um_uHon",
+    "sect": "uMinh",
+    "name": "U Hồn Trảo",
+    "icon": "skx-um_uHon",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Móng vuốt u hồn xé toạc thân thể địch, hút lấy khí huyết.",
+    "element": "thuy",
+    "mp": 8,
+    "cooldownMs": 2200,
+    "range": 2.2,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 3.1,
+    "lifesteal": 0.3,
+    "fx": "claw",
+    "traits": [
+      "hap",
+      "tru"
+    ]
+  },
+  {
+    "id": "um_bachQuy",
+    "sect": "uMinh",
+    "name": "Bách Quỷ Dạ Hành",
+    "icon": "skx-um_bachQuy",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Triệu trăm quỷ xoáy quanh thân, cắn xé kẻ địch xung quanh và khiến chúng khiếp sợ.",
+    "element": "thuy",
+    "mp": 22,
+    "cooldownMs": 9000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 3.6,
+      "at": "self"
+    },
+    "power": 1.4,
+    "hits": 3,
+    "hitDelayMs": 300,
+    "effects": [
+      {
+        "id": "weaken",
+        "to": "target",
+        "durationMs": 5000
+      }
+    ],
+    "fx": "ghostSwirl",
+    "traits": [
+      "lien",
+      "hap"
+    ]
+  },
+  {
+    "id": "um_huyetSat",
+    "sect": "uMinh",
+    "name": "Huyết Sát Ma Công",
+    "icon": "skx-um_huyetSat",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Khi khí huyết dưới 50%, ma công tự vận: tăng sát thương và hút máu, đồng thời bùng Huyết Sát.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "dmgPct": 0.15,
+        "lifesteal": 0.06
+      },
+      "perLevel": {
+        "dmgPct": 0.03,
+        "lifesteal": 0.01
+      },
+      "lowHp": 0.5
+    },
+    "effects": [
+      {
+        "id": "bloodRage",
+        "to": "self",
+        "durationMs": 8000,
+        "chance": 0.35
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "um_quyAnh",
+    "sect": "uMinh",
+    "name": "Quỷ Ảnh Triền Thân",
+    "icon": "skx-um_quyAnh",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Quỷ ảnh vươn ra trói chặt mục tiêu, kéo về trước mặt và định thân.",
+    "element": "thuy",
+    "mp": 16,
+    "cooldownMs": 8000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.8,
+    "pull": true,
+    "effects": [
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 2000
+      }
+    ],
+    "fx": "ghostChain",
+    "traits": [
+      "tri",
+      "hap"
+    ]
+  },
+  {
+    "id": "um_pheHon",
+    "sect": "uMinh",
+    "name": "Phệ Hồn",
+    "icon": "skx-um_pheHon",
+    "type": "active",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Một đòn nuốt hồn. Kẻ địch càng yếu càng khó thoát: sát thương gấp đôi khi mục tiêu dưới 30% khí huyết.",
+    "element": "thuy",
+    "mp": 28,
+    "cooldownMs": 15000,
+    "range": 2.4,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 3,
+    "execute": {
+      "below": 0.3,
+      "mult": 2
+    },
+    "fx": "soulEat",
+    "traits": [
+      "tru",
+      "hap"
+    ]
+  },
+  {
+    "id": "um_hanMinh",
+    "sect": "uMinh",
+    "name": "Hàn Minh Băng Ngục",
+    "icon": "skx-um_hanMinh",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Âm hàn từ U Minh Uyên trào lên quanh thân: hút máu mọi kẻ địch xung quanh, làm chậm và có thể đóng băng chân chúng.",
+    "element": "thuy",
+    "mp": 22,
+    "cooldownMs": 10000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 4.4,
+      "at": "self"
+    },
+    "power": 2.4,
+    "lifesteal": 0.15,
+    "effects": [
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 3000
+      },
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 1200,
+        "chance": 0.35
+      }
+    ],
+    "fx": "iceJail",
+    "traits": [
+      "tri",
+      "quang"
+    ]
+  },
+  {
+    "id": "um_quyVuong",
+    "sect": "uMinh",
+    "name": "U Minh Quỷ Vương Thân",
+    "icon": "skx-um_quyVuong",
+    "type": "ultimate",
+    "unlock": 18,
+    "maxLevel": 10,
+    "desc": "Tuyệt học U Minh. Hóa thân quỷ vương: sát thương, hút máu và chống chịu tăng vọt.",
+    "element": "thuy",
+    "mp": 50,
+    "cooldownMs": 60000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "ghostForm",
+        "to": "self",
+        "durationMs": 10000
+      }
+    ],
+    "fx": "demonForm",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "um_huyetKhe",
+    "sect": "uMinh",
+    "name": "Huyết Khế Chú Ấn",
+    "icon": "skx-um_huyetKhe",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Lập huyết khế với kẻ thù. Gây thêm sát thương lên kẻ đang Xuất Huyết hoặc bị Huyết Khí Nhập Thể; đòn đánh có thể gieo huyết khí.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "corrupt",
+          "bleed"
+        ],
+        "dmg": 0.0168,
+        "perLevel": 0.015
+      },
+      "procs": [
+        {
+          "on": "hit",
+          "chance": 0.15,
+          "icd": 3000,
+          "effect": {
+            "id": "corrupt",
+            "to": "target",
+            "durationMs": 8000,
+            "power": 0.08,
+            "stacks": 1
+          },
+          "desc": "Khi trúng đòn, 15% gieo 1 tầng Huyết Khí Nhập Thể lên mục tiêu (hồi 3 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "um_huyetChu",
+    "sect": "uMinh",
+    "name": "Huyết Chú",
+    "icon": "skx-um_huyetChu",
+    "type": "active",
+    "unlock": 24,
+    "maxLevel": 20,
+    "desc": "Phóng một lời nguyền máu vào mục tiêu: gieo hai tầng Huyết Khí Nhập Thể, ăn mòn khí huyết và làm giảm hồi phục của nó.",
+    "element": "thuy",
+    "mp": 18,
+    "cooldownMs": 8000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.45,
+    "effects": [
+      {
+        "id": "corrupt",
+        "to": "target",
+        "durationMs": 8000,
+        "power": 0.13,
+        "stacks": 2
+      }
+    ],
+    "fx": "curseGlyph",
+    "traits": [
+      "an",
+      "lien"
+    ]
+  },
+  {
+    "id": "um_batTu",
+    "sect": "uMinh",
+    "name": "Bất Tử Ma Khu",
+    "icon": "skx-um_batTu",
+    "type": "passive",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Ma khu không chịu ngã. Khi khí huyết dưới 50%: giảm sát thương phải nhận và tăng hiệu quả hồi phục — để Huyết Sát kịp đảo ngược thế trận.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "dmgTakenPct": -0.021,
+        "healPct": 0.021
+      },
+      "perLevel": {
+        "dmgTakenPct": -0.0013,
+        "healPct": 0.0025
+      },
+      "lowHp": 0.5
+    },
+    "fx": ""
+  },
+  {
+    "id": "um_huyetHai",
+    "sect": "uMinh",
+    "name": "Huyết Hải Bạo",
+    "icon": "skx-um_huyetHai",
+    "type": "active",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Bóp nát huyết khí trong cơ thể mọi kẻ địch quanh mục tiêu: mỗi tầng Huyết Khí Nhập Thể nổ thành sát thương, và máu bắn ra chảy ngược về người thi triển.",
+    "element": "thuy",
+    "mp": 28,
+    "cooldownMs": 14000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3,
+      "at": "target"
+    },
+    "power": 0.8,
+    "detonate": "corrupt",
+    "lifesteal": 0.3,
+    "fx": "bloodOrb",
+    "traits": [
+      "quang",
+      "hap"
+    ]
+  },
+  {
+    "id": "um_doatMenh",
+    "sect": "uMinh",
+    "name": "Đoạt Mệnh Thu Hồn",
+    "icon": "skx-um_doatMenh",
+    "type": "passive",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Mỗi linh hồn thu được là một ngụm máu. Hạ quái hồi khí huyết và có thể khơi Huyết Sát.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "procs": [
+        {
+          "on": "kill",
+          "chance": 1,
+          "icd": 1500,
+          "heal": 0.015,
+          "desc": "Mỗi lần hạ quái, hồi khí huyết theo % tối đa (hồi 1,5 giây)."
+        },
+        {
+          "on": "kill",
+          "chance": 0.5,
+          "icd": 8000,
+          "effect": {
+            "id": "bloodRage",
+            "to": "self",
+            "durationMs": 4000
+          },
+          "desc": "Khi hạ quái, 50% bùng Huyết Sát 4 giây (hồi 8 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "um_minhGiap",
+    "sect": "uMinh",
+    "name": "Âm Minh Hộ Giáp",
+    "icon": "skx-um_minhGiap",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Âm khí kết thành giáp: tăng phòng ngự và khí huyết. Kẻ đánh vào có thể bị âm khí làm khiếp sợ, còn bản thân đôi khi hút ngược sinh khí.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "defPct": 0.0084,
+        "maxHpPct": 0.0063
+      },
+      "perLevel": {
+        "defPct": 0.0021,
+        "maxHpPct": 0.0013
+      },
+      "procs": [
+        {
+          "on": "hurt",
+          "chance": 0.18,
+          "icd": 8000,
+          "effect": {
+            "id": "weaken",
+            "to": "target",
+            "durationMs": 4000
+          },
+          "desc": "Khi bị đánh, 18% làm kẻ tấn công Khiếp Sợ 4 giây (hồi 8 giây)."
+        },
+        {
+          "on": "hurt",
+          "chance": 0.12,
+          "icd": 10000,
+          "heal": 0.02,
+          "desc": "Khi bị đánh, 12% hồi khí huyết theo % tối đa (hồi 10 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "um_hanNhan",
+    "sect": "uMinh",
+    "name": "U Minh Hàn Nhãn",
+    "icon": "skx-um_hanNhan",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Đôi mắt từ đáy U Minh nhìn thấu con mồi bị trói. Gây thêm sát thương lên kẻ đang bị định thân, chậm hoặc khiếp sợ; bạo kích đôi khi xé thêm một vết.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "root",
+          "slow",
+          "weaken"
+        ],
+        "dmg": 0.0168,
+        "perLevel": 0.0025
+      },
+      "procs": [
+        {
+          "on": "crit",
+          "chance": 0.15,
+          "icd": 6000,
+          "bonus": 0.21,
+          "desc": "Khi bạo kích, 15% xé thêm một đòn (hồi 6 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "um_diemLa",
+    "sect": "uMinh",
+    "name": "Diêm La Phán Quyết",
+    "icon": "skx-um_diemLa",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Thay Diêm La phán một kẻ: một đòn đơn cực nặng, hút máu mạnh, sát thương gấp đôi khi mục tiêu dưới 35% khí huyết.",
+    "element": "thuy",
+    "mp": 55,
+    "cooldownMs": 50000,
+    "castMs": 600,
+    "range": 2.6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 6.3,
+    "execute": {
+      "below": 0.35,
+      "mult": 2
+    },
+    "lifesteal": 0.4,
+    "fx": "judgeBrush",
+    "traits": [
+      "tru",
+      "cuong"
+    ]
+  },
+  {
+    "id": "vc_docCham",
+    "sect": "vanCo",
+    "name": "Vạn Cổ Độc Châm",
+    "icon": "skx-vc_docCham",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Châm pháp nhập môn của Vạn Cổ — chính là đòn đánh thường. Luyện càng sâu, mỗi mũi châm càng nặng và càng xuyên qua hộ thể của đối thủ; mũi thứ ba của chuỗi mạnh hơn và gieo thêm một tầng độc.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 5.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "poison",
+        "to": "target",
+        "durationMs": 5000,
+        "power": 0.05,
+        "stacks": 1
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "vc_thucCot",
+    "sect": "vanCo",
+    "name": "Thực Cốt Châm",
+    "icon": "skx-vc_thucCot",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Phóng độc châm thực cốt, cộng thêm một tầng độc lên mục tiêu.",
+    "element": "moc",
+    "mp": 6,
+    "cooldownMs": 1500,
+    "range": 6.5,
+    "needTarget": true,
+    "projectile": "poisonDart",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.15,
+    "effects": [
+      {
+        "id": "poison",
+        "to": "target",
+        "durationMs": 6000,
+        "power": 0.12,
+        "stacks": 1
+      }
+    ],
+    "fx": "boneNeedle",
+    "traits": [
+      "an",
+      "lien"
+    ]
+  },
+  {
+    "id": "vc_docVu",
+    "sect": "vanCo",
+    "name": "Độc Vụ",
+    "icon": "skx-vc_docVu",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Thả một màn sương độc. Kẻ địch đứng trong sương bị trúng độc và chậm lại.",
+    "element": "moc",
+    "mp": 20,
+    "cooldownMs": 10000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.6,
+      "at": "target"
+    },
+    "zone": {
+      "radius": 2.6,
+      "durationMs": 5000,
+      "tickMs": 1000,
+      "power": 0.2,
+      "effects": [
+        {
+          "id": "poison",
+          "to": "target",
+          "durationMs": 6000,
+          "power": 0.1,
+          "stacks": 1
+        },
+        {
+          "id": "slow",
+          "to": "target",
+          "durationMs": 1500
+        }
+      ],
+      "fx": "poisonCloud"
+    },
+    "fx": "poisonCloud",
+    "traits": [
+      "quang",
+      "truong"
+    ]
+  },
+  {
+    "id": "vc_vanDoc",
+    "sect": "vanCo",
+    "name": "Vạn Độc Thể",
+    "icon": "skx-vc_vanDoc",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Thân thể đã quen trăm loại độc. Tăng công pháp thuật và sát thương gây ra.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.05,
+        "dmgPct": 0.04
+      },
+      "perLevel": {
+        "matkPct": 0.01,
+        "dmgPct": 0.01
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "vc_kimTam",
+    "sect": "vanCo",
+    "name": "Kim Tằm Cổ",
+    "icon": "skx-vc_kimTam",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Thả kim tằm cổ chui vào kinh mạch địch: phá giáp, gieo hai tầng độc và bịt linh lực khiến địch không thi triển được.",
+    "element": "moc",
+    "mp": 18,
+    "cooldownMs": 12000,
+    "range": 6,
+    "needTarget": true,
+    "projectile": "goldWorm",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.5,
+    "effects": [
+      {
+        "id": "armorBreak",
+        "to": "target",
+        "durationMs": 6000
+      },
+      {
+        "id": "poison",
+        "to": "target",
+        "durationMs": 6000,
+        "power": 0.12,
+        "stacks": 2
+      },
+      {
+        "id": "silence",
+        "to": "target",
+        "durationMs": 3000,
+        "chance": 0.5
+      }
+    ],
+    "fx": "kimTam",
+    "traits": [
+      "tri",
+      "lien"
+    ]
+  },
+  {
+    "id": "vc_bachDoc",
+    "sect": "vanCo",
+    "name": "Bách Độc Bạo",
+    "icon": "skx-vc_bachDoc",
+    "type": "active",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Kích nổ toàn bộ độc trong cơ thể kẻ địch quanh mục tiêu. Mỗi tầng độc gây một lượng sát thương lớn.",
+    "element": "moc",
+    "mp": 26,
+    "cooldownMs": 14000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3.5,
+      "at": "target"
+    },
+    "power": 0.9,
+    "detonate": "poison",
+    "fx": "poisonBurst",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "vc_trungTrieu",
+    "sect": "vanCo",
+    "name": "Vạn Trùng Triều",
+    "icon": "skx-vc_trungTrieu",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Thả một triều cổ trùng tràn về phía trước hình quạt, gieo hai tầng độc lên mọi kẻ địch — mồi lửa cho Bách Độc Bạo.",
+    "element": "moc",
+    "mp": 22,
+    "cooldownMs": 9000,
+    "range": 5.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "cone",
+      "length": 5.5,
+      "angle": 110
+    },
+    "power": 1.2,
+    "effects": [
+      {
+        "id": "poison",
+        "to": "target",
+        "durationMs": 6000,
+        "power": 0.12,
+        "stacks": 2
+      }
+    ],
+    "fx": "insectTide",
+    "traits": [
+      "lien",
+      "quang"
+    ]
+  },
+  {
+    "id": "vc_vanCo",
+    "sect": "vanCo",
+    "name": "Vạn Cổ Phệ Thiên",
+    "icon": "skx-vc_vanCo",
+    "type": "ultimate",
+    "unlock": 18,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Độc Môn. Vạn cổ trùng tràn ra nuốt chửng một vùng rộng, độc và phá giáp liên tục.",
+    "element": "moc",
+    "mp": 70,
+    "cooldownMs": 55000,
+    "castMs": 600,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 4.5,
+      "at": "target"
+    },
+    "zone": {
+      "radius": 4.5,
+      "durationMs": 6000,
+      "tickMs": 500,
+      "power": 0.35,
+      "effects": [
+        {
+          "id": "poison",
+          "to": "target",
+          "durationMs": 6000,
+          "power": 0.12,
+          "stacks": 1
+        },
+        {
+          "id": "armorBreak",
+          "to": "target",
+          "durationMs": 1500
+        }
+      ],
+      "fx": "swarm"
+    },
+    "fx": "swarm",
+    "traits": [
+      "truong",
+      "quang"
+    ]
+  },
+  {
+    "id": "vc_docKinh",
+    "sect": "vanCo",
+    "name": "Độc Kinh Vạn Biến",
+    "icon": "skx-vc_docKinh",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Độc kinh thuộc làu, mọi đòn đánh đều tẩm độc. Đòn đánh có thể gieo thêm một tầng độc; kèm tăng công pháp thuật.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.0042
+      },
+      "perLevel": {
+        "matkPct": 0.001
+      },
+      "procs": [
+        {
+          "on": "hit",
+          "chance": 0.25,
+          "icd": 1500,
+          "effect": {
+            "id": "poison",
+            "to": "target",
+            "durationMs": 6000,
+            "power": 0.08,
+            "stacks": 1
+          },
+          "desc": "Khi trúng đòn, 25% gieo 1 tầng độc lên mục tiêu (hồi 1,5 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "vc_thienChu",
+    "sect": "vanCo",
+    "name": "Thiên Chu Độc Võng",
+    "icon": "skx-vc_thienChu",
+    "type": "active",
+    "unlock": 24,
+    "maxLevel": 20,
+    "desc": "Tung một tấm tơ nhện độc chụp xuống quanh mục tiêu: mọi kẻ địch bên dưới bị định thân và trúng độc.",
+    "element": "moc",
+    "mp": 24,
+    "cooldownMs": 14000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.5,
+      "at": "target"
+    },
+    "power": 0.8,
+    "effects": [
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 1800
+      },
+      {
+        "id": "poison",
+        "to": "target",
+        "durationMs": 6000,
+        "power": 0.1,
+        "stacks": 1
+      }
+    ],
+    "fx": "web",
+    "traits": [
+      "tri",
+      "an"
+    ]
+  },
+  {
+    "id": "vc_thamCot",
+    "sect": "vanCo",
+    "name": "Độc Thấm Cốt Tủy",
+    "icon": "skx-vc_thamCot",
+    "type": "passive",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Độc đã ngấm tới tủy thì vết thương nào cũng sâu hơn. Gây thêm sát thương lên kẻ đang Trúng Độc.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "poison"
+        ],
+        "dmg": 0.0105,
+        "perLevel": 0.0019
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "vc_coThan",
+    "sect": "vanCo",
+    "name": "Cổ Thần Nhập Thể",
+    "icon": "skx-vc_coThan",
+    "type": "active",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Mời cổ thần nhập vào thân mình: công pháp thuật tăng vọt, nhưng cổ thần gặm nhấm huyết nhục khiến khí huyết tối đa giảm trong lúc nhập thể.",
+    "element": "moc",
+    "mp": 20,
+    "cooldownMs": 25000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "coThan",
+        "to": "self",
+        "durationMs": 10000
+      }
+    ],
+    "fx": "wormAura",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "vc_coMau",
+    "sect": "vanCo",
+    "name": "Cổ Mẫu Hộ Thân",
+    "icon": "skx-vc_coMau",
+    "type": "passive",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Cổ mẫu nằm dưới da canh giữ chủ nhân: giảm sát thương phải nhận, kẻ đánh vào có thể bị cổ trùng cắn ngược.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "dmgTakenPct": -0.0084
+      },
+      "perLevel": {
+        "dmgTakenPct": -0.0008
+      },
+      "procs": [
+        {
+          "on": "hurt",
+          "chance": 0.25,
+          "icd": 4000,
+          "effect": {
+            "id": "poison",
+            "to": "target",
+            "durationMs": 6000,
+            "power": 0.12,
+            "stacks": 2
+          },
+          "desc": "Khi bị đánh, 25% gieo 2 tầng độc lên kẻ tấn công (hồi 4 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "vc_trungBao",
+    "sect": "vanCo",
+    "name": "Cổ Trùng Bạo Thể",
+    "icon": "skx-vc_trungBao",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Đòn bạo kích làm cổ trùng trong vết thương vỡ tung, gây thêm sát thương và gieo hai tầng độc. Kèm tăng bạo kích.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "crit": 0.0063
+      },
+      "perLevel": {
+        "crit": 0.0008
+      },
+      "procs": [
+        {
+          "on": "crit",
+          "chance": 0.3,
+          "icd": 3000,
+          "bonus": 0.126,
+          "effect": {
+            "id": "poison",
+            "to": "target",
+            "durationMs": 6000,
+            "power": 0.1,
+            "stacks": 2
+          },
+          "desc": "Khi bạo kích, 30% gây thêm sát thương và gieo 2 tầng độc (hồi 3 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "vc_phePhach",
+    "sect": "vanCo",
+    "name": "Phệ Phách Cổ",
+    "icon": "skx-vc_phePhach",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Cổ trùng ăn phách kẻ không còn sức chống cự. Gây thêm sát thương lên kẻ đang bị phá giáp, câm lặng, định thân hoặc chậm.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "armorBreak",
+          "silence",
+          "root",
+          "slow"
+        ],
+        "dmg": 0.0147,
+        "perLevel": 0.0023
+      },
+      "procs": [
+        {
+          "on": "hit",
+          "chance": 0.1,
+          "icd": 8000,
+          "effect": {
+            "id": "silence",
+            "to": "target",
+            "durationMs": 1500
+          },
+          "desc": "Khi trúng đòn, 10% làm mục tiêu Câm Lặng 1,5 giây (hồi 8 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "vc_vanDocQuy",
+    "sect": "vanCo",
+    "name": "Vạn Độc Quy Nguyên",
+    "icon": "skx-vc_vanDocQuy",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Gọi toàn bộ độc trên một kẻ địch quy về một điểm rồi kích nổ — càng nhiều tầng độc càng nổ mạnh; sau đó gieo lại độc và phá giáp.",
+    "element": "moc",
+    "mp": 60,
+    "cooldownMs": 50000,
+    "castMs": 400,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.6,
+    "detonate": "poison",
+    "effects": [
+      {
+        "id": "armorBreak",
+        "to": "target",
+        "durationMs": 6000
+      },
+      {
+        "id": "poison",
+        "to": "target",
+        "durationMs": 6000,
+        "power": 0.12,
+        "stacks": 2
+      }
+    ],
+    "fx": "venomBead",
+    "traits": [
+      "cuong",
+      "an"
+    ]
+  },
+  {
+    "id": "ma_thuPhap",
+    "sect": "miAnh",
+    "name": "Mị Ảnh Thứ Pháp",
+    "icon": "skx-ma_thuPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Song thứ nhập môn của Mị Ảnh — chính là đòn đánh thường. Luyện càng sâu, mỗi nhát đâm càng nặng và càng xuyên qua hộ thể của đối thủ; nhát thứ ba của chuỗi mạnh hơn và rạch vết thương xuất huyết.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 1.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "bleed",
+        "to": "target",
+        "durationMs": 4000,
+        "power": 0.08
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "ma_anhSat",
+    "sect": "miAnh",
+    "name": "Ảnh Sát",
+    "icon": "skx-ma_anhSat",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Song thứ chớp hai nhát liên hoàn, nhanh như bóng.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 6,
+    "cooldownMs": 2000,
+    "range": 1.9,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "hits": 2,
+    "hitDelayMs": 120,
+    "fx": "shadowStab",
+    "traits": [
+      "bao",
+      "lien"
+    ]
+  },
+  {
+    "id": "ma_phongAnh",
+    "sect": "miAnh",
+    "name": "Phong Ảnh Liên Trảm",
+    "icon": "skx-ma_phongAnh",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Xoáy người chém 4 nhát hình quạt phía trước, gây xuất huyết.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 22,
+    "cooldownMs": 10000,
+    "range": 4,
+    "needTarget": true,
+    "shape": {
+      "kind": "cone",
+      "length": 4,
+      "angle": 150
+    },
+    "power": 1.05,
+    "hits": 4,
+    "hitDelayMs": 100,
+    "effects": [
+      {
+        "id": "bleed",
+        "to": "target",
+        "durationMs": 4000,
+        "power": 0.19
+      }
+    ],
+    "fx": "windBlades",
+    "traits": [
+      "lien",
+      "bao"
+    ]
+  },
+  {
+    "id": "ma_miCot",
+    "sect": "miAnh",
+    "name": "Mị Cốt Thiên Thành",
+    "icon": "skx-ma_miCot",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Thân pháp trời sinh mềm như liễu. Tăng bạo kích và né tránh.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "crit": 0.05,
+        "dodge": 0.03
+      },
+      "perLevel": {
+        "crit": 0.01,
+        "dodge": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "ma_miAnhBo",
+    "sect": "miAnh",
+    "name": "Mị Ảnh Bộ",
+    "icon": "skx-ma_miAnhBo",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Hóa thành bóng, xuất hiện sau lưng mục tiêu. Đòn kế tiếp gần như chắc chắn bạo kích.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 14,
+    "cooldownMs": 8000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.1,
+    "blink": true,
+    "effects": [
+      {
+        "id": "focus",
+        "to": "self",
+        "durationMs": 3000
+      }
+    ],
+    "fx": "shadowStep",
+    "traits": [
+      "toc",
+      "bao"
+    ]
+  },
+  {
+    "id": "ma_honKhien",
+    "sect": "miAnh",
+    "name": "Hồn Khiên Mị Ảnh",
+    "icon": "skx-ma_honKhien",
+    "type": "active",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Một ánh mắt mê hồn. Mục tiêu mất thần trí, đứng im và giảm phòng ngự.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 20,
+    "cooldownMs": 14000,
+    "range": 5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.1,
+    "effects": [
+      {
+        "id": "charm",
+        "to": "target",
+        "durationMs": 2000
+      }
+    ],
+    "fx": "charm",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "ma_toanPhong",
+    "sect": "miAnh",
+    "name": "Toàn Phong Ảnh Vũ",
+    "icon": "skx-ma_toanPhong",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Xoay mình thành lốc gió, song thứ chém bốn vòng quanh thân, mọi kẻ địch xung quanh đều xuất huyết.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 22,
+    "cooldownMs": 9000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 3.4,
+      "at": "self"
+    },
+    "power": 0.85,
+    "hits": 4,
+    "hitDelayMs": 140,
+    "effects": [
+      {
+        "id": "bleed",
+        "to": "target",
+        "durationMs": 4000,
+        "power": 0.16
+      }
+    ],
+    "fx": "shadowCyclone",
+    "traits": [
+      "quang",
+      "lien"
+    ]
+  },
+  {
+    "id": "ma_thienMa",
+    "sect": "miAnh",
+    "name": "Thiên Ma Vũ",
+    "icon": "skx-ma_thienMa",
+    "type": "ultimate",
+    "unlock": 18,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Mị Ảnh. Điệu múa của thiên ma: tốc đánh, bạo kích, né tránh, tốc chạy đều tăng vọt.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 45,
+    "cooldownMs": 60000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "shadowDance",
+        "to": "self",
+        "durationMs": 12000
+      }
+    ],
+    "fx": "shadowDance",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "ma_huyetVu",
+    "sect": "miAnh",
+    "name": "Huyết Vũ Phiêu Hồng",
+    "icon": "skx-ma_huyetVu",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Mỗi nhát bạo kích để lại một vệt máu bay như cánh hoa. Bạo kích có thể gây Xuất Huyết; kèm tăng sát thương bạo kích.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "critDmg": 0.0105
+      },
+      "perLevel": {
+        "critDmg": 0.02
+      },
+      "procs": [
+        {
+          "on": "crit",
+          "chance": 0.35,
+          "icd": 1500,
+          "effect": {
+            "id": "bleed",
+            "to": "target",
+            "durationMs": 4000,
+            "power": 0.12
+          },
+          "desc": "Khi bạo kích, 35% gây Xuất Huyết 4 giây (hồi 1,5 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "ma_huyetAnh",
+    "sect": "miAnh",
+    "name": "Huyết Ảnh Phá",
+    "icon": "skx-ma_huyetAnh",
+    "type": "active",
+    "unlock": 24,
+    "maxLevel": 20,
+    "desc": "Một nhát xé toạc mọi vết thương đang rỉ máu trên mục tiêu: mỗi tầng Xuất Huyết vỡ thành sát thương lớn, rồi cầm máu.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 18,
+    "cooldownMs": 10000,
+    "range": 2.2,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.2,
+    "detonate": "bleed",
+    "fx": "petalSlash",
+    "traits": [
+      "bao",
+      "tru"
+    ]
+  },
+  {
+    "id": "ma_tanAnh",
+    "sect": "miAnh",
+    "name": "Tàn Ảnh Phản Kích",
+    "icon": "skx-ma_tanAnh",
+    "type": "passive",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Bị đánh trúng thì chỉ là tàn ảnh. Tăng né tránh; khi trúng đòn có thể lập tức nhập Ảnh Tâm để phản kích, hoặc lướt đi.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "dodge": 0.0042
+      },
+      "perLevel": {
+        "dodge": 0.0008
+      },
+      "procs": [
+        {
+          "on": "hurt",
+          "chance": 0.2,
+          "icd": 8000,
+          "effect": {
+            "id": "focus",
+            "to": "self",
+            "durationMs": 3000
+          },
+          "desc": "Khi bị đánh, 20% nhập Ảnh Tâm: đòn kế tiếp gần như chắc chắn bạo kích (hồi 8 giây)."
+        },
+        {
+          "on": "hurt",
+          "chance": 0.15,
+          "icd": 12000,
+          "effect": {
+            "id": "haste",
+            "to": "self",
+            "durationMs": 3000
+          },
+          "desc": "Khi bị đánh, 15% nhận Tật Hành 3 giây (hồi 12 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "ma_meHon",
+    "sect": "miAnh",
+    "name": "Mê Hồn Hương",
+    "icon": "skx-ma_meHon",
+    "type": "active",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Rắc một làn hương mê quanh thân: mọi kẻ địch xung quanh mất thần trí trong chốc lát và giảm phòng ngự.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 26,
+    "cooldownMs": 18000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 3.4,
+      "at": "self"
+    },
+    "power": 0.85,
+    "effects": [
+      {
+        "id": "charm",
+        "to": "target",
+        "durationMs": 1200
+      }
+    ],
+    "fx": "perfumeMist",
+    "traits": [
+      "tri",
+      "quang"
+    ]
+  },
+  {
+    "id": "ma_doatHon",
+    "sect": "miAnh",
+    "name": "Đoạt Hồn Mị Thuật",
+    "icon": "skx-ma_doatHon",
+    "type": "passive",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Kẻ đã bị mê thì không còn đường lui. Gây thêm sát thương lên kẻ đang bị mê hoặc, choáng, chậm hoặc định thân; bạo kích đôi khi khiến mục tiêu mê hồn.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "charm",
+          "stun",
+          "slow",
+          "root"
+        ],
+        "dmg": 0.0168,
+        "perLevel": 0.008
+      },
+      "procs": [
+        {
+          "on": "crit",
+          "chance": 0.1,
+          "icd": 10000,
+          "effect": {
+            "id": "charm",
+            "to": "target",
+            "durationMs": 1000
+          },
+          "desc": "Khi bạo kích, 10% làm mục tiêu Mê Hoặc 1 giây (hồi 10 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "ma_hoiQuang",
+    "sect": "miAnh",
+    "name": "Hồi Quang Ảnh Vũ",
+    "icon": "skx-ma_hoiQuang",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Cánh bướm chập chờn trước lúc tàn. Khi khí huyết dưới 50%: tăng né tránh, tốc đánh và hút máu.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "dodge": 0.0168,
+        "aspdPct": 0.021,
+        "lifesteal": 0.0084
+      },
+      "perLevel": {
+        "dodge": 0.0008,
+        "aspdPct": 0.0021,
+        "lifesteal": 0.0008
+      },
+      "lowHp": 0.5
+    },
+    "fx": ""
+  },
+  {
+    "id": "ma_lienSat",
+    "sect": "miAnh",
+    "name": "Liên Hoàn Ảnh Sát",
+    "icon": "skx-ma_lienSat",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Giết một kẻ, bóng đã đứng sau kẻ kế tiếp. Đòn đánh đôi khi đâm thêm một nhát; hạ quái thì đòn kế tiếp gần như chắc chắn bạo kích.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "procs": [
+        {
+          "on": "hit",
+          "chance": 0.15,
+          "icd": 3000,
+          "bonus": 0.147,
+          "desc": "Khi trúng đòn, 15% đâm thêm một nhát (hồi 3 giây)."
+        },
+        {
+          "on": "kill",
+          "chance": 1,
+          "icd": 3000,
+          "effect": {
+            "id": "focus",
+            "to": "self",
+            "durationMs": 3000
+          },
+          "desc": "Khi hạ quái, nhập Ảnh Tâm: đòn kế tiếp gần như chắc chắn bạo kích (hồi 3 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "ma_tuyetAnh",
+    "sect": "miAnh",
+    "name": "Tuyệt Ảnh Tru Tâm",
+    "icon": "skx-ma_tuyetAnh",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Hóa bóng hiện sau lưng một kẻ địch, đâm liền sáu nhát xuyên tâm gây xuất huyết; mục tiêu dưới 30% khí huyết chịu thêm sát thương.",
+    "element": "moc",
+    "variant": "phong",
+    "mp": 55,
+    "cooldownMs": 50000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.4,
+    "hits": 6,
+    "hitDelayMs": 120,
+    "blink": true,
+    "execute": {
+      "below": 0.3,
+      "mult": 1.5
+    },
+    "effects": [
+      {
+        "id": "bleed",
+        "to": "target",
+        "durationMs": 4000,
+        "power": 0.21
+      }
+    ],
+    "fx": "shadowClone",
+    "traits": [
+      "bao",
+      "tru"
+    ]
+  },
+  {
+    "id": "tc_noPhap",
+    "sect": "thienCo",
+    "name": "Thiên Cơ Nỏ Pháp",
+    "icon": "skx-tc_noPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Nỏ cơ quan nhập môn của Thiên Cơ — chính là đòn đánh thường. Luyện càng sâu, mũi tên đồng càng nặng và càng xuyên qua hộ thể của đối thủ; phát thứ ba của chuỗi bắn chùm ba mũi, phá giáp mục tiêu.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "armorBreak",
+        "to": "target",
+        "durationMs": 3000
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "tc_mocHo",
+    "sect": "thienCo",
+    "name": "Triệu Kiếm Khôi",
+    "icon": "skx-tc_mocHo",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Ráp cơ giáp Kiếm Khôi rồi truyền linh thức qua tơ vàng: Kiếm Khôi lao vào chém mục tiêu của chủ bằng hai lưỡi kiếm năng lượng (quét trúng cả kẻ đứng sát bên) và gánh hộ một phần đòn. Kiếm Khôi còn đứng thì được sửa đầy máu.",
+    "element": "kim",
+    "mp": 12,
+    "cooldownMs": 12000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "summon": {
+      "kind": "ho",
+      "power": 1
+    },
+    "fx": "puppetUp",
+    "traits": [
+      "cuong",
+      "toc"
+    ]
+  },
+  {
+    "id": "tc_thienTi",
+    "sect": "thienCo",
+    "name": "Thiên Ti Dẫn",
+    "icon": "skx-tc_thienTi",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Phóng một chùm tơ vàng chém thẳng một đường. Mọi khôi lỗi đang đứng lập tức vồ cùng mục tiêu.",
+    "element": "kim",
+    "mp": 16,
+    "cooldownMs": 6000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 7,
+      "width": 1.6
+    },
+    "power": 1.7,
+    "rally": true,
+    "fx": "goldThread",
+    "traits": [
+      "quang",
+      "lien"
+    ]
+  },
+  {
+    "id": "tc_linhTuyen",
+    "sect": "thienCo",
+    "name": "Linh Tuyến Tâm Pháp",
+    "icon": "skx-tc_linhTuyen",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Tâm pháp truyền linh thức qua tơ. Tăng công pháp thuật; khôi lỗi đánh mạnh hơn và bền hơn.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.04
+      },
+      "perLevel": {
+        "matkPct": 0.01
+      },
+      "puppet": {
+        "power": 0.06,
+        "hp": 0.06,
+        "perLevel": {
+          "power": 0.015,
+          "hp": 0.015
+        }
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tc_dongHac",
+    "sect": "thienCo",
+    "name": "Triệu Phi Diên",
+    "icon": "skx-tc_dongHac",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Ráp Phi Diên — cơ giáp bay hình cánh diều, theo mộc diên của Mặc Tử: Phi Diên lượn sau lưng chủ, bắn tia năng lượng nổ lan quanh mục tiêu. Phi Diên còn đứng thì được sửa đầy máu.",
+    "element": "kim",
+    "mp": 16,
+    "cooldownMs": 15000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "summon": {
+      "kind": "hac",
+      "power": 0.6
+    },
+    "fx": "puppetUp",
+    "traits": [
+      "toc",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tc_lienHon",
+    "sect": "thienCo",
+    "name": "Liên Hồn Khế",
+    "icon": "skx-tc_lienHon",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Khế ước nối hồn chủ với khôi lỗi. Khôi lỗi gánh nhiều đòn hơn cho chủ; mỗi đòn khôi lỗi đánh trúng hồi cho chủ một ít khí huyết.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "puppet": {
+        "share": 0.05,
+        "leech": 0.04,
+        "perLevel": {
+          "share": 0.005,
+          "leech": 0.002
+        }
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tc_hoaDuoc",
+    "sect": "thienCo",
+    "name": "Hỏa Dược Cơ Quan",
+    "icon": "skx-tc_hoaDuoc",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Ném một quả bom cơ quan nhồi hỏa dược: nổ tung quanh mục tiêu, hất văng kẻ địch đứng gần.",
+    "element": "kim",
+    "mp": 24,
+    "cooldownMs": 7000,
+    "range": 7,
+    "needTarget": true,
+    "projectile": "mechBomb",
+    "shape": {
+      "kind": "circle",
+      "radius": 3.2,
+      "at": "target"
+    },
+    "power": 2.6,
+    "knockback": 1.2,
+    "fx": "mechBomb",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tc_kimGiap",
+    "sect": "thienCo",
+    "name": "Triệu Kim Giáp",
+    "icon": "skx-tc_kimGiap",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Ráp Kim Giáp Lực Sĩ khoác giáp đồng: đứng chắn trước chủ, gánh đòn trước mọi khôi lỗi khác; mỗi cú dậm làm chậm mọi kẻ địch quanh mục tiêu. Kim Giáp còn đứng thì được sửa đầy máu.",
+    "element": "kim",
+    "mp": 22,
+    "cooldownMs": 20000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "summon": {
+      "kind": "giap",
+      "power": 0.8
+    },
+    "fx": "puppetUp",
+    "traits": [
+      "ho",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tc_loBan",
+    "sect": "thienCo",
+    "name": "Lỗ Ban Thần Công",
+    "icon": "skx-tc_loBan",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Tay nghề của bậc thầy thợ mộc. Khôi lỗi ra đòn nhanh hơn; mọi chiêu hồi nhanh hơn.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "cdr": 0.02
+      },
+      "perLevel": {
+        "cdr": 0.003
+      },
+      "puppet": {
+        "aspd": 0.06,
+        "perLevel": {
+          "aspd": 0.01
+        }
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tc_mocNgu",
+    "sect": "thienCo",
+    "name": "Cự Khôi Xung Trận",
+    "icon": "skx-tc_mocNgu",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Thiên Cơ. Ráp cỗ cơ giáp khổng lồ Cự Khôi đứng cạnh chủ trong ít giây: cứ vài nhịp lại phóng hết động cơ húc xuyên một đường, nghiền mọi kẻ địch trên đường đi.",
+    "element": "kim",
+    "mp": 60,
+    "cooldownMs": 40000,
+    "castMs": 600,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "summon": {
+      "kind": "ngu",
+      "power": 2.6,
+      "durationMs": 12000
+    },
+    "fx": "puppetUp",
+    "traits": [
+      "truong",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tc_tiDon",
+    "sect": "thienCo",
+    "name": "Ti Tuyến Độn",
+    "icon": "skx-tc_tiDon",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Giật tơ lùi vọt khỏi kẻ địch gần nhất, bỏ lại một tấm lưới tơ: kẻ đứng trong lưới bị giữ chân rồi làm chậm thêm vài giây.",
+    "element": "kim",
+    "mp": 18,
+    "cooldownMs": 14000,
+    "range": 0,
+    "needTarget": false,
+    "dash": -5,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.2,
+      "at": "self"
+    },
+    "power": 0.6,
+    "effects": [
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 1200
+      }
+    ],
+    "zone": {
+      "radius": 2.2,
+      "durationMs": 3000,
+      "tickMs": 500,
+      "power": 0.2,
+      "effects": [
+        {
+          "id": "slow",
+          "to": "target",
+          "durationMs": 1000
+        }
+      ],
+      "fx": "threadNet"
+    },
+    "fx": "threadNet",
+    "traits": [
+      "tri",
+      "truong"
+    ]
+  },
+  {
+    "id": "tc_dongBi",
+    "sect": "thienCo",
+    "name": "Bách Luyện Đồng Bì",
+    "icon": "skx-tc_dongBi",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Khôi lỗi được bọc đồng trăm lần rèn, bền hơn hẳn. Khi còn từ hai khôi lỗi đứng quanh, chủ nhận Đồng Bì: tăng phòng ngự và kháng phép.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "puppet": {
+        "hp": 0.08,
+        "perLevel": {
+          "hp": 0.02
+        },
+        "guard": true
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tc_vanTi",
+    "sect": "thienCo",
+    "name": "Vạn Ti Khiên Cơ",
+    "icon": "skx-tc_vanTi",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Tung con quay cơ quan bung ra vạn sợi tơ quanh mục tiêu: cắt rách và trói chân mọi kẻ địch trong vùng.",
+    "element": "kim",
+    "mp": 26,
+    "cooldownMs": 14000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3.2,
+      "at": "target"
+    },
+    "power": 2.4,
+    "effects": [
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 1500
+      }
+    ],
+    "fx": "threadWeb",
+    "traits": [
+      "tri",
+      "quang"
+    ]
+  },
+  {
+    "id": "tc_tuBao",
+    "sect": "thienCo",
+    "name": "Tự Bạo Cơ Quan",
+    "icon": "skx-tc_tuBao",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Lõi khôi lỗi giấu sẵn hỏa dược. Khôi lỗi vỡ thì nổ tung quanh chủ và để lại cho chủ một lớp lá chắn.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "puppet": {
+        "perLevel": {},
+        "onBreak": {
+          "power": 1.5,
+          "radius": 3,
+          "shieldPct": 0.06
+        }
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tc_thienCoBien",
+    "sect": "thienCo",
+    "name": "Thiên Cơ Biến",
+    "icon": "skx-tc_thienCoBien",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Tính trước vạn biến. Đòn khôi lỗi có thể gieo ấn Kim (phá giáp) và mạnh thêm theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "puppet": {
+        "mark": 0.12,
+        "power": 0.1,
+        "perLevel": {
+          "power": 0.02
+        }
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tc_bachKhoi",
+    "sect": "thienCo",
+    "name": "Bách Khôi Thiên Trận",
+    "icon": "skx-tc_bachKhoi",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Mở Thiên Cơ Hạp: mọi khôi lỗi đã lĩnh ngộ được ráp lại đầy máu và vào thế trận — ra đòn nhanh gấp đôi, mạnh hơn và gánh nhiều đòn hơn cho chủ.",
+    "element": "kim",
+    "mp": 70,
+    "cooldownMs": 60000,
+    "castMs": 500,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "summon": {
+      "all": true
+    },
+    "effects": [
+      {
+        "id": "bachKhoi",
+        "to": "self",
+        "durationMs": 10000
+      }
+    ],
+    "fx": "bachKhoi",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "tu_daoPhap",
+    "sect": "tuLa",
+    "name": "Tu La Đao Pháp",
+    "icon": "skx-tu_daoPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Đao pháp nhập môn của Tu La — chính là đòn đánh thường. Luyện càng sâu, mỗi đao càng nặng và càng xuyên qua hộ thể của đối thủ; đao thứ ba của chuỗi chém mạnh hơn và nạp thêm Ma Khí. Trong Ma thân, mỗi đao nặng hơn và lửa ma văng sang tối đa hai kẻ đứng cạnh.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 2,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.8
+    },
+    "maKhi": 6,
+    "fx": "",
+    "ma": {
+      "name": "Ma Diễm Trảm",
+      "icon": "skx-tu_daoPhap-ma",
+      "shape": {
+        "kind": "cone",
+        "length": 2.6,
+        "angle": 110
+      },
+      "power": 1.25
+    }
+  },
+  {
+    "id": "tu_lietDiem",
+    "sect": "tuLa",
+    "name": "Liệt Hỏa Hoành Trảm",
+    "icon": "skx-tu_lietDiem",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Vung ma đao chém ngang một vòng cung lửa trước mặt, trúng mọi kẻ địch trong hình quạt và nạp Ma Khí.",
+    "element": "hoa",
+    "mp": 10,
+    "cooldownMs": 3500,
+    "range": 3,
+    "needTarget": true,
+    "shape": {
+      "kind": "cone",
+      "length": 3,
+      "angle": 70
+    },
+    "power": 3.4,
+    "maKhi": 10,
+    "fx": "tuCleave",
+    "ma": {
+      "name": "Ma Diễm Liệt Không",
+      "icon": "skx-tu_lietDiem-ma",
+      "desc": "Bản Ma: vòng cung ma diễm rộng và xa hơn, thiêu đốt mọi kẻ trúng đòn.",
+      "shape": {
+        "kind": "cone",
+        "length": 3.6,
+        "angle": 100
+      },
+      "power": 4.2,
+      "maKhi": 0,
+      "effects": [
+        {
+          "id": "burn",
+          "to": "target",
+          "durationMs": 3000,
+          "power": 0.08
+        }
+      ],
+      "fx": "tuMaCleave"
+    },
+    "traits": [
+      "quang",
+      "an"
+    ]
+  },
+  {
+    "id": "tu_hoaThan",
+    "sect": "tuLa",
+    "name": "Tu La Hóa Thân",
+    "icon": "skx-tu_hoaThan",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Khi Ma Khí đầy: nuốt trọn ma khí, hóa Tu La Ma Tướng — lửa ma bùng quanh thân đẩy lùi kẻ địch. Trong Ma thân chiêu thức đổi sang bản Ma, đánh thường chém hình quạt, thời gian bị khống chế giảm 30%; Ma Khí tụt dần, cạn giữa trận là dính Ma Phệ.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 1000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.6,
+      "at": "self"
+    },
+    "power": 1.2,
+    "knockback": 1.2,
+    "maForm": "toggle",
+    "fx": "tuTransform",
+    "ma": {
+      "name": "Thoát Ma Thân",
+      "icon": "skx-tu_hoaThan-ma",
+      "desc": "Thu ma khí về, trở lại thân người. Tự thoát trước khi Ma Khí cạn thì không bị Ma Phệ.",
+      "shape": {
+        "kind": "self"
+      },
+      "power": 0,
+      "knockback": 0,
+      "fx": "tuRevert"
+    },
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tu_maKhiQuyet",
+    "sect": "tuLa",
+    "name": "Ma Khí Quyết",
+    "icon": "skx-tu_maKhiQuyet",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Tâm pháp nuốt ma khí: tăng công vật lý. Ma Khí tích nhanh hơn và Ma thân tụt chậm hơn theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "patkPct": 0.03
+      },
+      "perLevel": {
+        "patkPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tu_phaQuan",
+    "sect": "tuLa",
+    "name": "Phá Quân Đột",
+    "icon": "skx-tu_phaQuan",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Vác đao lao thẳng tới mục tiêu, chém và hất văng mọi kẻ địch trên đường lao.",
+    "element": "hoa",
+    "mp": 14,
+    "cooldownMs": 10000,
+    "range": 6,
+    "needTarget": true,
+    "dash": 5,
+    "shape": {
+      "kind": "line",
+      "length": 5,
+      "width": 1
+    },
+    "power": 3.2,
+    "knockback": 1,
+    "maKhi": 8,
+    "fx": "tuDash",
+    "ma": {
+      "name": "Ma Ảnh Đột",
+      "icon": "skx-tu_phaQuan-ma",
+      "desc": "Bản Ma: lao trong một vệt ma diễm rộng hơn, thiêu đốt mọi kẻ bị lướt qua.",
+      "dash": 5,
+      "shape": {
+        "kind": "line",
+        "length": 5,
+        "width": 1.4
+      },
+      "power": 3.6,
+      "maKhi": 0,
+      "effects": [
+        {
+          "id": "burn",
+          "to": "target",
+          "durationMs": 3000,
+          "power": 0.08
+        }
+      ],
+      "fx": "tuMaDash"
+    },
+    "traits": [
+      "cuong",
+      "toc"
+    ]
+  },
+  {
+    "id": "tu_chienY",
+    "sect": "tuLa",
+    "name": "Tu La Chiến Ý",
+    "icon": "skx-tu_chienY",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Càng đông càng hăng: mỗi kẻ địch trúng thêm trong cùng một đòn lan (tối đa 3) tăng sát thương của cả đòn đó theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {}
+    },
+    "fx": ""
+  },
+  {
+    "id": "tu_diemNguc",
+    "sect": "tuLa",
+    "name": "Diễm Ngục Toàn Trảm",
+    "icon": "skx-tu_diemNguc",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Xoay ma đao quanh thân thành vòng lửa, chém liên tiếp mọi kẻ địch xung quanh.",
+    "element": "hoa",
+    "mp": 20,
+    "cooldownMs": 9000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.6,
+      "at": "self"
+    },
+    "power": 1.2,
+    "hits": 3,
+    "hitDelayMs": 280,
+    "maKhi": 6,
+    "fx": "tuWhirl",
+    "ma": {
+      "name": "Luyện Ngục Phong Bạo",
+      "icon": "skx-tu_diemNguc-ma",
+      "desc": "Bản Ma: cơn lốc ma diễm rộng hơn, chém bốn nhịp và thiêu đốt.",
+      "shape": {
+        "kind": "circle",
+        "radius": 3.2,
+        "at": "self"
+      },
+      "power": 1.05,
+      "hits": 4,
+      "hitDelayMs": 220,
+      "maKhi": 0,
+      "effects": [
+        {
+          "id": "burn",
+          "to": "target",
+          "durationMs": 3000,
+          "power": 0.08
+        }
+      ],
+      "fx": "tuMaWhirl"
+    },
+    "traits": [
+      "quang",
+      "lien"
+    ]
+  },
+  {
+    "id": "tu_chanNhac",
+    "sect": "tuLa",
+    "name": "Chấn Nhạc Kích",
+    "icon": "skx-tu_chanNhac",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Bổ ma đao xuống đất, chấn động làm choáng mọi kẻ địch quanh thân.",
+    "element": "hoa",
+    "mp": 22,
+    "cooldownMs": 14000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.2,
+      "at": "self"
+    },
+    "power": 2.1,
+    "effects": [
+      {
+        "id": "stun",
+        "to": "target",
+        "durationMs": 1000
+      }
+    ],
+    "fx": "tuSmash",
+    "ma": {
+      "name": "Thiên Ma Chấn",
+      "icon": "skx-tu_chanNhac-ma",
+      "desc": "Bản Ma: chấn động lan rộng hơn, choáng lâu hơn và thiêu đốt.",
+      "shape": {
+        "kind": "circle",
+        "radius": 2.8,
+        "at": "self"
+      },
+      "power": 2.4,
+      "effects": [
+        {
+          "id": "stun",
+          "to": "target",
+          "durationMs": 1200
+        },
+        {
+          "id": "burn",
+          "to": "target",
+          "durationMs": 3000,
+          "power": 0.08
+        }
+      ],
+      "fx": "tuMaSmash"
+    },
+    "traits": [
+      "tri",
+      "quang"
+    ]
+  },
+  {
+    "id": "tu_maDiem",
+    "sect": "tuLa",
+    "name": "Ma Diễm Phụ Thể",
+    "icon": "skx-tu_maDiem",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Ma diễm bám theo lưỡi đao: gây thêm sát thương lên kẻ đang Thiêu Đốt. Trong Ma thân, tỉ lệ gây Thiêu Đốt của đòn đánh tăng gấp đôi.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "burn"
+        ],
+        "dmg": 0.0168,
+        "perLevel": 0.008
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tu_nhatTram",
+    "sect": "tuLa",
+    "name": "Tu La Nhất Trảm",
+    "icon": "skx-tu_nhatTram",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Tu La. Dồn toàn lực vào một đao chém dọc mặt đất, xẻ đôi mọi kẻ địch trên một đường dài.",
+    "element": "hoa",
+    "mp": 45,
+    "cooldownMs": 40000,
+    "castMs": 400,
+    "range": 8,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 8,
+      "width": 1.2
+    },
+    "power": 6,
+    "fx": "tuSlash",
+    "ma": {
+      "name": "Tu La Tam Trảm",
+      "icon": "skx-tu_nhatTram-ma",
+      "desc": "Bản Ma: ba đao nối nhau trên cùng một đường.",
+      "power": 2.3,
+      "hits": 3,
+      "hitDelayMs": 240,
+      "fx": "tuMaSlash"
+    },
+    "traits": [
+      "cuong",
+      "bao"
+    ]
+  },
+  {
+    "id": "tu_hoMaCuong",
+    "sect": "tuLa",
+    "name": "Hộ Ma Cương",
+    "icon": "skx-tu_hoMaCuong",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Ép ma khí thành lớp cương khí quanh thân: dựng khiên hấp thụ sát thương và nạp ngay Ma Khí.",
+    "element": "hoa",
+    "mp": 20,
+    "cooldownMs": 18000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "shield",
+        "to": "self",
+        "durationMs": 6000,
+        "shieldPct": 0.16
+      }
+    ],
+    "maKhi": 20,
+    "fx": "tuShield",
+    "ma": {
+      "name": "Ma Cương Bất Hoại",
+      "icon": "skx-tu_hoMaCuong-ma",
+      "desc": "Bản Ma: lớp cương khí dày gần gấp đôi.",
+      "effects": [
+        {
+          "id": "shield",
+          "to": "self",
+          "durationMs": 6000,
+          "shieldPct": 0.26
+        }
+      ],
+      "maKhi": 0,
+      "fx": "tuMaShield"
+    },
+    "traits": [
+      "cuong",
+      "toc"
+    ]
+  },
+  {
+    "id": "tu_maCot",
+    "sect": "tuLa",
+    "name": "Tu La Ma Cốt",
+    "icon": "skx-tu_maCot",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Ma khí rèn xương: trong Ma thân, tăng phòng ngự và kháng phép theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {}
+    },
+    "fx": ""
+  },
+  {
+    "id": "tu_phiDao",
+    "sect": "tuLa",
+    "name": "Tu La Phi Đao",
+    "icon": "skx-tu_phiDao",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Phóng ma đao xoáy bay thẳng một đường rồi quay về tay, chém mọi kẻ địch trên đường bay.",
+    "element": "hoa",
+    "mp": 16,
+    "cooldownMs": 8000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 7,
+      "width": 0.9
+    },
+    "power": 2,
+    "maKhi": 6,
+    "fx": "tuSaber",
+    "ma": {
+      "name": "Tam Ma Phi Đao",
+      "icon": "skx-tu_phiDao-ma",
+      "desc": "Bản Ma: ba lưỡi đao lửa bay nối nhau trên một đường rộng hơn.",
+      "shape": {
+        "kind": "line",
+        "length": 7.5,
+        "width": 1.2
+      },
+      "power": 1,
+      "hits": 3,
+      "hitDelayMs": 150,
+      "maKhi": 0,
+      "fx": "tuMaSaber"
+    },
+    "traits": [
+      "lien",
+      "bao"
+    ]
+  },
+  {
+    "id": "tu_tamMa",
+    "sect": "tuLa",
+    "name": "Tâm Ma Khắc Chế",
+    "icon": "skx-tu_tamMa",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Ghìm được tâm ma: tự thoát Ma thân trước khi cạn thì giữ lại một phần Ma Khí còn dư; Ma Phệ ngắn lại theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {}
+    },
+    "fx": ""
+  },
+  {
+    "id": "tu_chienHon",
+    "sect": "tuLa",
+    "name": "Tu La Chiến Hồn",
+    "icon": "skx-tu_chienHon",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Mỗi kẻ ngã dưới đao là một ngụm ma khí: hạ mục tiêu trong Ma thân được hoàn Ma Khí theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {}
+    },
+    "fx": ""
+  },
+  {
+    "id": "tu_phapThan",
+    "sect": "tuLa",
+    "name": "Tu La Pháp Thân",
+    "icon": "skx-tu_phapThan",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Hiện Tu La tam đầu lục tí: lập tức vào Ma thân với Ma Khí đầy, gỡ Ma Phệ; trong 12 giây Ma Khí không tụt và bốn tay lửa ma chém mọi kẻ địch quanh thân.",
+    "element": "hoa",
+    "mp": 60,
+    "cooldownMs": 90000,
+    "castMs": 300,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "maThanUlt",
+        "to": "self",
+        "durationMs": 12000
+      }
+    ],
+    "maForm": "ult",
+    "fx": "tuAsura",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "bt_hanChi",
+    "sect": "bangTam",
+    "name": "Hàn Băng Chỉ",
+    "icon": "skx-bt_hanChi",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Chỉ pháp nhập môn của Băng Tâm — chính là đòn đánh thường: búng một mũi kim băng, mỗi mũi gieo một tầng Hàn Khí. Luyện càng sâu, mỗi mũi càng nặng và càng xuyên qua hộ thể của đối thủ; mũi thứ ba của chuỗi mạnh hơn và gieo thêm một tầng.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 5.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5,
+      "each": [
+        {
+          "id": "hanKhi",
+          "to": "target",
+          "durationMs": 5000,
+          "stacks": 1
+        }
+      ]
+    },
+    "effects": [
+      {
+        "id": "hanKhi",
+        "to": "target",
+        "durationMs": 5000,
+        "stacks": 1
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "bt_ngungCham",
+    "sect": "bangTam",
+    "name": "Ngưng Băng Châm",
+    "icon": "skx-bt_ngungCham",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Ngưng hàn khí thành ba mũi băng châm bắn thẳng, xuyên qua mọi kẻ địch trên đường bay và gieo Hàn Khí lên từng kẻ.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 10,
+    "cooldownMs": 2500,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 7,
+      "width": 1.5
+    },
+    "power": 1.7,
+    "effects": [
+      {
+        "id": "hanKhi",
+        "to": "target",
+        "durationMs": 5000,
+        "stacks": 1
+      }
+    ],
+    "fx": "btNeedles",
+    "traits": [
+      "lien",
+      "quang"
+    ]
+  },
+  {
+    "id": "bt_toaiBang",
+    "sect": "bangTam",
+    "name": "Toái Băng Chưởng",
+    "icon": "skx-bt_toaiBang",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Một chưởng hàn băng. Trúng kẻ đang Băng Kết thì đánh vỡ khối băng: sát thương gấp đôi và mảnh băng bắn ra gieo hai tầng Hàn Khí lên mọi kẻ đứng quanh nó — đóng băng đủ là cả đàn nối nhau vỡ. Yêu Vương đang Hàn Thấu cũng vỡ được, nhưng chỉ nửa sức. Trúng kẻ chưa đóng băng thì gieo một tầng Hàn Khí.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 12,
+    "cooldownMs": 4000,
+    "range": 6,
+    "needTarget": true,
+    "projectile": "iceNeedle",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 2.6,
+    "shatter": {
+      "mult": 1,
+      "spread": 2
+    },
+    "effects": [
+      {
+        "id": "hanKhi",
+        "to": "target",
+        "durationMs": 5000,
+        "stacks": 1
+      }
+    ],
+    "fx": "btShatter",
+    "traits": [
+      "cuong",
+      "bao"
+    ]
+  },
+  {
+    "id": "bt_hanTam",
+    "sect": "bangTam",
+    "name": "Hàn Tâm Quyết",
+    "icon": "skx-bt_hanTam",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Tâm pháp nhập môn của Băng Tâm: tăng công pháp thuật; mỗi lần gieo Hàn Khí có tỉ lệ gieo thêm một tầng, tăng theo tầng.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.06
+      },
+      "perLevel": {
+        "matkPct": 0.014
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bt_bangVu",
+    "sect": "bangTam",
+    "name": "Băng Vũ Phi Hoa",
+    "icon": "skx-bt_bangVu",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Gọi một trận mưa hoa băng xuống quanh mục tiêu: ba đợt liên tiếp, mỗi đợt gây sát thương và gieo một tầng Hàn Khí lên mọi kẻ địch trong vùng.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 20,
+    "cooldownMs": 8000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3,
+      "at": "target"
+    },
+    "power": 1.05,
+    "hits": 3,
+    "hitDelayMs": 320,
+    "effects": [
+      {
+        "id": "hanKhi",
+        "to": "target",
+        "durationMs": 5000,
+        "stacks": 1
+      }
+    ],
+    "fx": "btIceRain",
+    "traits": [
+      "quang",
+      "tri"
+    ]
+  },
+  {
+    "id": "bt_hoThuan",
+    "sect": "bangTam",
+    "name": "Băng Tâm Hộ Thuẫn",
+    "icon": "skx-bt_hoThuan",
+    "type": "active",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Kết một lớp khiên băng cho bản thân và mọi đồng đạo quanh mình, hấp thụ sát thương theo khí huyết của người thi triển. Khiên bị đánh vỡ thì nổ băng, gieo hai tầng Hàn Khí lên kẻ địch xung quanh người giữ khiên.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 24,
+    "cooldownMs": 18000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 6,
+      "at": "self"
+    },
+    "effects": [
+      {
+        "id": "bangThuan",
+        "to": "allies",
+        "durationMs": 8000,
+        "shieldPct": 0.14
+      }
+    ],
+    "fx": "btShield",
+    "traits": [
+      "truong",
+      "cuong"
+    ]
+  },
+  {
+    "id": "bt_hanLuu",
+    "sect": "bangTam",
+    "name": "Hàn Lưu",
+    "icon": "skx-bt_hanLuu",
+    "type": "passive",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Hàn khí như dòng nước len lỏi: mảnh băng của Toái Băng bắn xa hơn theo tầng; từ tầng 10 gieo thêm một tầng Hàn Khí. Kèm tăng kháng phép.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "resPct": 0.03
+      },
+      "perLevel": {
+        "resPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bt_ngungSuong",
+    "sect": "bangTam",
+    "name": "Ngưng Sương Trận",
+    "icon": "skx-bt_ngungSuong",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Đóng một trận sương giá xuống mặt đất quanh mục tiêu: kẻ địch đứng trong trận liên tục chịu sát thương và cứ mỗi giây thêm một tầng Hàn Khí.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 24,
+    "cooldownMs": 12000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3,
+      "at": "target"
+    },
+    "zone": {
+      "radius": 3,
+      "durationMs": 5000,
+      "tickMs": 1000,
+      "power": 0.7,
+      "effects": [
+        {
+          "id": "hanKhi",
+          "to": "target",
+          "durationMs": 5000,
+          "stacks": 1
+        }
+      ],
+      "fx": "btFrostField"
+    },
+    "fx": "btFrostField",
+    "traits": [
+      "tri",
+      "truong"
+    ]
+  },
+  {
+    "id": "bt_toaiNgoc",
+    "sect": "bangTam",
+    "name": "Toái Ngọc Chỉ",
+    "icon": "skx-bt_toaiNgoc",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Mũi kim thứ ba của chuỗi đánh thường đủ sức đánh vỡ băng: trúng kẻ đang Băng Kết (hoặc Yêu Vương đang Hàn Thấu) thì vỡ như Toái Băng với một phần sức, tăng theo tầng.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {}
+    },
+    "fx": ""
+  },
+  {
+    "id": "bt_vanLy",
+    "sect": "bangTam",
+    "name": "Vạn Lý Ngưng Hàn",
+    "icon": "skx-bt_vanLy",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Băng Tâm. Một đợt sóng băng quét rộng trước mặt, gieo đầy Hàn Khí lên mọi kẻ trúng đòn — cả đàn đóng băng cùng lúc; Yêu Vương thì Hàn Thấu.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 50,
+    "cooldownMs": 45000,
+    "castMs": 400,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "cone",
+      "length": 7,
+      "angle": 90
+    },
+    "power": 3,
+    "effects": [
+      {
+        "id": "hanKhi",
+        "to": "target",
+        "durationMs": 5000,
+        "stacks": 5
+      }
+    ],
+    "fx": "btWave",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "bt_camLo",
+    "sect": "bangTam",
+    "name": "Thiên Trì Cam Lộ",
+    "icon": "skx-bt_camLo",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Rưới nước cam lộ của Thiên Trì: hồi khí huyết cho bản thân và mọi đồng đạo quanh mình, kèm Hồi Xuân thêm vài giây.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 28,
+    "cooldownMs": 16000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 5,
+      "at": "self"
+    },
+    "heal": 0.12,
+    "effects": [
+      {
+        "id": "regen",
+        "to": "allies",
+        "durationMs": 6000
+      }
+    ],
+    "fx": "btDew",
+    "traits": [
+      "quang",
+      "toc"
+    ]
+  },
+  {
+    "id": "bt_ngocCot",
+    "sect": "bangTam",
+    "name": "Băng Cơ Ngọc Cốt",
+    "icon": "skx-bt_ngocCot",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Luyện thân như ngọc trong băng: tăng kháng phép, phòng ngự và khí huyết tối đa.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "resPct": 0.06,
+        "defPct": 0.04,
+        "maxHpPct": 0.03
+      },
+      "perLevel": {
+        "resPct": 0.012,
+        "defPct": 0.008,
+        "maxHpPct": 0.008
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bt_luuThuy",
+    "sect": "bangTam",
+    "name": "Lưu Thủy Độn",
+    "icon": "skx-bt_luuThuy",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Hóa thành dòng nước lướt lùi khỏi kẻ địch gần nhất, để lại một vệt sương giá: kẻ đứng trong vệt chịu sát thương và thêm Hàn Khí mỗi giây.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 16,
+    "cooldownMs": 12000,
+    "range": 0,
+    "needTarget": false,
+    "dash": -5,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.2,
+      "at": "self"
+    },
+    "power": 0.6,
+    "effects": [
+      {
+        "id": "hanKhi",
+        "to": "target",
+        "durationMs": 5000,
+        "stacks": 1
+      }
+    ],
+    "zone": {
+      "radius": 2.2,
+      "durationMs": 3000,
+      "tickMs": 1000,
+      "power": 0.3,
+      "effects": [
+        {
+          "id": "hanKhi",
+          "to": "target",
+          "durationMs": 5000,
+          "stacks": 1
+        }
+      ],
+      "fx": "btFrostField"
+    },
+    "fx": "btFlow",
+    "traits": [
+      "toc",
+      "tri"
+    ]
+  },
+  {
+    "id": "bt_hanTriet",
+    "sect": "bangTam",
+    "name": "Hàn Triệt Cốt Tủy",
+    "icon": "skx-bt_hanTriet",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Hàn khí thấu tới tủy: gây thêm sát thương lên kẻ đang Băng Kết hoặc Hàn Thấu.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "bangKet",
+          "hanThau"
+        ],
+        "dmg": 0.0168,
+        "perLevel": 0.008
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bt_hoiLuu",
+    "sect": "bangTam",
+    "name": "Tuyết Tâm Hồi Lưu",
+    "icon": "skx-bt_hoiLuu",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Mỗi khối băng vỡ là một dòng hàn khí chảy ngược về tay: đòn Toái Băng hạ được mục tiêu thì hoàn phần lớn thời gian hồi và linh lực của chiêu, tăng theo tầng.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {}
+    },
+    "fx": ""
+  },
+  {
+    "id": "bt_hanLien",
+    "sect": "bangTam",
+    "name": "Hàn Liên Thiên Cảnh",
+    "icon": "skx-bt_hanLien",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Một đài sen băng nở rộ quanh thân trong 10 giây: kẻ địch trong đài chịu sát thương và thêm Hàn Khí mỗi giây; đồng đạo đứng trong đài giảm 10% sát thương phải nhận và hồi 2% khí huyết mỗi giây.",
+    "element": "thuy",
+    "variant": "bang",
+    "mp": 70,
+    "cooldownMs": 60000,
+    "castMs": 500,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 5,
+      "at": "self"
+    },
+    "zone": {
+      "radius": 5,
+      "durationMs": 10000,
+      "tickMs": 1000,
+      "power": 0.6,
+      "effects": [
+        {
+          "id": "hanKhi",
+          "to": "target",
+          "durationMs": 5000,
+          "stacks": 1
+        }
+      ],
+      "allies": [
+        {
+          "id": "hanLien",
+          "to": "allies",
+          "durationMs": 1500
+        }
+      ],
+      "fx": "btLotus"
+    },
+    "fx": "btLotus",
+    "traits": [
+      "truong",
+      "quang"
+    ]
+  },
+  {
+    "id": "bn_hoLoPhap",
+    "sect": "biNgan",
+    "name": "Hồ Lô Phún Sa",
+    "icon": "skx-bn_hoLoPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Thuật hồ lô nhập môn của Bỉ Ngạn — chính là đòn đánh thường: phun một cầu sương hoàng thổ vào kẻ địch. Luyện càng sâu, mỗi đòn càng nặng và càng xuyên qua hộ thể của đối thủ; đòn thứ ba của chuỗi nặng hơn và khắc Chu Sa Ấn (hồi máu mục tiêu nhận được giảm mạnh).",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.25,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "chuSa",
+        "to": "target",
+        "durationMs": 3000
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "bn_hoangSa",
+    "sect": "biNgan",
+    "name": "Hoàng Sa Phệ Mệnh",
+    "icon": "skx-bn_hoangSa",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Mở miệng hồ lô thả một xoáy cát vàng xuống chỗ kẻ địch: gây sát thương mọi kẻ trong vùng, rút sinh khí của chúng thành máu cho đồng đội đang yếu nhất.",
+    "element": "tho",
+    "mp": 10,
+    "cooldownMs": 4500,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.5,
+      "at": "target"
+    },
+    "power": 2.3,
+    "drain": 0.1,
+    "fx": "bnSand",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "bn_duongHon",
+    "sect": "biNgan",
+    "name": "Dưỡng Hồn Đàn",
+    "icon": "skx-bn_duongHon",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Đắp một đàn hoàng thổ dưới chân, bỉ ngạn mọc lên từ địa mạch: trong 30 giây, mỗi giây hồi máu đồng đội trong vòng và hút sinh khí kẻ địch. Thi triển chiêu hồi máu khi đứng trong vòng là tưới cho đàn: đàn lên bậc 2 rồi bậc 3, vòng rộng hơn, hồi và hút mạnh hơn. Mỗi người một đàn, đặt lại là dời đàn; rời xa đàn quá lâu thì đàn tan.",
+    "element": "tho",
+    "mp": 24,
+    "cooldownMs": 12000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 3,
+      "at": "self"
+    },
+    "altar": true,
+    "zone": {
+      "radius": 3,
+      "durationMs": 30000,
+      "tickMs": 1000,
+      "power": 0.27,
+      "heal": 0.004,
+      "effects": [
+        {
+          "id": "weaken",
+          "to": "target",
+          "durationMs": 1500,
+          "chance": 0.25
+        }
+      ],
+      "fx": "bnAltar1"
+    },
+    "fx": "bnAltar",
+    "traits": [
+      "truong",
+      "quang"
+    ]
+  },
+  {
+    "id": "bn_muonMenh",
+    "sect": "biNgan",
+    "name": "Mượn Mệnh",
+    "icon": "skx-bn_muonMenh",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Tà thuật của Quỷ Y: một phần sát thương trực tiếp bạn gây ra (đánh thường, chiêu, đàn) thành máu cho đồng đội đang yếu nhất trong 6 ô, kể cả chính mình. Ai cũng đầy máu thì sinh khí mượn được dội ngược vào kẻ đang bị bạn đánh thành sát thương. Sát thương theo thời gian không tính. Tăng công pháp thuật.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.02
+      },
+      "perLevel": {
+        "matkPct": 0.004
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bn_tucMenh",
+    "sect": "biNgan",
+    "name": "Tục Mệnh Châm",
+    "icon": "skx-bn_tucMenh",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Phóng một mũi kim chu sa vào đồng đội đang yếu nhất trong tầm, không cần chọn: hồi ngay khí huyết và gieo một tầng Tục Mệnh hồi máu theo thời gian (tối đa 3 tầng). Không ai trong tầm cần hồi thì kim đâm vào kẻ địch đang bị bạn nhắm, Tục Mệnh vẫn gieo cho người yếu nhất. Đứng trong vòng đàn thì tưới cho đàn.",
+    "element": "tho",
+    "mp": 14,
+    "cooldownMs": 5000,
+    "range": 6,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "ally": "lowest",
+    "heal": 0.07,
+    "power": 2.2,
+    "effects": [
+      {
+        "id": "tucMenh",
+        "to": "ally",
+        "durationMs": 8000,
+        "stacks": 1
+      }
+    ],
+    "fx": "bnNeedle",
+    "traits": [
+      "toc",
+      "cuong"
+    ]
+  },
+  {
+    "id": "bn_sinhSinh",
+    "sect": "biNgan",
+    "name": "Sinh Sinh Bất Tức",
+    "icon": "skx-bn_sinhSinh",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Sinh khí không dứt: mọi lần hồi máu trực tiếp của bạn mạnh hơn theo tầng; hồi vào người dưới 35% khí huyết mạnh thêm một phần tư.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {}
+    },
+    "fx": ""
+  },
+  {
+    "id": "bn_diaLiet",
+    "sect": "biNgan",
+    "name": "Địa Liệt Phá",
+    "icon": "skx-bn_diaLiet",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Gõ hồ lô xuống đất, một hàng gai hoàng thổ trồi lên theo đường thẳng: gây sát thương và làm choáng mọi kẻ địch trên đường.",
+    "element": "tho",
+    "mp": 22,
+    "cooldownMs": 10000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 7,
+      "width": 1.8
+    },
+    "power": 2.6,
+    "effects": [
+      {
+        "id": "stun",
+        "to": "target",
+        "durationMs": 1200
+      }
+    ],
+    "fx": "bnSpikes",
+    "traits": [
+      "tri",
+      "quang"
+    ]
+  },
+  {
+    "id": "bn_khaiHoa",
+    "sect": "biNgan",
+    "name": "Bỉ Ngạn Khai Hoa",
+    "icon": "skx-bn_khaiHoa",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Bỉ ngạn nở bừng: mọi tầng Tục Mệnh trên đồng đội trong 6 ô (kể cả mình) nổ thành hồi máu tức thì, mỗi tầng một lượng lớn, đồng thời cánh hoa bung ra gây sát thương kẻ địch đứng sát người đó. Gom đủ tầng rồi mới nở thì hồi và đánh được nhiều nhất. Đứng trong vòng đàn thì tưới cho đàn.",
+    "element": "tho",
+    "mp": 26,
+    "cooldownMs": 14000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 6,
+      "at": "self"
+    },
+    "heal": 0.04,
+    "bloom": "tucMenh",
+    "fx": "bnBloom",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "bn_diaMach",
+    "sect": "biNgan",
+    "name": "Đàn Thâm Địa Mạch",
+    "icon": "skx-bn_diaMach",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Đàn cắm sâu vào địa mạch: vòng đàn rộng thêm nửa ô, lên bậc nhanh hơn (2 và 5 lần tưới), đàn bậc 3 thỉnh thoảng tự gieo Tục Mệnh cho người đứng trong vòng. Tầng càng cao, đàn hút sinh khí kẻ địch càng mạnh.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {}
+    },
+    "fx": ""
+  },
+  {
+    "id": "bn_hoaHai",
+    "sect": "biNgan",
+    "name": "Bỉ Ngạn Hoa Hải",
+    "icon": "skx-bn_hoaHai",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Bỉ Ngạn. Gọi một biển bỉ ngạn nở tại chỗ kẻ địch trong 6 giây: kẻ địch trong vùng chậm lại và mất máu mỗi giây; đồng đội đứng trong vùng hồi máu mỗi giây và bị khống chế ngắn đi một nửa.",
+    "element": "tho",
+    "mp": 50,
+    "cooldownMs": 40000,
+    "castMs": 400,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 4.5,
+      "at": "target"
+    },
+    "zone": {
+      "radius": 4.5,
+      "durationMs": 6000,
+      "tickMs": 1000,
+      "power": 0.55,
+      "heal": 0.018,
+      "effects": [
+        {
+          "id": "slow",
+          "to": "target",
+          "durationMs": 1500
+        }
+      ],
+      "allies": [
+        {
+          "id": "tinhTroc",
+          "to": "allies",
+          "durationMs": 1500
+        }
+      ],
+      "fx": "bnSea"
+    },
+    "fx": "bnSea",
+    "traits": [
+      "truong",
+      "cuong"
+    ]
+  },
+  {
+    "id": "bn_tinhTroc",
+    "sect": "biNgan",
+    "name": "Tịnh Trọc Phù",
+    "icon": "skx-bn_tinhTroc",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Đốt một lá bùa chu sa: gỡ mọi hiệu ứng xấu (khống chế, độc, thiêu đốt, xuất huyết, làm chậm, suy yếu) khỏi bản thân và đồng đội trong 5 ô, sau đó 3 giây bị khống chế ngắn đi một nửa. Không gỡ tăng ích hay đan dược.",
+    "element": "tho",
+    "mp": 20,
+    "cooldownMs": 18000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 5,
+      "at": "self"
+    },
+    "cleanse": true,
+    "effects": [
+      {
+        "id": "tinhTroc",
+        "to": "allies",
+        "durationMs": 3000
+      }
+    ],
+    "fx": "bnTalisman",
+    "traits": [
+      "quang",
+      "toc"
+    ]
+  },
+  {
+    "id": "bn_chuSa",
+    "sect": "biNgan",
+    "name": "Chu Sa Ấn",
+    "icon": "skx-bn_chuSa",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Mỗi đòn của bạn có thể khắc ấn chu sa lên mục tiêu: hồi máu nó nhận được giảm mạnh trong 5 giây, kể cả hút máu. Gây thêm sát thương lên kẻ đang mang Chu Sa Ấn. Khắc chế phái hồi máu và hút máu. Tăng công pháp thuật.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.02
+      },
+      "perLevel": {
+        "matkPct": 0.005
+      },
+      "vs": {
+        "ids": [
+          "chuSa"
+        ],
+        "dmg": 0.08,
+        "perLevel": 0.006
+      },
+      "procs": [
+        {
+          "on": "hit",
+          "chance": 0.2,
+          "icd": 2000,
+          "effect": {
+            "id": "chuSa",
+            "to": "target",
+            "durationMs": 5000
+          },
+          "desc": "Khi trúng đòn, 20% khắc Chu Sa Ấn lên mục tiêu 5 giây: hồi máu nhận −35% (hồi 2 giây)."
+        }
+      ]
+    },
+    "fx": ""
+  },
+  {
+    "id": "bn_nhiepPhach",
+    "sect": "biNgan",
+    "name": "Hồ Lô Nhiếp Phách",
+    "icon": "skx-bn_nhiepPhach",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Giơ hồ lô hút hồn phách một kẻ địch: ba nhịp sát thương lớn, rút một phần thành máu cho đồng đội đang yếu nhất và khắc Chu Sa Ấn lên mục tiêu.",
+    "element": "tho",
+    "mp": 24,
+    "cooldownMs": 10000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 2.1,
+    "hits": 3,
+    "hitDelayMs": 250,
+    "drain": 0.2,
+    "effects": [
+      {
+        "id": "chuSa",
+        "to": "target",
+        "durationMs": 5000
+      }
+    ],
+    "fx": "bnSoul",
+    "traits": [
+      "lien",
+      "cuong"
+    ]
+  },
+  {
+    "id": "bn_toaMenh",
+    "sect": "biNgan",
+    "name": "Tỏa Mệnh",
+    "icon": "skx-bn_toaMenh",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Khóa mạng đồng đội: ai trong 8 ô tụt dưới 25% khí huyết được tự hồi ngay một lượng và gieo một tầng Tục Mệnh. Mỗi người 20 giây một lần. Tăng công pháp thuật.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.03
+      },
+      "perLevel": {
+        "matkPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bn_vanHon",
+    "sect": "biNgan",
+    "name": "Vạn Hồn Quy Đàn",
+    "icon": "skx-bn_vanHon",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Hồn kẻ địch ngã trong vòng đàn bị địa mạch thu về: đàn được tưới thêm một lần và đồng đội trong vòng hồi máu. Mượn Mệnh mạnh thêm. Tăng công pháp thuật.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.03
+      },
+      "perLevel": {
+        "matkPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bn_hoanDuong",
+    "sect": "biNgan",
+    "name": "Hoàn Dương",
+    "icon": "skx-bn_hoanDuong",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Mở đường về từ bờ bên kia: đồng đội vừa ngã còn nằm trong 6 ô sống lại với 35% khí huyết; mọi đồng đội trong vùng được giữ hồn 8 giây — dính đòn kết liễu của quái hoặc Yêu Vương thì được giữ lại một lần ở 30%. Ở chiến trường, tranh đoạt, Nhân Hoàng Cổ Lăng, Luận Kiếm và với người ngã dưới tay người chơi: chỉ hồi 25% khí huyết cả vùng. Không kéo được người đã ngã trong Trấn Yêu Tháp.",
+    "element": "tho",
+    "mp": 80,
+    "cooldownMs": 150000,
+    "castMs": 600,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 6,
+      "at": "self"
+    },
+    "revive": true,
+    "fx": "bnRevive",
+    "traits": [
+      "quang",
+      "toc"
+    ]
+  },
+  {
+    "id": "bc_lienQuyen",
+    "sect": "batCuc",
+    "name": "Bát Cực Liên Quyền",
+    "icon": "skx-bc_lienQuyen",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Quyền pháp nhập môn của Bát Cực — chính là đòn đánh thường: đấm trái, đấm phải, rồi một bước chấn cước. Luyện càng sâu, quyền càng nặng và càng xuyên giáp; nhát chấn cước cuối chuỗi mạnh hơn, lan sang kẻ đứng sát mục tiêu, khiến kẻ trúng Khiếp Sợ và dồn một đoạn Liên Kích.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 1.7,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "weaken",
+        "to": "target",
+        "durationMs": 3000
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "bc_thiepSon",
+    "sect": "batCuc",
+    "name": "Thiếp Sơn Kháo",
+    "icon": "skx-bc_thiepSon",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Khởi thức. Đạp đất lao thẳng tới mục tiêu, dùng vai húc như núi đổ: choáng ngắn mọi kẻ địch trước mặt và dồn một đoạn Liên Kích.",
+    "element": "tho",
+    "mp": 10,
+    "cooldownMs": 8000,
+    "range": 6,
+    "needTarget": true,
+    "dashTo": 6,
+    "shape": {
+      "kind": "cone",
+      "length": 2,
+      "angle": 80
+    },
+    "power": 2.6,
+    "effects": [
+      {
+        "id": "stun",
+        "to": "target",
+        "durationMs": 500
+      }
+    ],
+    "fx": "bcCharge",
+    "traits": [
+      "toc",
+      "cuong"
+    ]
+  },
+  {
+    "id": "bc_chanCuoc",
+    "sect": "batCuc",
+    "name": "Chấn Cước",
+    "icon": "skx-bc_chanCuoc",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Liên thức. Dậm mạnh một bước tấn, quyền kình theo chân truyền xuống đất thành vòng chấn sóng: đánh mọi kẻ địch quanh thân, làm chậm và dồn một đoạn Liên Kích.",
+    "element": "tho",
+    "mp": 12,
+    "cooldownMs": 4000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 3,
+      "at": "self"
+    },
+    "power": 2.2,
+    "effects": [
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 2000
+      }
+    ],
+    "fx": "bcStomp",
+    "traits": [
+      "quang",
+      "tri"
+    ]
+  },
+  {
+    "id": "bc_quyenY",
+    "sect": "batCuc",
+    "name": "Quyền Ý",
+    "icon": "skx-bc_quyenY",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Quyền ý thông suốt: chuỗi Liên Kích dồn được dài hơn; tăng công vật lý theo tầng.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "patkPct": 0.03
+      },
+      "perLevel": {
+        "patkPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bc_bachBo",
+    "sect": "batCuc",
+    "name": "Bách Bộ Thần Quyền",
+    "icon": "skx-bc_bachBo",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Khởi thức đánh xa. Tung hai quyền vào khoảng không, hai quyền ảnh bay thẳng một đường: trúng mọi kẻ địch trên đường đi và dồn một đoạn Liên Kích.",
+    "element": "tho",
+    "mp": 14,
+    "cooldownMs": 7000,
+    "range": 6,
+    "needTarget": true,
+    "projectile": "fistWave",
+    "shape": {
+      "kind": "line",
+      "length": 6,
+      "width": 1.4
+    },
+    "power": 1.35,
+    "hits": 2,
+    "hitDelayMs": 180,
+    "fx": "bcFistWave",
+    "traits": [
+      "lien",
+      "quang"
+    ]
+  },
+  {
+    "id": "bc_hauTho",
+    "sect": "batCuc",
+    "name": "Hậu Thổ Hộ Thể",
+    "icon": "skx-bc_hauTho",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Luyện thân như đất dày: tăng khí huyết tối đa và phòng ngự theo tầng.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "maxHpPct": 0.02,
+        "defPct": 0.02
+      },
+      "perLevel": {
+        "maxHpPct": 0.003,
+        "defPct": 0.003
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bc_thangLong",
+    "sect": "batCuc",
+    "name": "Thăng Long Quyền",
+    "icon": "skx-bc_thangLong",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Kết thức. Thu cả chuỗi Liên Kích vào một quyền móc từ dưới lên: mỗi đoạn tiêu đi cộng thêm 30% uy lực. Đủ 3 đoạn thì hất tung mục tiêu lên không; Yêu Vương đứng vững nhưng bị Chấn Thương.",
+    "element": "tho",
+    "mp": 18,
+    "cooldownMs": 9000,
+    "range": 2.2,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 3,
+    "spend": {
+      "per": 0.3,
+      "launchAt": 3,
+      "launchMs": 800
+    },
+    "fx": "bcUppercut",
+    "traits": [
+      "cuong",
+      "bao"
+    ]
+  },
+  {
+    "id": "bc_thienCan",
+    "sect": "batCuc",
+    "name": "Thiên Cân Trụy",
+    "icon": "skx-bc_thienCan",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Hạ thế tấn nghìn cân trong 3 giây: sát thương phải nhận −40%, không bị đánh bật, hất tung hay kéo đi. Mỗi đòn đỡ được dồn một đoạn Liên Kích (tối đa 3).",
+    "element": "tho",
+    "mp": 16,
+    "cooldownMs": 18000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "effects": [
+      {
+        "id": "thienCan",
+        "to": "self",
+        "durationMs": 3000
+      }
+    ],
+    "lk": 0,
+    "fx": "bcStance",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "bc_chanKinh",
+    "sect": "batCuc",
+    "name": "Chấn Kình",
+    "icon": "skx-bc_chanKinh",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Quyền kình đi vào nội phủ: chiêu kết thức tiêu từ 3 đoạn trở lên gieo Chấn Thương (phòng ngự −10%) lên kẻ trúng; đánh kẻ đang Chấn Thương gây thêm sát thương theo tầng.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "vs": {
+        "ids": [
+          "chanThuong"
+        ],
+        "dmg": 0.012,
+        "perLevel": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bc_thienBang",
+    "sect": "batCuc",
+    "name": "Bát Cực Thiên Băng",
+    "icon": "skx-bc_thienBang",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Bát Cực. Thân hóa tàn ảnh lao liên hoàn qua tối đa 5 kẻ địch gần nhất, mỗi kẻ một quyền và một đoạn Liên Kích, rồi nện xuống đất như trời sập: hất tung mọi kẻ địch quanh chỗ dừng.",
+    "element": "tho",
+    "mp": 45,
+    "cooldownMs": 40000,
+    "range": 5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 2,
+    "rush": {
+      "n": 5,
+      "r": 5,
+      "stepMs": 140,
+      "slam": 3,
+      "launchMs": 600
+    },
+    "fx": "bcRush",
+    "traits": [
+      "cuong",
+      "quang"
+    ]
+  },
+  {
+    "id": "bc_baVuong",
+    "sect": "batCuc",
+    "name": "Bá Vương Chấn Quyền",
+    "icon": "skx-bc_baVuong",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Kết thức diện rộng. Nện cả chuỗi Liên Kích xuống đất, quyền kình xé đất thành sóng nứt hình quạt trước mặt: mỗi đoạn tiêu đi cộng thêm 20% uy lực, đủ 4 đoạn thì hất tung cả đàn.",
+    "element": "tho",
+    "mp": 22,
+    "cooldownMs": 12000,
+    "range": 4.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "cone",
+      "length": 4.5,
+      "angle": 110
+    },
+    "power": 2.3,
+    "spend": {
+      "per": 0.2,
+      "launchAt": 4,
+      "launchMs": 600
+    },
+    "fx": "bcQuake",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "bc_boPhap",
+    "sect": "batCuc",
+    "name": "Bát Cực Bộ Pháp",
+    "icon": "skx-bc_boPhap",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Bước tấn nối bước lao: chiêu kết thức trúng đòn làm mới ngay hồi chiêu Thiếp Sơn Kháo (12 giây một lần); tăng tốc chạy theo tầng.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "speedPct": 0.02
+      },
+      "perLevel": {
+        "speedPct": 0.002
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bc_camNa",
+    "sect": "batCuc",
+    "name": "Thiết Thủ Cầm Nã",
+    "icon": "skx-bc_camNa",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Vươn bàn tay khí tóm lấy một kẻ địch trong tầm, giật về trước mặt và làm choáng — dồn hai đoạn Liên Kích. Kẻ đứng xa vừa lùi vừa đánh là món của chiêu này.",
+    "element": "tho",
+    "mp": 16,
+    "cooldownMs": 16000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.8,
+    "pull": true,
+    "effects": [
+      {
+        "id": "stun",
+        "to": "target",
+        "durationMs": 800
+      }
+    ],
+    "lk": 2,
+    "fx": "bcGrab",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "bc_quyenTam",
+    "sect": "batCuc",
+    "name": "Quyền Tâm Bất Diệt",
+    "icon": "skx-bc_quyenTam",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Quyền tâm không tắt: chiêu kết thức tiêu đủ 5 đoạn vẫn giữ lại 2 đoạn Liên Kích; tăng sát thương bạo kích theo tầng.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "critDmg": 0.05
+      },
+      "perLevel": {
+        "critDmg": 0.01
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "bc_bachChien",
+    "sect": "batCuc",
+    "name": "Bách Chiến Thân",
+    "icon": "skx-bc_bachChien",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Trăm trận rèn thân: khi khí huyết dưới 50%, sát thương phải nhận giảm và tốc đánh tăng theo tầng.",
+    "element": "tho",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "dmgTakenPct": -0.08,
+        "aspdPct": 0.08
+      },
+      "perLevel": {
+        "dmgTakenPct": -0.004,
+        "aspdPct": 0.004
+      },
+      "lowHp": 0.5
+    },
+    "fx": ""
+  },
+  {
+    "id": "bc_bachQuyen",
+    "sect": "batCuc",
+    "name": "Bách Quyền Quy Nhất",
+    "icon": "skx-bc_bachQuyen",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Trăm quyền ảnh dồn vào một mục tiêu trong chớp mắt — mười nhịp liền; sau đó 8 giây chuỗi Liên Kích giữ đầy 5 đoạn và chiêu kết thức không tiêu chuỗi.",
+    "element": "tho",
+    "mp": 60,
+    "cooldownMs": 90000,
+    "castMs": 300,
+    "range": 3,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 0.9,
+    "hits": 10,
+    "hitDelayMs": 150,
+    "effects": [
+      {
+        "id": "bachQuyen",
+        "to": "self",
+        "durationMs": 8000
+      }
+    ],
+    "fx": "bcHundred",
+    "traits": [
+      "lien",
+      "bao"
+    ]
+  },
+  {
+    "id": "nt_phienPhap",
+    "sect": "nguThi",
+    "name": "Ngự Thi Phiên Pháp",
+    "icon": "skx-nt_phienPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Phiên pháp nhập môn của Ngự Thi — chính là đòn đánh thường: dải phướn trắng quất tới mục tiêu. Luyện càng sâu, dải phướn càng nặng và càng xuyên qua hộ thể; nhát thứ ba của chuỗi quấn một vòng, phá giáp mục tiêu.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 4.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "armorBreak",
+        "to": "target",
+        "durationMs": 3000
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "nt_khoiThi",
+    "sect": "nguThi",
+    "name": "Khởi Thi",
+    "icon": "skx-nt_khoiThi",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Rung phiên, lắc lục lạc: Bản Mệnh Thi đứng dậy theo chủ nếu chưa có; mỗi xác quanh thân (tối đa 2) ngồi bật dậy thành Thi Nô, theo chủ đánh 15 giây. Không có xác thì một Thi Nô yếu hơn bò lên từ đất dưới chân.",
+    "element": "kim",
+    "mp": 12,
+    "cooldownMs": 6000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "summon": {
+      "kind": "thiBan",
+      "power": 1.6
+    },
+    "raise": {
+      "n": 2,
+      "r": 6,
+      "power": 0.55,
+      "durationMs": 15000
+    },
+    "fx": "ntRaise",
+    "traits": [
+      "truong",
+      "cuong"
+    ]
+  },
+  {
+    "id": "nt_thiBao",
+    "sect": "nguThi",
+    "name": "Thi Bạo",
+    "icon": "skx-nt_thiBao",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Đốt tử khí trong xác: tối đa 3 xác quanh mục tiêu nổ tung, mỗi xác đánh mọi kẻ địch quanh nó. Không còn xác thì một Thi Nô lao vào nổ thay; không có cả hai thì chỉ bật được một luồng tử khí nhỏ.",
+    "element": "kim",
+    "mp": 14,
+    "cooldownMs": 5000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3,
+      "at": "target"
+    },
+    "power": 1.25,
+    "burst": {
+      "r": 3,
+      "radius": 2,
+      "max": 3,
+      "none": 0.92
+    },
+    "fx": "ntBurst",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "nt_duongThi",
+    "sect": "nguThi",
+    "name": "Dưỡng Thi Thuật",
+    "icon": "skx-nt_duongThi",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Nuôi thi bằng hương khói: giữ được tới 5 Thi Nô thay vì 3; cương thi đánh mạnh hơn và công pháp thuật tăng theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.03
+      },
+      "perLevel": {
+        "matkPct": 0.006
+      },
+      "puppet": {
+        "power": 0.04,
+        "perLevel": {
+          "power": 0.01
+        }
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "nt_khonThi",
+    "sect": "nguThi",
+    "name": "Khốn Thi Phiên",
+    "icon": "skx-nt_khonThi",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Dải phướn trắng phóng thẳng tới, quấn chặt một kẻ địch: giữ chân tại chỗ, và mọi cương thi đang đứng lập tức nhảy vồ vào nó.",
+    "element": "kim",
+    "mp": 16,
+    "cooldownMs": 12000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.4,
+    "rally": true,
+    "effects": [
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 1500
+      }
+    ],
+    "fx": "ntBind",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "nt_thiHuyet",
+    "sect": "nguThi",
+    "name": "Thi Huyết Tương Liên",
+    "icon": "skx-nt_thiHuyet",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Máu chủ nối với thi: một phần sát thương cương thi gây ra hồi khí huyết cho chủ, tăng theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "puppet": {
+        "leech": 0.1,
+        "perLevel": {
+          "leech": 0.0075
+        }
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "nt_bachThi",
+    "sect": "nguThi",
+    "name": "Bách Thi Dạ Hành",
+    "icon": "skx-nt_bachThi",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Lắc lục lạc gọi cả đoàn: mọi cương thi cùng bật vồng qua đầu chủ, nện xuống quanh mục tiêu — mỗi con một vòng chấn, phiên của chủ cũng giáng theo. Không có cương thi thì chỉ có nhát phiên ấy.",
+    "element": "kim",
+    "mp": 22,
+    "cooldownMs": 10000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 2,
+      "at": "target"
+    },
+    "power": 1,
+    "leap": {
+      "power": 1,
+      "radius": 1.5
+    },
+    "fx": "ntLeap",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "nt_theThan",
+    "sect": "nguThi",
+    "name": "Thế Thân Thi",
+    "icon": "skx-nt_theThan",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Một Thi Nô lao về đứng chắn trước chủ rồi hóa thành lá chắn tử khí bằng 20% khí huyết tối đa trong 6 giây. Không có Thi Nô thì lá chắn chỉ bằng 10%. Bản Mệnh Thi không bao giờ bị đem ra chắn.",
+    "element": "kim",
+    "mp": 16,
+    "cooldownMs": 18000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "sacrifice": {
+      "shieldPct": 0.2,
+      "none": 0.1
+    },
+    "fx": "ntGuard",
+    "traits": [
+      "ho",
+      "toc"
+    ]
+  },
+  {
+    "id": "nt_thiBien",
+    "sect": "nguThi",
+    "name": "Thi Biến",
+    "icon": "skx-nt_thiBien",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Thi Nô hết giờ không tan hẳn mà ngã xuống thành xác — dựng lại hoặc nổ thêm được một lần. Cương thi ra đòn nhanh hơn theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "puppet": {
+        "aspd": 0.05,
+        "perLevel": {
+          "aspd": 0.008
+        }
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "nt_thiVuong",
+    "sect": "nguThi",
+    "name": "Thi Vương Xuất Quan",
+    "icon": "skx-nt_thiVuong",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Ngự Thi. Quan tài sơn mài bật nắp cạnh chủ, Thi Vương bước ra đứng trận 12 giây: cứ mỗi nhịp lại bật vồng nện xuống quanh mục tiêu. Khi Thi Vương còn đứng, mọi Thi Nô đánh mạnh thêm 30%.",
+    "element": "kim",
+    "mp": 55,
+    "cooldownMs": 45000,
+    "castMs": 600,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "summon": {
+      "kind": "thiVuong",
+      "power": 2.2,
+      "durationMs": 12000
+    },
+    "fx": "ntKing",
+    "traits": [
+      "truong",
+      "cuong"
+    ]
+  },
+  {
+    "id": "nt_tuKhi",
+    "sect": "nguThi",
+    "name": "Tử Khí Trận",
+    "icon": "skx-nt_tuKhi",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Cắm phiên xuống đất, tử khí lan thành trận quanh mục tiêu trong 6 giây: đánh và làm chậm mọi kẻ địch đứng trong trận. Quái nào gục trong trận lập tức đứng dậy thành Thi Nô của chủ.",
+    "element": "kim",
+    "mp": 24,
+    "cooldownMs": 14000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3,
+      "at": "target"
+    },
+    "power": 0.6,
+    "zone": {
+      "radius": 3,
+      "durationMs": 6000,
+      "tickMs": 1000,
+      "power": 0.4,
+      "effects": [
+        {
+          "id": "slow",
+          "to": "target",
+          "durationMs": 1200
+        }
+      ],
+      "raise": true,
+      "fx": "ntDeathField"
+    },
+    "fx": "ntDeathField",
+    "traits": [
+      "truong",
+      "quang"
+    ]
+  },
+  {
+    "id": "nt_nganGiap",
+    "sect": "nguThi",
+    "name": "Ngân Giáp Luyện",
+    "icon": "skx-nt_nganGiap",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Khoác giáp bạc cho thi: Thi Nô đứng lâu thêm 5 giây, Khởi Thi dựng thêm được một xác; cương thi đánh mạnh hơn theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {},
+      "perLevel": {},
+      "puppet": {
+        "power": 0.03,
+        "perLevel": {
+          "power": 0.008
+        }
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "nt_thiHong",
+    "sect": "nguThi",
+    "name": "Thi Hống",
+    "icon": "skx-nt_thiHong",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Cả đoàn cương thi đang vây mục tiêu cùng gầm một tiếng: kẻ địch trong vòng bị đánh và choáng — càng đông cương thi vòng càng rộng. Không có cương thi thì chủ tự gầm quanh thân.",
+    "element": "kim",
+    "mp": 20,
+    "cooldownMs": 20000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "power": 0.8,
+    "howl": {
+      "r": 1.6,
+      "stunMs": 800
+    },
+    "fx": "ntHowl",
+    "traits": [
+      "tri",
+      "quang"
+    ]
+  },
+  {
+    "id": "nt_batHu",
+    "sect": "nguThi",
+    "name": "Bất Hủ Thi Thân",
+    "icon": "skx-nt_batHu",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Thân chủ đã nhiễm tử khí: khí huyết tụt dưới 30% thì một Thi Nô tự nổ thành lá chắn bằng 12% khí huyết tối đa (45 giây một lần); tăng khí huyết tối đa theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "maxHpPct": 0.02
+      },
+      "perLevel": {
+        "maxHpPct": 0.003
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "nt_vanThiQuy",
+    "sect": "nguThi",
+    "name": "Quần Thi Tụ Uy",
+    "icon": "skx-nt_vanThiQuy",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Bầy thi tụ uy quanh chủ: mỗi cương thi đang đứng quanh thân cho chủ thêm 2% sát thương (tối đa 10%); công pháp thuật tăng theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.02
+      },
+      "perLevel": {
+        "matkPct": 0.004
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "nt_vanThiTrieu",
+    "sect": "nguThi",
+    "name": "Vạn Thi Triều Tông",
+    "icon": "skx-nt_vanThiTrieu",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Lục lạc vang khắp chiến trường: mọi xác trong 10 ô đứng dậy, số Thi Nô tối đa thêm 5 và Thi Nô không tan trong 10 giây. Hết giờ cả bầy cùng nổ một lượt quanh mục tiêu của chúng.",
+    "element": "kim",
+    "mp": 70,
+    "cooldownMs": 90000,
+    "castMs": 500,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "power": 1.3,
+    "raise": {
+      "n": 12,
+      "r": 10,
+      "power": 0.7,
+      "durationMs": 10000
+    },
+    "effects": [
+      {
+        "id": "vanThi",
+        "to": "self",
+        "durationMs": 10000
+      }
+    ],
+    "fx": "ntTide",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "tt_phiHoan",
+    "sect": "thanhTruc",
+    "name": "Thanh Trúc Phi Hoàn Pháp",
+    "icon": "skx-tt_phiHoan",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Ám khí nhập môn của Thanh Trúc — chính là đòn đánh thường: ném phi hoàn từ xa. Luyện càng sâu, mỗi lần ném càng nặng và càng xuyên qua hộ thể; nhát thứ ba của chuỗi mạnh hơn, gieo một tầng độc và nảy sang kẻ đứng gần.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 5.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "poison",
+        "to": "target",
+        "durationMs": 5000,
+        "power": 0.05,
+        "stacks": 1
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "tt_phiDiep",
+    "sect": "thanhTruc",
+    "name": "Phi Diệp Tiêu",
+    "icon": "skx-tt_phiDiep",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Búng lá trúc ngọc từ tay áo vào mục tiêu, lá nảy tiếp sang tối đa 2 kẻ địch đứng gần. Không đủ kẻ để nảy thì hồi chiêu ngắn lại.",
+    "element": "moc",
+    "mp": 10,
+    "cooldownMs": 3000,
+    "range": 5.5,
+    "needTarget": true,
+    "projectile": "ttLeaf",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 2.75,
+    "bounce": {
+      "n": 2,
+      "r": 3,
+      "decay": 0.75,
+      "stepMs": 120
+    },
+    "fx": "ttLeaf",
+    "traits": [
+      "lien",
+      "toc"
+    ]
+  },
+  {
+    "id": "tt_lienHoan",
+    "sect": "thanhTruc",
+    "name": "Liên Hoàn Bật",
+    "icon": "skx-tt_lienHoan",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Chiêu tủ của Thanh Trúc. Ném phi hoàn nảy gãy góc từ kẻ này sang kẻ khác, tối đa 5 lần, rồi vòng về tay. Mỗi lần nảy chưa dùng (không còn kẻ trong tầm) rút ngắn hồi chiêu của chính chiêu này.",
+    "element": "moc",
+    "mp": 14,
+    "cooldownMs": 7000,
+    "range": 5.5,
+    "needTarget": true,
+    "projectile": "ttRing",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 3.8,
+    "bounce": {
+      "n": 5,
+      "r": 3.5,
+      "decay": 0.8,
+      "stepMs": 130
+    },
+    "fx": "ttRing",
+    "traits": [
+      "lien",
+      "quang"
+    ]
+  },
+  {
+    "id": "tt_vienKich",
+    "sect": "thanhTruc",
+    "name": "Viễn Kích",
+    "icon": "skx-tt_vienKich",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Đứng càng xa đòn càng nặng: kẻ trúng cách bạn xa hơn 2 ô nhận thêm sát thương, tối đa +20% từ 6 ô trở ra. Tăng công vật lý theo tầng.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "patkPct": 0.03
+      },
+      "perLevel": {
+        "patkPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tt_trucAnh",
+    "sect": "thanhTruc",
+    "name": "Trúc Ảnh Thoái",
+    "icon": "skx-tt_trucAnh",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Vừa lùi vừa đánh: lộn người lùi vọt 4 ô khỏi mục tiêu, cùng lúc quạt lá trúc về phía trước trúng mọi kẻ địch trong hình quạt và làm chậm chúng.",
+    "element": "moc",
+    "mp": 14,
+    "cooldownMs": 12000,
+    "range": 5,
+    "needTarget": true,
+    "dash": -4,
+    "shape": {
+      "kind": "cone",
+      "length": 4,
+      "angle": 70
+    },
+    "power": 2.6,
+    "effects": [
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 2000
+      }
+    ],
+    "fx": "ttFlip",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "tt_hoiHoan",
+    "sect": "thanhTruc",
+    "name": "Hồi Hoàn Thủ",
+    "icon": "skx-tt_hoiHoan",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Phi hoàn về tay nhẹ như lá: mỗi lần nảy chưa dùng rút 10% hồi chiêu còn lại thay vì 6% (tối đa 20%). Giảm hồi chiêu theo tầng.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "cdr": 0.02
+      },
+      "perLevel": {
+        "cdr": 0.002
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tt_manDinh",
+    "sect": "thanhTruc",
+    "name": "Mãn Đình Phi Diệp",
+    "icon": "skx-tt_manDinh",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Vung hai tay áo, bảy lá trúc xoè thành hình quạt phía trước: trúng mọi kẻ địch trong quạt, lá nào trúng thì nảy tiếp sang thêm một kẻ.",
+    "element": "moc",
+    "mp": 18,
+    "cooldownMs": 9000,
+    "range": 5.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "cone",
+      "length": 5.5,
+      "angle": 90
+    },
+    "power": 3.1,
+    "bounce": {
+      "n": 1,
+      "r": 3,
+      "decay": 0.6,
+      "stepMs": 120
+    },
+    "fx": "ttFan",
+    "traits": [
+      "quang",
+      "bao"
+    ]
+  },
+  {
+    "id": "tt_songHoanToan",
+    "sect": "thanhTruc",
+    "name": "Song Hoàn Toàn Phong",
+    "icon": "skx-tt_songHoanToan",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Ném đôi phi hoàn xoáy quanh mục tiêu trong 2 giây, cắt mọi kẻ địch đứng sát nó và làm chậm.",
+    "element": "moc",
+    "mp": 18,
+    "cooldownMs": 12000,
+    "range": 5.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 2,
+      "at": "target"
+    },
+    "power": 1.45,
+    "zone": {
+      "radius": 2,
+      "durationMs": 2000,
+      "tickMs": 500,
+      "power": 0.95,
+      "effects": [
+        {
+          "id": "slow",
+          "to": "target",
+          "durationMs": 1000
+        }
+      ],
+      "fx": "ttOrbit"
+    },
+    "fx": "ttOrbit",
+    "traits": [
+      "truong",
+      "quang"
+    ]
+  },
+  {
+    "id": "tt_trucCot",
+    "sect": "thanhTruc",
+    "name": "Trúc Cốt Thân",
+    "icon": "skx-tt_trucCot",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Thân mềm như trúc, gió không gãy: tăng né tránh và giảm sát thương phải nhận theo tầng.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "dodge": 0.02,
+        "dmgTakenPct": -0.03
+      },
+      "perLevel": {
+        "dodge": 0.002,
+        "dmgTakenPct": -0.002
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tt_manThien",
+    "sect": "thanhTruc",
+    "name": "Trúc Hải Phi Hoa",
+    "icon": "skx-tt_manThien",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Thanh Trúc. Hai tay áo bung ra hàng trăm lá trúc và hoa trắng, trút xuống quanh thân: mọi kẻ địch trong 6 ô trúng bốn lượt.",
+    "element": "moc",
+    "mp": 45,
+    "cooldownMs": 40000,
+    "castMs": 300,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 6,
+      "at": "self"
+    },
+    "power": 1.8,
+    "hits": 4,
+    "hitDelayMs": 250,
+    "fx": "ttStorm",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tt_kinhHong",
+    "sect": "thanhTruc",
+    "name": "Kinh Hồng Nhất Hoàn",
+    "icon": "skx-tt_kinhHong",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Một phát ném nặng nhắm thẳng một kẻ địch. Mục tiêu đứng cách bạn từ 5 ô trở ra thì chắc chắn bạo kích.",
+    "element": "moc",
+    "mp": 20,
+    "cooldownMs": 10000,
+    "range": 6.5,
+    "needTarget": true,
+    "projectile": "ttRing",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 5,
+    "farCrit": 5,
+    "fx": "ttSnipe",
+    "traits": [
+      "bao",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tt_thauCot",
+    "sect": "thanhTruc",
+    "name": "Thấu Cốt",
+    "icon": "skx-tt_thauCot",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Ám khí xuyên tới xương: lần nảy đầu tiên của các chiêu nảy (Phi Diệp Tiêu, Liên Hoàn Bật, Mãn Đình Phi Diệp) không bị giảm uy lực. Tăng sát thương bạo kích theo tầng.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "critDmg": 0.1
+      },
+      "perLevel": {
+        "critDmg": 0.02
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tt_beHuyet",
+    "sect": "thanhTruc",
+    "name": "Bế Huyệt Châm",
+    "icon": "skx-tt_beHuyet",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Phóng một mũi châm lá trúc điểm huyệt: choáng mục tiêu 1 giây và làm chậm 3 giây. Dùng khi bị áp sát để giữ khoảng cách.",
+    "element": "moc",
+    "mp": 16,
+    "cooldownMs": 16000,
+    "range": 5.5,
+    "needTarget": true,
+    "projectile": "ttLeaf",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 2.2,
+    "effects": [
+      {
+        "id": "stun",
+        "to": "target",
+        "durationMs": 1000
+      },
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 3000
+      }
+    ],
+    "fx": "ttNeedle",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "tt_songHoan",
+    "sect": "thanhTruc",
+    "name": "Phân Ảnh Hoàn",
+    "icon": "skx-tt_songHoan",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Hai vòng cùng bay: Liên Hoàn Bật nảy thêm 1 lần. Tăng công vật lý theo tầng.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "patkPct": 0.03
+      },
+      "perLevel": {
+        "patkPct": 0.005
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tt_dongHai",
+    "sect": "thanhTruc",
+    "name": "Đông Hải Ngự Phong",
+    "icon": "skx-tt_dongHai",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Mượn gió Đông Hải: tăng tốc đánh và tỉ lệ bạo kích theo tầng.",
+    "element": "moc",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "aspdPct": 0.06,
+        "crit": 0.02
+      },
+      "perLevel": {
+        "aspdPct": 0.003,
+        "crit": 0.001
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tt_trichDiep",
+    "sect": "thanhTruc",
+    "name": "Trích Diệp Phi Hoa",
+    "icon": "skx-tt_trichDiep",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Hái lá ném hoa cũng thành ám khí: lá trúc bung quanh thân đánh mọi kẻ địch trong 4 ô; trong 8 giây sau đó nhát cuối chuỗi đánh thường nảy 3 lần, mỗi con quái bạn hạ bắn tiếp một lá sang kẻ gần nhất (tối đa 6 lá).",
+    "element": "moc",
+    "mp": 60,
+    "cooldownMs": 90000,
+    "castMs": 300,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 4,
+      "at": "self"
+    },
+    "power": 2.6,
+    "effects": [
+      {
+        "id": "trichDiep",
+        "to": "self",
+        "durationMs": 8000
+      }
+    ],
+    "fx": "ttBloom",
+    "traits": [
+      "truong",
+      "bao"
+    ]
+  },
+  {
+    "id": "hg_thuongPhap",
+    "sect": "hacGiao",
+    "name": "Hắc Giao Thương Pháp",
+    "icon": "skx-hg_thuongPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Thương pháp nhập môn của Hắc Giao — chính là đòn đánh thường, tầm xa nhất trong các đòn cận chiến. Luyện càng sâu, mỗi nhát càng nặng và càng xuyên hộ thể; nhát thứ ba xuyên tới kẻ đứng sau và làm chậm. Nghịch Lân: kẻ địch tiến vào tầm thương bị đâm trả và định thân 1,2 giây; người chơi áp sát quá gần còn bị đâm lại và đẩy ra mép tầm (mỗi kẻ 4 giây một lần).",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 2.6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 2000
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "hg_phaLang",
+    "sect": "hacGiao",
+    "name": "Phá Lãng Thương",
+    "icon": "skx-hg_phaLang",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Đâm thẳng một đường 5 ô, thương ảnh nước xuyên qua mọi kẻ địch trên lối; kẻ đứng đầu bị xiên lùi một ô. Đòn đâm thẳng trúng địch dồn một tầng Long Uy.",
+    "element": "thuy",
+    "mp": 10,
+    "cooldownMs": 3000,
+    "range": 4.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 5,
+      "width": 1.2
+    },
+    "power": 3.35,
+    "knockback": 1,
+    "fx": "hgThrust",
+    "traits": [
+      "quang",
+      "lien"
+    ]
+  },
+  {
+    "id": "hg_hoiLan",
+    "sect": "hacGiao",
+    "name": "Hồi Lan Tảo",
+    "icon": "skx-hg_hoiLan",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Quét thương nửa vòng phía trước, sóng cuộn trúng mọi kẻ địch trong 3,5 ô và làm chậm chúng.",
+    "element": "thuy",
+    "mp": 14,
+    "cooldownMs": 6000,
+    "range": 3.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "cone",
+      "length": 3.5,
+      "angle": 180
+    },
+    "power": 3.5,
+    "effects": [
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 1500
+      }
+    ],
+    "fx": "hgSweep",
+    "traits": [
+      "quang",
+      "tri"
+    ]
+  },
+  {
+    "id": "hg_duongGiao",
+    "sect": "hacGiao",
+    "name": "Dưỡng Giao",
+    "icon": "skx-hg_duongGiao",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Nuôi giao bằng máu mình: Long Uy tích tới 5 tầng thay vì 3. Tăng phòng ngự theo tầng.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "defPct": 0.03
+      },
+      "perLevel": {
+        "defPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "hg_longTu",
+    "sect": "hacGiao",
+    "name": "Long Tu Câu",
+    "icon": "skx-hg_longTu",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Râu giao vươn ra móc lấy một kẻ địch ở xa, kéo về ngay trước mũi thương và làm chậm — kẻ đứng ngoài tầm cũng không thoát.",
+    "element": "thuy",
+    "mp": 14,
+    "cooldownMs": 12000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 2.45,
+    "pull": true,
+    "effects": [
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 2000
+      }
+    ],
+    "fx": "hgHook",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "hg_tranDe",
+    "sect": "hacGiao",
+    "name": "Trấn Đê",
+    "icon": "skx-hg_tranDe",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Giữ đê như giữ mạng: nhát đâm trả của Nghịch Lân làm chậm kẻ trúng, và mỗi kẻ bị đâm trả lại sau 3 giây thay vì 4. Tăng khí huyết theo tầng.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "maxHpPct": 0.03
+      },
+      "perLevel": {
+        "maxHpPct": 0.004
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "hg_xuatHai",
+    "sect": "hacGiao",
+    "name": "Giao Long Xuất Hải",
+    "icon": "skx-hg_xuatHai",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Giao long rời cán thương, lao dọc đường đâm dài 7 ô và quẫy ba nhịp: mọi kẻ địch trên lối trúng ba lần.",
+    "element": "thuy",
+    "mp": 18,
+    "cooldownMs": 9000,
+    "range": 5,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 7,
+      "width": 2.2
+    },
+    "power": 1.6,
+    "hits": 3,
+    "hitDelayMs": 200,
+    "fx": "hgDragon",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "hg_toaThan",
+    "sect": "hacGiao",
+    "name": "Giao Long Tỏa Thân",
+    "icon": "skx-hg_toaThan",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Giao long theo đường đâm tới quấn chặt quanh mục tiêu, siết ba nhịp mọi kẻ địch quanh nó và định thân 1 giây.",
+    "element": "thuy",
+    "mp": 18,
+    "cooldownMs": 12000,
+    "range": 5,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3,
+      "at": "target"
+    },
+    "power": 1.6,
+    "hits": 3,
+    "hitDelayMs": 300,
+    "effects": [
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 1000
+      }
+    ],
+    "fx": "hgCoil",
+    "traits": [
+      "tri",
+      "truong"
+    ]
+  },
+  {
+    "id": "hg_batThoai",
+    "sect": "hacGiao",
+    "name": "Bất Thoái",
+    "icon": "skx-hg_batThoai",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Thương không lùi: khi Long Uy đầy, bạn không bị đánh bật, kéo đi hay hất tung. Giảm sát thương phải nhận theo tầng.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "dmgTakenPct": -0.03
+      },
+      "perLevel": {
+        "dmgTakenPct": -0.002
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "hg_phienGiang",
+    "sect": "hacGiao",
+    "name": "Phiên Giang Đảo Hải",
+    "icon": "skx-hg_phienGiang",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Hắc Giao. Một nhát đâm dời sông lấp biển: giao long khổng lồ cuộn dọc đường đâm 9 ô, đánh mọi kẻ địch trên lối bốn nhịp. Luôn là Long Nộ (đường đâm dài gấp rưỡi) và không tiêu Long Uy.",
+    "element": "thuy",
+    "mp": 45,
+    "cooldownMs": 40000,
+    "castMs": 300,
+    "range": 5,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 9,
+      "width": 2.4
+    },
+    "power": 1.95,
+    "hits": 4,
+    "hitDelayMs": 250,
+    "fx": "hgTide",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "hg_doanGiang",
+    "sect": "hacGiao",
+    "name": "Đoạn Giang Nhất Thương",
+    "icon": "skx-hg_doanGiang",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Một thương chém đôi dòng sông: nhát đâm nặng nhất của phái, xuyên mọi kẻ trên đường 6 ô và làm chậm chúng 2 giây.",
+    "element": "thuy",
+    "mp": 20,
+    "cooldownMs": 10000,
+    "range": 5,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 6,
+      "width": 1
+    },
+    "power": 4.75,
+    "effects": [
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 2000
+      }
+    ],
+    "fx": "hgPierce",
+    "traits": [
+      "cuong",
+      "bao"
+    ]
+  },
+  {
+    "id": "hg_baDao",
+    "sect": "hacGiao",
+    "name": "Ba Đào",
+    "icon": "skx-hg_baDao",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Sóng lớn nổi lên: Long Nộ dài gấp 1,8 lần thay vì 1,5 và làm chậm mọi kẻ trên đường đâm. Tăng sát thương bạo kích theo tầng.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "critDmg": 0.1
+      },
+      "perLevel": {
+        "critDmg": 0.02
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "hg_dinhHon",
+    "sect": "hacGiao",
+    "name": "Đinh Hồn Thương",
+    "icon": "skx-hg_dinhHon",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Ghim thương xuống chân kẻ địch đứng sát, vòng nước bung ra: mọi kẻ trong 2 ô quanh nó bị định thân 1,2 giây và phá giáp 4 giây. Dùng khi bị áp sát để giữ tuyến.",
+    "element": "thuy",
+    "mp": 16,
+    "cooldownMs": 16000,
+    "range": 3,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 2,
+      "at": "target"
+    },
+    "power": 2.1,
+    "effects": [
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 1200
+      },
+      {
+        "id": "armorBreak",
+        "to": "target",
+        "durationMs": 4000
+      }
+    ],
+    "fx": "hgPin",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "hg_hauLang",
+    "sect": "hacGiao",
+    "name": "Hậu Lãng",
+    "icon": "skx-hg_hauLang",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Sóng sau xô sóng trước: Giao Long Xuất Hải quẫy thêm một nhịp. Tăng công vật lý theo tầng.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "patkPct": 0.03
+      },
+      "perLevel": {
+        "patkPct": 0.005
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "hg_nhatThon",
+    "sect": "hacGiao",
+    "name": "Nhất Thốn Trường",
+    "icon": "skx-hg_nhatThon",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Dài một tấc, mạnh một tấc: vòng Nghịch Lân rộng thêm 0,3 ô. Tăng tốc đánh theo tầng.",
+    "element": "thuy",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "aspdPct": 0.06
+      },
+      "perLevel": {
+        "aspdPct": 0.003
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "hg_hoaLong",
+    "sect": "hacGiao",
+    "name": "Hóa Long Quyết",
+    "icon": "skx-hg_hoaLong",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Giao long trong thương hóa rồng, quét một vòng nước quanh thân đánh mọi kẻ địch trong 4 ô; trong 10 giây sau đó vòng Nghịch Lân rộng thêm 1 ô, đâm trả nhanh gấp đôi và mọi đòn đâm thẳng đều là Long Nộ mà không tiêu Long Uy.",
+    "element": "thuy",
+    "mp": 60,
+    "cooldownMs": 90000,
+    "castMs": 400,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 4,
+      "at": "self"
+    },
+    "power": 3,
+    "effects": [
+      {
+        "id": "hoaLong",
+        "to": "self",
+        "durationMs": 10000
+      }
+    ],
+    "fx": "hgAscend",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "md_butPhap",
+    "sect": "minhDuc",
+    "name": "Minh Đức Bút Pháp",
+    "icon": "skx-md_butPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Bút pháp nhập môn của Minh Đức — chính là đòn đánh thường: chấm mực ánh vàng bay tới kẻ địch ở xa. Luyện càng sâu, mỗi nét càng nặng và càng xuyên hộ thể; nét thứ ba quét một vệt ngang và thiêu đốt mục tiêu.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 5.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "burn",
+        "to": "target",
+        "durationMs": 3000,
+        "power": 0.06
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "md_tramTu",
+    "sect": "minhDuc",
+    "name": "Trảm Tự Quyết",
+    "icon": "skx-md_tramTu",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Viết chữ Trảm giữa không trung, chữ bay thẳng 7 ô chém mọi kẻ địch trên lối.",
+    "element": "hoa",
+    "mp": 10,
+    "cooldownMs": 2500,
+    "range": 6.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 7,
+      "width": 2
+    },
+    "power": 1.95,
+    "hitDelayMs": 250,
+    "fx": "mdTram",
+    "traits": [
+      "cuong",
+      "lien"
+    ]
+  },
+  {
+    "id": "md_camNgon",
+    "sect": "minhDuc",
+    "name": "Cấm Ngôn",
+    "icon": "skx-md_camNgon",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Viết chữ Cấm in lên kẻ địch thành luật Cấm Chiêu trong 6 giây: kẻ đó thi triển võ công thì chịu một đòn phạt không né được và câm lặng 0,5 giây (quái vung đòn thì đòn bị hủy). Đánh thường không tính.",
+    "element": "hoa",
+    "mp": 14,
+    "cooldownMs": 12000,
+    "range": 7,
+    "needTarget": true,
+    "projectile": "mdGlyph",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.65,
+    "effects": [
+      {
+        "id": "mdCam",
+        "to": "target",
+        "durationMs": 6000
+      }
+    ],
+    "fx": "mdCam",
+    "traits": [
+      "tri",
+      "truong"
+    ]
+  },
+  {
+    "id": "md_duongHaoNhien",
+    "sect": "minhDuc",
+    "name": "Dưỡng Hạo Nhiên",
+    "icon": "skx-md_duongHaoNhien",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Khéo nuôi hạo nhiên chi khí: Hạo Nhiên Khí tích tới 5 tầng thay vì 3, ngồi đả tọa đọc sách tích nhanh gấp đôi. Tăng công pháp thuật theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.05
+      },
+      "perLevel": {
+        "matkPct": 0.012
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "md_thonBo",
+    "sect": "minhDuc",
+    "name": "Thốn Bộ Nan Hành",
+    "icon": "skx-md_thonBo",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Viết chữ Dừng in lên kẻ địch thành luật Cấm Bộ trong 5 giây và làm chậm 1 giây: kẻ đó tự bước đi hay lướt đi thì chịu một đòn phạt không né được và định thân 0,8 giây.",
+    "element": "hoa",
+    "mp": 14,
+    "cooldownMs": 10000,
+    "range": 7,
+    "needTarget": true,
+    "projectile": "mdGlyph",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.65,
+    "effects": [
+      {
+        "id": "mdBo",
+        "to": "target",
+        "durationMs": 5000
+      },
+      {
+        "id": "slow",
+        "to": "target",
+        "durationMs": 1000
+      }
+    ],
+    "fx": "mdBo",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "md_nhatNgon",
+    "sect": "minhDuc",
+    "name": "Nhất Ngôn Cửu Đỉnh",
+    "icon": "skx-md_nhatNgon",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Một lời nặng chín đỉnh: phạt của luật mạnh thêm 20% và luật giữ thêm 2 giây. Tăng khí huyết theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "maxHpPct": 0.03
+      },
+      "perLevel": {
+        "maxHpPct": 0.004
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "md_chinhDanh",
+    "sect": "minhDuc",
+    "name": "Chính Danh",
+    "icon": "skx-md_chinhDanh",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Viết chữ Chính lên kẻ địch: gỡ hết khiên của nó — không có khiên thì gỡ một tăng ích như Kim Cương Bất Hoại, Hồi Xuân — rồi đánh. Gỡ được thì thêm một tầng Hạo Nhiên Khí.",
+    "element": "hoa",
+    "mp": 18,
+    "cooldownMs": 15000,
+    "range": 7,
+    "needTarget": true,
+    "projectile": "mdGlyph",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 2.1,
+    "fx": "mdChinh",
+    "traits": [
+      "cuong",
+      "toc"
+    ]
+  },
+  {
+    "id": "md_hoaDia",
+    "sect": "minhDuc",
+    "name": "Họa Địa Vi Lao",
+    "icon": "skx-md_hoaDia",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Vẽ đất làm ngục: trải một trang giấy ô chữ dưới chân kẻ địch trong 4 giây — mỗi giây đánh mọi kẻ trong vùng và in luật Cấm Bộ lên chúng.",
+    "element": "hoa",
+    "mp": 22,
+    "cooldownMs": 10000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3.2,
+      "at": "target"
+    },
+    "zone": {
+      "radius": 3.2,
+      "durationMs": 4000,
+      "tickMs": 1000,
+      "power": 0.525,
+      "effects": [
+        {
+          "id": "mdBo",
+          "to": "target",
+          "durationMs": 5000
+        }
+      ],
+      "fx": "mdPaperFloor"
+    },
+    "fx": "mdLao",
+    "traits": [
+      "truong",
+      "quang"
+    ]
+  },
+  {
+    "id": "md_uyVu",
+    "sect": "minhDuc",
+    "name": "Uy Vũ Bất Khuất",
+    "icon": "skx-md_uyVu",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Uy vũ không khuất phục được: khi Hạo Nhiên Khí đầy, thời gian bị khống chế giảm 40%. Tăng kháng phép theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "resPct": 0.03
+      },
+      "perLevel": {
+        "resPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "md_butLac",
+    "sect": "minhDuc",
+    "name": "Bút Lạc Kinh Phong Vũ",
+    "icon": "skx-md_butLac",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Minh Đức. Bút hạ kinh gió mưa: viết một bài thơ giữa trời, hàng chữ vàng quét bốn nhịp lên mọi kẻ địch trong 4 ô quanh mục tiêu, in cả Cấm Chiêu lẫn Cấm Bộ trong 3 giây. Luôn là Lập Ngôn và không tiêu Hạo Nhiên Khí.",
+    "element": "hoa",
+    "mp": 50,
+    "cooldownMs": 25000,
+    "castMs": 400,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 4,
+      "at": "target"
+    },
+    "power": 1.425,
+    "hits": 4,
+    "hitDelayMs": 250,
+    "effects": [
+      {
+        "id": "mdCam",
+        "to": "target",
+        "durationMs": 3000
+      },
+      {
+        "id": "mdBo",
+        "to": "target",
+        "durationMs": 3000
+      }
+    ],
+    "fx": "mdPoem",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "md_nhatBut",
+    "sect": "minhDuc",
+    "name": "Nhất Bút Câu Tiêu",
+    "icon": "skx-md_nhatBut",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Một nét bút gạch ngang đường thẳng 7 ô: đánh nặng mọi kẻ địch trên lối và xoá mọi luật trên người chúng — mỗi luật bị xoá thành một lần phạt ngay.",
+    "element": "hoa",
+    "mp": 20,
+    "cooldownMs": 10000,
+    "range": 6,
+    "needTarget": true,
+    "shape": {
+      "kind": "line",
+      "length": 7,
+      "width": 2
+    },
+    "power": 2.7,
+    "fx": "mdStrike",
+    "traits": [
+      "cuong",
+      "bao"
+    ]
+  },
+  {
+    "id": "md_vanDam",
+    "sect": "minhDuc",
+    "name": "Văn Đảm",
+    "icon": "skx-md_vanDam",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Gan của người cầm bút: phạt của luật còn thiêu đốt kẻ phạm, Cấm Chiêu câm lặng 0,8 giây thay vì 0,5. Tăng công pháp thuật theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.03
+      },
+      "perLevel": {
+        "matkPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "md_phiLe",
+    "sect": "minhDuc",
+    "name": "Phi Lễ Vật Động",
+    "icon": "skx-md_phiLe",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Viết chữ Lễ lên kẻ địch: nó phải cúi chào — choáng 0,8 giây và khiếp sợ 2 giây, sát thương gây ra giảm 20%.",
+    "element": "hoa",
+    "mp": 16,
+    "cooldownMs": 16000,
+    "range": 6,
+    "needTarget": true,
+    "projectile": "mdGlyph",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.575,
+    "effects": [
+      {
+        "id": "stun",
+        "to": "target",
+        "durationMs": 800
+      },
+      {
+        "id": "weaken",
+        "to": "target",
+        "durationMs": 2000
+      }
+    ],
+    "fx": "mdLe",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "md_dieuBut",
+    "sect": "minhDuc",
+    "name": "Diệu Bút Sinh Hoa",
+    "icon": "skx-md_dieuBut",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Ngọn bút nở hoa: Trảm Tự Quyết viết thêm một chữ bay theo chữ đầu, chém cả lối thêm một nhịp. Tăng sát thương bạo kích theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "critDmg": 0.1
+      },
+      "perLevel": {
+        "critDmg": 0.02
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "md_hocHai",
+    "sect": "minhDuc",
+    "name": "Học Hải Vô Nhai",
+    "icon": "skx-md_hocHai",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Biển học không bờ: Hạo Nhiên Khí tích thêm một tầng, luật giữ thêm 1 giây. Tăng tốc đánh theo tầng.",
+    "element": "hoa",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "aspdPct": 0.06
+      },
+      "perLevel": {
+        "aspdPct": 0.003
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "md_khiCa",
+    "sect": "minhDuc",
+    "name": "Chính Khí Ca",
+    "icon": "skx-md_khiCa",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Thiên địa hữu chính khí: cuộn thư mở thành tấm thư lớn sau lưng, quét chính khí đánh mọi kẻ địch trong 4 ô; trong 10 giây mọi chữ bạn viết đều là Lập Ngôn mà không tiêu Hạo Nhiên Khí, đồng đội quanh bạn bị khống chế ngắn hơn 20%.",
+    "element": "hoa",
+    "mp": 60,
+    "cooldownMs": 90000,
+    "castMs": 400,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 4,
+      "at": "self"
+    },
+    "power": 2.25,
+    "effects": [
+      {
+        "id": "mdKhiCa",
+        "to": "allies",
+        "durationMs": 10000
+      }
+    ],
+    "fx": "mdSong",
+    "traits": [
+      "truong",
+      "toc"
+    ]
+  },
+  {
+    "id": "tm_kinhPhap",
+    "sect": "thaiAm",
+    "name": "Thái Âm Kính Pháp",
+    "icon": "skx-tm_kinhPhap",
+    "type": "passive",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Kính pháp nhập môn của Thái Âm — chính là đòn đánh thường: ánh trăng trên mặt gương bắn thành viên trăng nhỏ bay tới kẻ địch ở xa. Luyện càng sâu, mỗi viên càng nặng và càng xuyên hộ thể; viên thứ ba của chuỗi mạnh hơn, phá giáp mục tiêu và đẩy trăng sang pha kế (viên ấy không nhận tác dụng pha; đang Định Nguyệt thì không đẩy).",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 5.5,
+    "needTarget": true,
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1,
+    "basic": {
+      "pen": 0.2,
+      "combo": 3,
+      "finisher": 1.5
+    },
+    "effects": [
+      {
+        "id": "armorBreak",
+        "to": "target",
+        "durationMs": 3000
+      }
+    ],
+    "fx": ""
+  },
+  {
+    "id": "tm_phiNguyet",
+    "sect": "thaiAm",
+    "name": "Phi Nguyệt",
+    "icon": "skx-tm_phiNguyet",
+    "type": "active",
+    "unlock": 0,
+    "maxLevel": 20,
+    "desc": "Trăng con rời mặt gương bay một vòng quanh kẻ địch rồi đâm vào; vòng bay quét kẻ đứng trong 1,6 ô quanh nó, mỗi kẻ trúng một nửa uy lực. Hợp pha: chiêu nhỏ hồi nhanh — dùng để đẩy trăng sang pha kế; ở Trăng Rằm không lan thêm vì vòng bay đã quét sẵn.",
+    "element": "kim",
+    "mp": 10,
+    "cooldownMs": 2500,
+    "range": 6.5,
+    "needTarget": true,
+    "projectile": "tmMoon",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.6675,
+    "hitDelayMs": 350,
+    "fx": "tmPhi",
+    "traits": [
+      "lien",
+      "bao"
+    ]
+  },
+  {
+    "id": "tm_quanTinh",
+    "sect": "thaiAm",
+    "name": "Quần Tinh Củng Nguyệt",
+    "icon": "skx-tm_quanTinh",
+    "type": "active",
+    "unlock": 2,
+    "maxLevel": 20,
+    "desc": "Muôn sao chầu trăng: một chùm trăng con quay quanh chỗ kẻ địch đứng rồi cùng sập vào, ba nhịp đánh mọi kẻ trong 2,6 ô. Hợp pha: ra ở Trăng Rằm để cả cụm cùng chịu đòn nặng.",
+    "element": "kim",
+    "mp": 16,
+    "cooldownMs": 8000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 2.6,
+      "at": "target"
+    },
+    "power": 0.6325,
+    "hits": 3,
+    "hitDelayMs": 300,
+    "fx": "tmQuanTinh",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tm_tinhDa",
+    "sect": "thaiAm",
+    "name": "Tĩnh Dạ",
+    "icon": "skx-tm_tinhDa",
+    "type": "passive",
+    "unlock": 4,
+    "maxLevel": 20,
+    "desc": "Đêm lặng như mặt gương: Ẩn Nguyệt của Trăng Non giảm 30% sát thương phải nhận thay vì 20%. Tăng khí huyết theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "maxHpPct": 0.03
+      },
+      "perLevel": {
+        "maxHpPct": 0.004
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tm_kinhTrungTu",
+    "sect": "thaiAm",
+    "name": "Kính Trung Tù",
+    "icon": "skx-tm_kinhTrungTu",
+    "type": "active",
+    "unlock": 6,
+    "maxLevel": 20,
+    "desc": "Thu bóng kẻ địch vào trong gương: đánh và định thân 1 giây. Hợp pha: ra ở Trăng Non thì định thân 1,6 giây; ở Trăng Rằm đòn lan sang kẻ đứng quanh, nhưng chỉ mục tiêu bị định thân.",
+    "element": "kim",
+    "mp": 14,
+    "cooldownMs": 12000,
+    "range": 7,
+    "needTarget": true,
+    "projectile": "tmMoon",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 1.495,
+    "effects": [
+      {
+        "id": "root",
+        "to": "target",
+        "durationMs": 1000
+      }
+    ],
+    "fx": "tmKinhTu",
+    "traits": [
+      "tri",
+      "toc"
+    ]
+  },
+  {
+    "id": "tm_thanhHuy",
+    "sect": "thaiAm",
+    "name": "Thanh Huy",
+    "icon": "skx-tm_thanhHuy",
+    "type": "passive",
+    "unlock": 9,
+    "maxLevel": 20,
+    "desc": "Ánh trăng trong vắt: Trăng Rằm cộng 45% uy lực thay vì 35%. Tăng công pháp thuật theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.05
+      },
+      "perLevel": {
+        "matkPct": 0.012
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tm_quePhach",
+    "sect": "thaiAm",
+    "name": "Quế Phách",
+    "icon": "skx-tm_quePhach",
+    "type": "active",
+    "unlock": 13,
+    "maxLevel": 20,
+    "desc": "Mượn bóng cây quế trong trăng: một vầng trăng đặc bay vòng quanh kẻ địch rồi đâm thẳng vào — đòn đơn nặng nhất của phái. Hợp pha: để dành cho Trăng Rằm, đòn lan sang cả kẻ đứng quanh.",
+    "element": "kim",
+    "mp": 18,
+    "cooldownMs": 10000,
+    "range": 7,
+    "needTarget": true,
+    "projectile": "tmMoon",
+    "shape": {
+      "kind": "single"
+    },
+    "power": 2.76,
+    "fx": "tmQuePhach",
+    "traits": [
+      "cuong",
+      "bao"
+    ]
+  },
+  {
+    "id": "tm_vanKhai",
+    "sect": "thaiAm",
+    "name": "Vân Khai Kiến Nguyệt",
+    "icon": "skx-tm_vanKhai",
+    "type": "active",
+    "unlock": 18,
+    "maxLevel": 20,
+    "desc": "Rẽ mây thấy trăng: ánh trăng rọi xuống chỗ kẻ địch đứng trong 4 giây — mỗi giây đánh mọi kẻ trong 3,2 ô. Pha lúc ra giữ cho cả 4 giây. Hợp pha: ra ở Hạ Huyền để cả vùng hút máu, ở Trăng Rằm để vùng nặng hơn.",
+    "element": "kim",
+    "mp": 22,
+    "cooldownMs": 10000,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 3.2,
+      "at": "target"
+    },
+    "zone": {
+      "radius": 3.2,
+      "durationMs": 4000,
+      "tickMs": 1000,
+      "power": 0.5405,
+      "fx": "tmMoonFloor"
+    },
+    "fx": "tmVanKhai",
+    "traits": [
+      "truong",
+      "quang"
+    ]
+  },
+  {
+    "id": "tm_thuQuang",
+    "sect": "thaiAm",
+    "name": "Hạ Huyền Thu Quang",
+    "icon": "skx-tm_thuQuang",
+    "type": "passive",
+    "unlock": 22,
+    "maxLevel": 20,
+    "desc": "Trăng khuyết thu ánh sáng về gương: Hạ Huyền hút 18% sát thương thành máu thay vì 12%. Tăng kháng phép theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "resPct": 0.03
+      },
+      "perLevel": {
+        "resPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tm_manNguyet",
+    "sect": "thaiAm",
+    "name": "Mãn Nguyệt",
+    "icon": "skx-tm_manNguyet",
+    "type": "ultimate",
+    "unlock": 24,
+    "maxLevel": 10,
+    "desc": "Tuyệt học Thái Âm. Trăng tròn lớn mọc trên cụm kẻ địch rồi sập xuống ba nhịp, đánh mọi kẻ trong 4 ô quanh mục tiêu. Luôn mang tác dụng Trăng Rằm dù trăng đang ở pha nào; ra xong trăng sang Hạ Huyền (đang Định Nguyệt thì giữ pha cũ). Hợp pha: tránh tung lúc đang Trăng Rằm — để Trăng Rằm cho Quế Phách; tung ở Hạ Huyền thì không mất pha nào.",
+    "element": "kim",
+    "mp": 50,
+    "cooldownMs": 25000,
+    "castMs": 400,
+    "range": 7,
+    "needTarget": true,
+    "shape": {
+      "kind": "circle",
+      "radius": 4,
+      "at": "target"
+    },
+    "power": 1.495,
+    "hits": 3,
+    "hitDelayMs": 300,
+    "fx": "tmManNguyet",
+    "traits": [
+      "quang",
+      "cuong"
+    ]
+  },
+  {
+    "id": "tm_dinhNguyet",
+    "sect": "thaiAm",
+    "name": "Định Nguyệt",
+    "icon": "skx-tm_dinhNguyet",
+    "type": "active",
+    "unlock": 30,
+    "maxLevel": 20,
+    "desc": "Ghim trăng trên mặt gương: trong 8 giây, võ công kế tiếp không đẩy pha; bản thân Định Nguyệt cũng không đẩy. Võ công ra trong lúc giữ trăng (kể cả tuyệt học) mạnh thêm, tăng theo tầng. Hợp pha: giữ Trăng Rằm để dồn hai chiêu to vào một nhịp, hoặc giữ Trăng Non thêm một chiêu khi bị áp sát.",
+    "element": "kim",
+    "mp": 12,
+    "cooldownMs": 20000,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "fx": "tmDinh",
+    "traits": [
+      "toc",
+      "truong"
+    ]
+  },
+  {
+    "id": "tm_thuongHuyenToc",
+    "sect": "thaiAm",
+    "name": "Thượng Huyền Tốc",
+    "icon": "skx-tm_thuongHuyenToc",
+    "type": "passive",
+    "unlock": 36,
+    "maxLevel": 20,
+    "desc": "Trăng lên nhanh: Thượng Huyền giảm hồi chiêu 40% thay vì 30% (tổng giảm hồi chiêu của lần ra đó không quá 55%). Tăng công pháp thuật theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "matkPct": 0.03
+      },
+      "perLevel": {
+        "matkPct": 0.006
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tm_nguyetDon",
+    "sect": "thaiAm",
+    "name": "Nguyệt Độn",
+    "icon": "skx-tm_nguyetDon",
+    "type": "active",
+    "unlock": 42,
+    "maxLevel": 20,
+    "desc": "Ẩn vào ánh trăng lùi vọt 5 ô khỏi kẻ địch, để lại một trăng con nổ ở chỗ cũ đánh mọi kẻ trong 2 ô. Hợp pha: ra ở Trăng Non thì giảm 35% sát thương phải nhận trong 1,5 giây (thay Ẩn Nguyệt thường).",
+    "element": "kim",
+    "mp": 16,
+    "cooldownMs": 16000,
+    "range": 0,
+    "needTarget": false,
+    "dash": -5,
+    "shape": {
+      "kind": "circle",
+      "radius": 2,
+      "at": "self"
+    },
+    "power": 1.15,
+    "fx": "tmDon",
+    "traits": [
+      "quang",
+      "toc"
+    ]
+  },
+  {
+    "id": "tm_nhiDo",
+    "sect": "thaiAm",
+    "name": "Phi Nguyệt Nhị Độ",
+    "icon": "skx-tm_nhiDo",
+    "type": "passive",
+    "unlock": 56,
+    "maxLevel": 20,
+    "desc": "Trăng bay hai vòng: Phi Nguyệt bay thêm một vòng quanh mục tiêu, đánh thêm một nhịp. Tăng công pháp thuật; tốc đánh và sát thương bạo kích tăng theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "critDmg": 0.1,
+        "aspdPct": 0.1,
+        "matkPct": 0.18
+      },
+      "perLevel": {
+        "critDmg": 0.02,
+        "aspdPct": 0.005
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tm_truongMinh",
+    "sect": "thaiAm",
+    "name": "Trường Minh",
+    "icon": "skx-tm_truongMinh",
+    "type": "passive",
+    "unlock": 70,
+    "maxLevel": 20,
+    "desc": "Đêm dài trăng sáng: Định Nguyệt giữ pha cho hai võ công thay vì một. Tăng tốc đánh theo tầng.",
+    "element": "kim",
+    "mp": 0,
+    "cooldownMs": 0,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "self"
+    },
+    "passive": {
+      "mods": {
+        "aspdPct": 0.06
+      },
+      "perLevel": {
+        "aspdPct": 0.003
+      }
+    },
+    "fx": ""
+  },
+  {
+    "id": "tm_vienKhuyet",
+    "sect": "thaiAm",
+    "name": "Âm Tình Viên Khuyết",
+    "icon": "skx-tm_vienKhuyet",
+    "type": "ultimate",
+    "unlock": 80,
+    "maxLevel": 10,
+    "desc": "Tuyệt học thứ hai. Trăng có tối sáng, tròn khuyết: vầng tím mận che trăng quanh thân, đánh mọi kẻ địch trong 4,5 ô. Nhận tác dụng pha như võ công thường (trừ Thượng Huyền); ra xong trăng về Trăng Non và Ẩn Nguyệt che thân 6 giây (đang Định Nguyệt thì giữ pha cũ, không có 6 giây che thân này). Hợp pha: tung ở Trăng Rằm để bùng, hoặc khi bị dồn để kéo trăng về Trăng Non.",
+    "element": "kim",
+    "mp": 60,
+    "cooldownMs": 90000,
+    "castMs": 400,
+    "range": 0,
+    "needTarget": false,
+    "shape": {
+      "kind": "circle",
+      "radius": 4.5,
+      "at": "self"
+    },
+    "power": 3,
+    "fx": "tmVienKhuyet",
+    "traits": [
+      "cuong",
+      "toc"
+    ]
+  }
+]

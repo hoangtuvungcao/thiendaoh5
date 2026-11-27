@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>(function(){var edge=Math.min(screen.width,screen.height);if(location.origin!=='https://localhost'||!/Android/.test(navigator.userAgent)||!(edge<390))return;var scale=(edge/390).toFixed(4);window.__vpScale=+scale;document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale='+scale+', minimum-scale='+scale+', maximum-scale='+scale+', viewport-fit=cover, interactive-widget=resizes-content'})()</script>
+<meta name="theme-color" content="#101e2b">
+<link rel="manifest" href="/manifests/vi.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Thiên Kiếp Lục">
+<meta name="tkl-gate" content="1">
+<title>Thiên Kiếp Lục — Thế giới tu tiên</title>
+<link rel="icon" href="/icons/favicon-32.png">
+<link rel="stylesheet" href="/styles/game-base.css">
+<link rel="stylesheet" href="/styles/game-client.css">
+<style>#boot{--fh:16px;--pf:13px;--sf:19px;background:#fff;font-family:"M PLUS Rounded 1c",system-ui,sans-serif;position:fixed;inset:0;overflow:hidden}#boot .art{object-fit:cover;opacity:0;width:100%;height:100%;transition:opacity .25s ease-out;position:absolute;inset:0}#boot .art.in,#boot .logo.in{opacity:1}#boot:after{content:"";pointer-events:none;background:linear-gradient(#fff0,#fff9 68%,#ffffffeb);height:30%;position:absolute;bottom:0;left:0;right:0}#boot .logo{z-index:1;left:50%;top:calc(env(safe-area-inset-top) + 1.5vh);aspect-ratio:10/7;object-fit:contain;opacity:0;width:min(87vw,460px);height:auto;transition:opacity .25s ease-out;position:absolute;translate:-50%}#boot .foot{z-index:1;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 3vh);flex-direction:column;align-items:center;gap:7px;display:flex;position:absolute}#boot .bar{width:min(86vw,900px);height:var(--fh);background:#142a5e;border-radius:99px;position:relative;box-shadow:0 0 0 2px #ffffffe6,0 3px 8px #142a5e59}#boot .fill,#boot .run{background:linear-gradient(#fff3a8,#ffd93d 38%,#ffc21a 68%,#f0a81a);border-radius:99px;position:absolute;top:0;bottom:0;left:0;box-shadow:inset 0 0 0 1.5px #c98d12}#boot .fill{width:calc(100% * var(--boot-p,0));transition:width .3s ease-out}#boot .run{width:34%;animation:1.6s ease-in-out infinite alternate bootRun}#boot.on .run{display:none}#boot .pct,#boot .st{color:#fff;paint-order:stroke fill;margin:0;font-weight:800;line-height:1.15}#boot .pct{top:50%;left:clamp(1.6em,calc(100% * var(--boot-p,0)),calc(100% - 1.6em));font-size:var(--pf);-webkit-text-stroke:4px #1c2a55;visibility:hidden;transition:left .3s ease-out;position:absolute;translate:-50% -50%}#boot.on .pct{visibility:visible}#boot .st{font-size:var(--sf);-webkit-text-stroke:5px #1c2a55}@media (width>=761px) and (orientation:landscape){#boot{--fh:20px;--pf:16px;--sf:26px}#boot .logo{width:min(38vw,620px);top:2.5vh}#boot .bar{width:min(56vw,860px)}#boot .foot{gap:9px;bottom:5vh}}@media (pointer:coarse) and (height<=500px){#boot{--fh:12px;--pf:11px;--sf:15px}#boot .logo{width:min(34vw,300px);top:calc(env(safe-area-inset-top) + 2vh)}#boot .bar{width:60vw}#boot .foot{bottom:calc(env(safe-area-inset-bottom) + 3.5vh);gap:5px}}@media (prefers-reduced-motion:reduce){#boot .run{animation:none}}@keyframes bootRun{to{transform:translate(194%)}}#boot{z-index:200000}</style>
+<!--tkl-screen-art-bootstrap-->
+<script>
+    try {
+      // có phiên: token cũ `tkl_token` hoặc theo máy chủ của Cổng `tkl_token:<sid>` (lib/api.ts tokenKey)
+      var tok = false;
+      for (var i = 0; i < localStorage.length; i++) if (/^tkl_token(:|$)/.test(localStorage.key(i) || '')) { tok = true; break; }
+      // Màn khởi động = TRANH CỦA MÀN KẾ TIẾP từ khung đầu (người dùng 21/11/2026: «màn đấy trắng tinh xong có mỗi cái logo vs cái loading nhìn tệ thật» → mẫu A
+      // `studio/docs/art/design/boot-art-mau/`; THAY «nền trắng + logo» 10/11): có phiên → tranh màn tải phái lần tới (`tkl_loadSect`, screens/loading.ts),
+      // chưa có → nền Đăng nhập của phái đầu (`art/out-<phái>`, loginCast.ts `loginBg`). Màn sau dùng đúng tấm này nên nền không đổi lần nào.
+      // Chưa có phiên: phái đầu của màn Đăng nhập bốc ở đây (`__loginSects` do assetStore nhúng) — loginCast.ts `FIRST_BEAT` dùng lại `__firstSect`
+      var ls = localStorage.getItem('tkl_loadSect'), ss = window.__loginSects || [];
+      window.__firstSect = tok || !ss.length ? '' : ss[Math.floor(Math.random() * ss.length)];
+      var lite = matchMedia('(pointer: coarse)').matches && Math.max(screen.width, screen.height) * Math.min(devicePixelRatio, 2) <= 2000;
+      var art = window.__screenArt(tok ? (ls && /^\w+$/.test(ls) ? 'art/load-' + ls : 'art/login') : window.__firstSect ? 'art/out-' + window.__firstSect : 'art/login', innerWidth, innerHeight, lite);
+      // url '' = biến thể không nằm trong bản cài (tablet trên bản cài điện thoại — build/assetStore.ts): màn sau tự lấy ở R2, khởi động chỉ logo + thanh
+      if (art.url) {
+        var pl = document.createElement('link');
+        pl.rel = 'preload'; pl.as = 'image'; pl.href = art.url; pl.crossOrigin = 'anonymous'; pl.fetchPriority = 'high';
+        document.head.appendChild(pl);
+        // tâm cắt: màn tải theo screenArt, nền Đăng nhập canh giữa (loginCast.ts `firstLoginArt`)
+        window.__bootArt = { url: art.url, pos: (tok ? art.focus : [0.5, 0.5]).map(function (f) { return f * 100 + '%'; }).join(' ') };
+      }
+    } catch (e) { /* chế độ ẩn danh: bỏ qua */ }
+    // Lần đầu (chưa chọn ngôn ngữ): hỏi quốc gia NGAY, song song với tải gói JS — initLocale (i18n/locale.svelte.ts) dùng lại kết quả này
+    // thay vì chỉ bắt đầu hỏi sau khi cả gói đã tải + chạy xong (giao diện chưa hiện gì trong lúc chờ)
+    try {
+      if (!(JSON.parse(localStorage.getItem('tkl_settings') || '{}') || {}).locale)
+        window.__geo = fetch('/api/geo').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    } catch (e) { /* bỏ qua */ }
+  </script>
+<script type="text/plain" id="tkl-client-revision" data-revision="f7d2b062b106308ab2021e06ed2b8fa6ab349f067388da76b4c59d0f9791d6fc"></script></head>
+<body>
+  <div id="boot">
+    <img class="art" alt="" crossorigin="anonymous" onload="this.classList.add('in')" />
+    <img class="logo" src="/assets/art/logo.webp" crossorigin="anonymous" alt="Thiên Kiếp Lục" onload="this.classList.add('in')" />
+    <div class="foot">
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i class="fill"></i><i class="run"></i><b class="pct"></b></div>
+      <p class="st">Đang tải thế giới…</p>
+    </div>
+  </div>
+  <script>
+    // Locale sớm theo lựa chọn đã lưu / trình duyệt; initLocale chốt lại sau khi có quốc gia.
+    // Gọi lần hai vì logo nằm trong body, chưa có khi script metadata trong head chạy.
+    if (window.__applyPageLocale) window.__applyPageLocale(window.__pageLocale);
+    // tranh nền đã chọn ở <head> (cùng URL với thẻ preload → một lần tải)
+    if (window.__bootArt) { var ba = document.querySelector('#boot .art'); ba.style.objectPosition = window.__bootArt.pos; ba.src = window.__bootArt.url; }
+    // Giảm chuyển động (Cài đặt — lib/motion.ts `calm`, chưa chọn thì theo hệ điều hành): logo + tranh hiện thẳng, không mờ lên
+    try {
+      var calm = (JSON.parse(localStorage.getItem('tkl_settings') || '{}') || {}).calm;
+      if (calm === undefined) calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (calm) document.querySelectorAll('#boot .logo, #boot .art').forEach(function (e) { e.style.transition = 'none'; });
+    } catch (e) { /* chế độ ẩn danh: giữ mờ lên */ }
+  </script>
+<div id="app"></div>
+<noscript>Hãy bật JavaScript để chơi Thiên Kiếp Lục.</noscript>
+  <div id="tkl-react-root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

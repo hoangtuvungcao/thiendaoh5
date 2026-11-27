@@ -1,0 +1,2 @@
+// Thiên Kiếp Lục — src/game/i18n/ko.v6.js
+import{t as e}from"../shared/i18nKoItems.v2.js";import{t}from"../shared/i18nKoQuests.v2.js";import{t as n}from"../shared/i18nKoMonsters.v2.js";import{t as r}from"../shared/i18nKoSystems.v2.js";import{t as i}from"../shared/i18nKoWorld.v2.js";import{t as a}from"../shared/i18nKoCultivation.js";var o={...e,...t,...n,...r,...i,...a};export{o as t};

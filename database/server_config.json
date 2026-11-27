@@ -1,0 +1,46 @@
+{
+  "server_id": "s1",
+  "server_name": "S1 · Thiên Kiếp",
+  "server_zone": "Việt Nam",
+  "max_players_per_line": 100,
+  "lines_per_map": 5,
+  "rates": {
+    "tu_vi_kill_multiplier": 2.0,
+    "tu_vi_meditate_multiplier": 2.5,
+    "tu_vi_quest_multiplier": 1.5,
+    "linh_thach_drop_multiplier": 2.0,
+    "item_drop_chance_multiplier": 1.5,
+    "enhance_success_bonus": 0.15,
+    "breakthrough_chance_bonus": 0.20
+  },
+  "starter": {
+    "linh_thach": 5000,
+    "ngoc": 500,
+    "khoa": 1000,
+    "phieu": 100,
+    "xu": 0,
+    "realm": 0,
+    "layer": 1,
+    "skill_points": 3,
+    "attr_points": 5,
+    "items": [
+      { "id": "hoiKhiDan", "qty": 20 },
+      { "id": "ngungThanDan", "qty": 20 },
+      { "id": "tuLinhDan", "qty": 5 }
+    ]
+  },
+  "combat": {
+    "element_counter_bonus": 0.25,
+    "element_resist_penalty": 0.15,
+    "base_crit_damage": 1.5,
+    "auto_combat_tick_ms": 350,
+    "monster_respawn_multiplier": 1.0,
+    "pvp_enabled": true
+  },
+  "world": {
+    "full_realm_opening": true,
+    "meditate_base_tu_vi_per_tick": 150,
+    "meditate_hp_regen_pct": 0.05,
+    "meditate_mp_regen_pct": 0.08
+  }
+}

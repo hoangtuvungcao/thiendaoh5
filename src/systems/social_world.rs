@@ -1,0 +1,1002 @@
+//! Persistent guild, bounty, mentor and partner lifecycles. Undocumented server
+//! balances follow GAMEPLAY_COMPLETION_LOCAL_RULES_2026-11-27.md.
+use super::super::inventory_smith::{
+    character_level as level, hourly_linh_thach, insert_owned_item,
+};
+use crate::state::{AppState, PersistentDb};
+use crate::ws::{reject_action, send_room_msg};
+use anyhow::{anyhow, bail, ensure, Result};
+use serde_json::{json, Value};
+use std::sync::Arc;
+use tokio::sync::mpsc;
+
+pub(super) fn object(v: &mut Value) {
+    if !v.is_object() {
+        *v = json!({});
+    }
+}
+pub(super) fn day(now: i64) -> String {
+    chrono::DateTime::from_timestamp_millis(now + 25_200_000)
+        .unwrap()
+        .format("%Y-%m-%d")
+        .to_string()
+}
+pub(super) fn add(ch: &mut Value, key: &str, n: i64) {
+    ch[key] = json!(ch[key].as_i64().unwrap_or(0).saturating_add(n));
+}
+pub(super) fn charge(ch: &mut Value, key: &str, n: i64) -> Result<()> {
+    ensure!(
+        n >= 0 && ch[key].as_i64().unwrap_or(0) >= n,
+        "Không đủ tài nguyên."
+    );
+    add(ch, key, -n);
+    Ok(())
+}
+pub(super) fn reward(state: &AppState, ch: &mut Value, reward: &Value) -> Result<()> {
+    for key in ["linhThach", "tuVi"] {
+        if let Some(n) = reward[key].as_i64() {
+            ensure!(n >= 0, "Thưởng không hợp lệ.");
+            add(ch, key, n);
+        }
+    }
+    for key in ["ngoc", "khoa"] {
+        if let Some(n) = reward[key].as_i64() {
+            object(&mut ch["wallet"]);
+            add(&mut ch["wallet"], key, n);
+        }
+    }
+    for item in reward["items"].as_array().into_iter().flatten() {
+        insert_owned_item(state, ch, item.clone()).map_err(anyhow::Error::msg)?;
+    }
+    Ok(())
+}
+fn named(db: &PersistentDb, n: &str) -> Result<u64> {
+    db.characters
+        .iter()
+        .find(|(_, c)| c["name"] == n)
+        .map(|(id, _)| *id)
+        .ok_or_else(|| anyhow!("Không tìm thấy đạo hữu."))
+}
+fn name(ch: &Value) -> &str {
+    ch["name"].as_str().unwrap_or("")
+}
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str().or_else(|| v["name"].as_str()))
+        .map(str::to_owned)
+        .collect()
+}
+fn friend(ch: &Value, n: &str) -> bool {
+    strings(&ch["friends"]).iter().any(|s| s == n)
+}
+fn guild_index(db: &PersistentDb, ch: &Value) -> Result<usize> {
+    db.guilds
+        .iter()
+        .position(|g| g["id"] == ch["guild"] && g["id"].is_string())
+        .ok_or_else(|| anyhow!("Chưa gia nhập tông môn."))
+}
+fn member_index(g: &Value, aid: u64) -> Result<usize> {
+    g["members"]
+        .as_array()
+        .and_then(|a| a.iter().position(|m| m["aid"] == aid))
+        .ok_or_else(|| anyhow!("Không phải thành viên tông môn."))
+}
+fn recalc(g: &mut Value) {
+    let exp = g["exp"].as_i64().unwrap_or(0);
+    g["level"] = json!((1 + (exp / 2000 + 1).ilog2() as i64).clamp(1, 10));
+    g["cap"] = json!(20 + g["level"].as_i64().unwrap_or(1) * 5);
+}
+fn daily_member(m: &mut Value, today: &str) {
+    if m["day"] != today {
+        m["day"] = json!(today);
+        m["signedToday"] = json!(false);
+        m["ngocToday"] = json!(false);
+        m["donated"] = json!(0);
+        m["claims"] = json!([]);
+    }
+}
+fn add_member(db: &mut PersistentDb, gi: usize, aid: u64, now: i64) -> Result<()> {
+    let ch = &db.characters[&aid];
+    ensure!(
+        ch["guild"].as_str().is_none_or(str::is_empty),
+        "Đạo hữu đã có tông môn."
+    );
+    ensure!(
+        db.guilds[gi]["members"].as_array().unwrap().len()
+            < (db.guilds[gi]["cap"].as_u64().unwrap_or(25) as usize),
+        "Tông môn đã đủ người."
+    );
+    let row = json!({"aid":aid,"name":ch["name"],"rank":4,"since":now,"contribution":0,"total":0,"donated":0,"donateCap":100000,"signedToday":false,"ngocToday":false,"claims":[]});
+    db.characters.get_mut(&aid).unwrap()["guild"] = db.guilds[gi]["id"].clone();
+    db.guilds[gi]["members"].as_array_mut().unwrap().push(row);
+    Ok(())
+}
+pub(super) fn guild_view(db: &PersistentDb, who: u64) -> Value {
+    let Some(ch) = db.characters.get(&who) else {
+        return Value::Null;
+    };
+    let Ok(gi) = guild_index(db, ch) else {
+        return Value::Null;
+    };
+    let mut g = db.guilds[gi].clone();
+    let Ok(mi) = member_index(&g, who) else {
+        return Value::Null;
+    };
+    let today = day(chrono::Utc::now().timestamp_millis());
+    for member in g["members"].as_array_mut().into_iter().flatten() {
+        daily_member(member, &today);
+    }
+    g["me"] = g["members"][mi].clone();
+    g["me"]["donateCap"] = json!(100000);
+    g["boss"] = json!({"live":false,"today":g["bossDay"]==today});
+    g["tasks"] = json!([]);
+    g
+}
+pub(super) async fn publish(state: &Arc<AppState>, ids: &[u64]) {
+    let targets: Vec<_> = state.rooms.iter().map(|r| r.value().clone()).collect();
+    let db = state.db.read().await;
+    let snapshots: Vec<_> = ids
+        .iter()
+        .filter_map(|id| {
+            db.characters
+                .get(id)
+                .map(|c| (*id, c.clone(), guild_view(&db, *id)))
+        })
+        .collect();
+    drop(db);
+    for room in targets {
+        let mut room = room.write().await;
+        for (id, ch, guild) in &snapshots {
+            for p in room.players.values_mut().filter(|p| p.account_id == *id) {
+                p.guild = ch["guild"].as_str().unwrap_or("").into();
+                p.ally = ch["ally"]["name"].as_str().unwrap_or("").into();
+                send_room_msg(&p.tx, "me", ch.clone());
+                send_room_msg(&p.tx, "wallet", ch["wallet"].clone());
+                send_room_msg(&p.tx, "guild", guild.clone());
+            }
+        }
+    }
+}
+
+fn guild_transaction(
+    state: &AppState,
+    db: &mut PersistentDb,
+    who: u64,
+    cmd: &str,
+    data: &Value,
+    now: i64,
+) -> Result<Vec<u64>> {
+    let actor = db
+        .characters
+        .get(&who)
+        .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?
+        .clone();
+    let today = day(now);
+    if cmd == "guildCreate" {
+        ensure!(
+            actor["guild"].as_str().is_none_or(str::is_empty) && level(&actor) >= 9,
+            "Cần Trúc Cơ và chưa có tông môn."
+        );
+        let n = data["name"].as_str().unwrap_or("").trim();
+        ensure!(
+            (2..=16).contains(&n.chars().count()) && !n.chars().any(char::is_control),
+            "Tên tông môn không hợp lệ."
+        );
+        ensure!(
+            !db.guilds.iter().any(|g| g["name"]
+                .as_str()
+                .is_some_and(|s| s.to_lowercase() == n.to_lowercase())),
+            "Tên tông môn đã được dùng."
+        );
+        charge(db.characters.get_mut(&who).unwrap(), "linhThach", 5000)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        db.characters.get_mut(&who).unwrap()["guild"] = json!(id);
+        db.guilds.push(json!({"id":id,"name":n,"emblem":data["emblem"].as_str().unwrap_or("long"),"level":1,"exp":0,"cap":25,"notice":"","auto":null,"wars":[],"applicants":[],"members":[{"aid":who,"name":actor["name"],"rank":0,"since":now,"contribution":0,"total":0,"donated":0,"donateCap":100000,"signedToday":false,"ngocToday":false,"claims":[]}]}));
+        return Ok(vec![who]);
+    }
+    if cmd == "guildApply" {
+        ensure!(
+            actor["guild"].as_str().is_none_or(str::is_empty),
+            "Đã có tông môn."
+        );
+        let gi = db
+            .guilds
+            .iter()
+            .position(|g| g["id"] == data["id"])
+            .ok_or_else(|| anyhow!("Tông môn không tồn tại."))?;
+        if db.guilds[gi]["auto"].is_object()
+            && actor["realm"].as_i64().unwrap_or(0)
+                >= db.guilds[gi]["auto"]["realm"].as_i64().unwrap_or(0)
+            && actor["power"].as_i64().unwrap_or(0)
+                >= db.guilds[gi]["auto"]["power"].as_i64().unwrap_or(0)
+        {
+            add_member(db, gi, who, now)?;
+        } else {
+            let rows = db.guilds[gi]["applicants"].as_array_mut().unwrap();
+            ensure!(!rows.contains(&actor["name"]), "Đã gửi đơn.");
+            ensure!(rows.len() < 100, "Danh sách đơn đã đầy.");
+            rows.push(actor["name"].clone());
+        }
+        return Ok(db.guilds[gi]["members"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|m| m["aid"].as_u64())
+            .chain([who])
+            .collect());
+    }
+    let gi = guild_index(db, &actor)?;
+    let mi = member_index(&db.guilds[gi], who)?;
+    daily_member(&mut db.guilds[gi]["members"][mi], &today);
+    let rank = db.guilds[gi]["members"][mi]["rank"].as_i64().unwrap_or(4);
+    let mut ids = db.guilds[gi]["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["aid"].as_u64())
+        .collect::<Vec<_>>();
+    match cmd {
+        "guildSign" => {
+            let m = &mut db.guilds[gi]["members"][mi];
+            ensure!(m["signedToday"] != true, "Hôm nay đã điểm danh.");
+            m["signedToday"] = json!(true);
+            add(m, "contribution", 30);
+            add(m, "total", 30);
+            add(&mut db.guilds[gi], "exp", 50);
+            crate::ws::record_quest_event(state, db.characters.get_mut(&who).unwrap(), "guildSign");
+        }
+        "guildDonate" | "guildDonateNgoc" => {
+            let amount = if cmd == "guildDonateNgoc" {
+                100
+            } else {
+                data["amount"]
+                    .as_i64()
+                    .filter(|n| *n > 0)
+                    .ok_or_else(|| anyhow!("Số cống hiến không hợp lệ."))?
+            };
+            let m = &db.guilds[gi]["members"][mi];
+            if cmd == "guildDonateNgoc" {
+                ensure!(m["ngocToday"] != true, "Hôm nay đã cống hiến ngọc.");
+                let ch = db.characters.get_mut(&who).unwrap();
+                let pay = if ch["wallet"]["khoa"].as_i64().unwrap_or(0) >= 100 {
+                    "khoa"
+                } else {
+                    "ngoc"
+                };
+                charge(&mut ch["wallet"], pay, 100)?;
+            } else {
+                ensure!(
+                    amount + m["donated"].as_i64().unwrap_or(0) <= 100000,
+                    "Vượt giới hạn cống hiến hôm nay."
+                );
+                charge(db.characters.get_mut(&who).unwrap(), "linhThach", amount)?;
+            }
+            let points = if cmd == "guildDonateNgoc" {
+                150
+            } else {
+                (amount / 100).max(1)
+            };
+            let m = &mut db.guilds[gi]["members"][mi];
+            add(m, "contribution", points);
+            add(m, "total", points);
+            if cmd == "guildDonateNgoc" {
+                m["ngocToday"] = json!(true);
+            } else {
+                add(m, "donated", amount);
+            }
+            add(
+                &mut db.guilds[gi],
+                "exp",
+                if cmd == "guildDonateNgoc" {
+                    3000
+                } else {
+                    points
+                },
+            );
+        }
+        "guildNotice" => {
+            ensure!(rank <= 1, "Không đủ quyền.");
+            let text = data["text"].as_str().unwrap_or("");
+            ensure!(text.chars().count() <= 120, "Thông báo tối đa 120 ký tự.");
+            db.guilds[gi]["notice"] = json!(text);
+        }
+        "guildAuto" => {
+            ensure!(rank <= 1, "Không đủ quyền.");
+            ensure!(
+                data["auto"].is_null() || data["auto"].is_object(),
+                "Điều kiện không hợp lệ."
+            );
+            db.guilds[gi]["auto"] = data["auto"].clone();
+        }
+        "guildEmblem" => {
+            ensure!(rank == 0, "Chỉ tông chủ được đổi huy hiệu.");
+            let emblem = data["emblem"]
+                .as_str()
+                .filter(|s| s.len() <= 48)
+                .ok_or_else(|| anyhow!("Huy hiệu không hợp lệ."))?;
+            db.guilds[gi]["emblem"] = json!(emblem);
+        }
+        "guildInvite" | "guildDecide" => {
+            ensure!(rank <= 2, "Không đủ quyền thu nhận thành viên.");
+            let n = data["name"].as_str().unwrap_or("");
+            let target = named(db, n)?;
+            if cmd == "guildInvite" {
+                object(&mut db.characters.get_mut(&target).unwrap()["svGuildInvite"]);
+                db.characters.get_mut(&target).unwrap()["svGuildInvite"] =
+                    json!({"id":db.guilds[gi]["id"],"by":actor["name"],"expires":now+30000});
+            } else {
+                ensure!(
+                    strings(&db.guilds[gi]["applicants"]).contains(&n.to_owned()),
+                    "Đơn đã hết hạn."
+                );
+                db.guilds[gi]["applicants"]
+                    .as_array_mut()
+                    .unwrap()
+                    .retain(|v| v != n);
+                if data["accept"] == true {
+                    add_member(db, gi, target, now)?;
+                }
+            }
+            ids.push(target);
+        }
+        "guildRank" | "guildKick" => {
+            let target = named(db, data["name"].as_str().unwrap_or(""))?;
+            let ti = member_index(&db.guilds[gi], target)?;
+            let old = db.guilds[gi]["members"][ti]["rank"].as_i64().unwrap_or(4);
+            ensure!(
+                who != target && rank < old,
+                "Không đủ quyền với thành viên này."
+            );
+            if cmd == "guildKick" {
+                db.guilds[gi]["members"].as_array_mut().unwrap().remove(ti);
+                db.characters.get_mut(&target).unwrap()["guild"] = Value::Null;
+            } else {
+                let new = data["rank"]
+                    .as_i64()
+                    .filter(|r| (0..=4).contains(r))
+                    .ok_or_else(|| anyhow!("Chức vụ không hợp lệ."))?;
+                ensure!(rank == 0 || new > rank, "Không đủ quyền bổ nhiệm.");
+                if new == 0 {
+                    db.guilds[gi]["members"][mi]["rank"] = json!(1);
+                }
+                db.guilds[gi]["members"][ti]["rank"] = json!(new);
+            }
+            ids.push(target);
+        }
+        "guildLeave" | "guildDisband" => {
+            if rank == 0 {
+                ensure!(
+                    cmd == "guildDisband"
+                        || db.guilds[gi]["members"].as_array().unwrap().len() == 1,
+                    "Hãy chuyển tông chủ trước khi rời tông."
+                );
+                for aid in &ids {
+                    if let Some(c) = db.characters.get_mut(aid) {
+                        c["guild"] = Value::Null;
+                    }
+                }
+                db.guilds.remove(gi);
+                return Ok(ids);
+            }
+            ensure!(cmd != "guildDisband", "Chỉ tông chủ được giải tán.");
+            db.guilds[gi]["members"].as_array_mut().unwrap().remove(mi);
+            db.characters.get_mut(&who).unwrap()["guild"] = Value::Null;
+        }
+        "guildArt" => {
+            let id = data["id"].as_str().unwrap_or("");
+            ensure!(
+                ["kimCuong", "lietDuong", "huyenGiap", "linhXu"].contains(&id),
+                "Tông môn công pháp không hợp lệ."
+            );
+            let ch = db.characters.get_mut(&who).unwrap();
+            object(&mut ch["guildArts"]);
+            let lv = ch["guildArts"][id].as_i64().unwrap_or(0);
+            ensure!(
+                lv < 20 && lv < db.guilds[gi]["level"].as_i64().unwrap_or(1) * 2,
+                "Đã đạt giới hạn công pháp."
+            );
+            charge(
+                &mut db.guilds[gi]["members"][mi],
+                "contribution",
+                100 * (lv + 1),
+            )?;
+            ch["guildArts"][id] = json!(lv + 1);
+            state.recalculate_character_stats(ch);
+        }
+        "guildBuy" => {
+            let id = data["item"].as_str().unwrap_or("");
+            ensure!(
+                [
+                    "hoiKhiDan",
+                    "ngungThanDan",
+                    "cuongHoaThach",
+                    "taiTaoTinh",
+                    "hoPhuThach",
+                    "tuLinhDan",
+                    "yeuHuyet"
+                ]
+                .contains(&id),
+                "Vật phẩm không có ở kho tông."
+            );
+            let qty = data["qty"]
+                .as_i64()
+                .filter(|n| (1..=99).contains(n))
+                .ok_or_else(|| anyhow!("Số lượng không hợp lệ."))?;
+            let unit = if id == "hoPhuThach" || id == "tuLinhDan" {
+                100
+            } else {
+                20
+            };
+            charge(
+                &mut db.guilds[gi]["members"][mi],
+                "contribution",
+                qty * unit,
+            )?;
+            insert_owned_item(
+                state,
+                db.characters.get_mut(&who).unwrap(),
+                json!({"id":id,"qty":qty,"bound":true}),
+            )
+            .map_err(anyhow::Error::msg)?;
+        }
+        "guildTaskClaim" => {
+            let i = data["i"]
+                .as_u64()
+                .filter(|i| *i < 11)
+                .ok_or_else(|| anyhow!("Nhiệm vụ không hợp lệ."))?;
+            let keys = [
+                "kill", "boss", "daily", "enhance", "craft", "market", "tide", "treasure", "vault",
+                "arena", "war",
+            ];
+            let needs = [80, 1, 2, 3, 1, 1, 1, 2, 1, 2, 1];
+            let ch = &db.characters[&who];
+            let progress = ch["daily"][keys[i as usize]]
+                .as_i64()
+                .or_else(|| ch["daily"]["counts"][keys[i as usize]].as_i64())
+                .unwrap_or(0);
+            ensure!(progress >= needs[i as usize], "Nhiệm vụ chưa hoàn thành.");
+            let m = &mut db.guilds[gi]["members"][mi];
+            if !m["claims"].is_array() {
+                m["claims"] = json!([]);
+            }
+            ensure!(
+                !m["claims"].as_array().unwrap().contains(&json!(i)),
+                "Đã nhận thưởng nhiệm vụ."
+            );
+            m["claims"].as_array_mut().unwrap().push(json!(i));
+            add(m, "contribution", 30);
+            add(m, "total", 30);
+            add(&mut db.guilds[gi], "exp", 100);
+        }
+        "guildWar" => {
+            ensure!(
+                rank <= 1 && db.guilds[gi]["level"].as_i64().unwrap_or(1) >= 2,
+                "Cần quyền quản lý và tông môn cấp 2."
+            );
+            let enemy = data["id"].as_str().unwrap_or("");
+            ensure!(
+                db.guilds.iter().any(|g| g["id"] == enemy) && db.guilds[gi]["id"] != enemy,
+                "Tông môn địch không hợp lệ."
+            );
+            let start = data["at"].as_i64().unwrap_or(now + 60000).max(now + 60000);
+            ensure!(start <= now + 86_400_000, "Chỉ hẹn chiến trong 24 giờ.");
+            ensure!(
+                !db.guilds[gi]["wars"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|w| w["enemyId"] == enemy && w["endsAt"].as_i64().unwrap_or(0) > now),
+                "Đã tuyên chiến."
+            );
+            db.guilds[gi]["wars"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"enemyId":enemy,"startsAt":start,"endsAt":start+900000,"score":0}));
+        }
+        "guildOpen" => {}
+        _ => bail!("Lệnh tông môn không hợp lệ."),
+    }
+    recalc(&mut db.guilds[gi]);
+    Ok(ids)
+}
+
+fn advanced_transaction(
+    state: &AppState,
+    db: &mut PersistentDb,
+    who: u64,
+    cmd: &str,
+    data: &Value,
+    now: i64,
+) -> Result<Vec<u64>> {
+    let actor = db
+        .characters
+        .get(&who)
+        .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?
+        .clone();
+    let today = day(now);
+    if cmd == "bountyPost" {
+        let target = named(db, data["name"].as_str().unwrap_or(""))?;
+        ensure!(target != who, "Không thể truy nã chính mình.");
+        let tier = data["tier"]
+            .as_u64()
+            .filter(|n| *n < 3)
+            .ok_or_else(|| anyhow!("Bậc truy nã không hợp lệ."))?;
+        let ch = db.characters.get_mut(&who).unwrap();
+        let mut rows = ch["svBounties"].as_array().cloned().unwrap_or_default();
+        rows.retain(|r| r["endsAt"].as_i64().unwrap_or(0) > now);
+        ensure!(
+            rows.len() < 3 && !rows.iter().any(|r| r["target"] == target),
+            "Tối đa ba lệnh truy nã và không trùng mục tiêu."
+        );
+        let cost = ((hourly_linh_thach(level(ch)) * [0.5, 1.0, 3.0][tier as usize]).round() as i64)
+            .max(5000);
+        charge(ch, "linhThach", cost)?;
+        rows.push(json!({"id":uuid::Uuid::new_v4().to_string(),"target":target,"name":data["name"],"total":cost-cost*3/10,"endsAt":now+172800000,"mine":true,"at":now}));
+        ch["svBounties"] = json!(rows);
+        return Ok(vec![who, target]);
+    }
+    if cmd == "mentorSeek" {
+        let ch = db.characters.get_mut(&who).unwrap();
+        ensure!(level(ch) >= 18, "Cần Kim Đan để thu đồ đệ.");
+        object(&mut ch["mentor"]);
+        ch["mentor"]["seek"] = json!(data["on"] == true);
+        return Ok(vec![who]);
+    }
+    let target = if let Some(n) = data["name"].as_str().or_else(|| data["from"].as_str()) {
+        named(db, n)?
+    } else if let Some(n) = actor["partner"].as_str() {
+        named(db, n)?
+    } else {
+        bail!("Cần chọn đạo hữu.")
+    };
+    ensure!(target != who, "Không thể chọn chính mình.");
+    let other = db.characters[&target].clone();
+    match cmd {
+        "mentorAsk" | "mentorInvite" | "mentorRequest" | "partnerAsk" => {
+            ensure!(friend(&actor, name(&other)), "Hãy kết bạn trước.");
+            let kind = if cmd == "partnerAsk" {
+                "partner"
+            } else {
+                "mentor"
+            };
+            if kind == "partner" {
+                ensure!(
+                    actor["partner"].as_str().is_none_or(str::is_empty)
+                        && other["partner"].as_str().is_none_or(str::is_empty),
+                    "Một người đã có đạo lữ."
+                );
+                let intimacy = actor["friends"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|r| r["name"] == other["name"])
+                    .and_then(|r| r["intimacy"].as_i64())
+                    .unwrap_or(0);
+                ensure!(intimacy >= 520, "Cần thân mật 520 để kết duyên.");
+            } else {
+                let (master, pupil) = if level(&actor) > level(&other) {
+                    (&actor, &other)
+                } else {
+                    (&other, &actor)
+                };
+                ensure!(
+                    level(master) >= 18
+                        && (10..=17).contains(&level(pupil))
+                        && level(master) - level(pupil) >= 9,
+                    "Cấp độ chưa đủ điều kiện sư đồ."
+                );
+                ensure!(
+                    master["mentor"]["cd"].as_i64().unwrap_or(0) <= now
+                        && pupil["mentor"]["cd"].as_i64().unwrap_or(0) <= now,
+                    "Chưa hết thời gian rời sư môn."
+                );
+            }
+            db.characters.get_mut(&target).unwrap()["svAdvancedInvite"] = json!({"from":name(&actor),"aid":who,"kind":kind,"ring":data["ring"],"expires":now+30000});
+        }
+        "inviteReply" | "partnerAccept" | "mentorAccept" => {
+            let inv = actor["svAdvancedInvite"].clone();
+            ensure!(
+                inv["aid"] == target && inv["expires"].as_i64().unwrap_or(0) > now,
+                "Lời mời đã hết hạn."
+            );
+            db.characters.get_mut(&who).unwrap()["svAdvancedInvite"] = Value::Null;
+            if data["accept"] != json!(false) {
+                if inv["kind"] == "partner" {
+                    ensure!(
+                        actor["partner"].as_str().is_none_or(str::is_empty)
+                            && other["partner"].as_str().is_none_or(str::is_empty),
+                        "Một người đã có đạo lữ."
+                    );
+                    let uid = inv["ring"].as_str().unwrap_or("");
+                    ensure!(!uid.is_empty(), "Cần tín vật cầu duyên.");
+                    let ch = db.characters.get_mut(&target).unwrap();
+                    let inv = ch["inventory"]
+                        .as_array_mut()
+                        .ok_or_else(|| anyhow!("Túi đồ không hợp lệ."))?;
+                    let pos = inv
+                        .iter()
+                        .position(|s| {
+                            s["uid"] == uid
+                                && s["id"].as_str().is_some_and(|s| {
+                                    s.contains("ring") || s.contains("nhan") || s.contains("Nhan")
+                                })
+                        })
+                        .ok_or_else(|| anyhow!("Không sở hữu tín vật cầu duyên."))?;
+                    inv.remove(pos);
+                    for (id, n) in [(who, name(&other)), (target, name(&actor))] {
+                        let ch = db.characters.get_mut(&id).unwrap();
+                        ch["partner"] = json!(n);
+                        ch["svPartner"] = json!({"since":now,"love":0,"wedding":now,"milestones":0,"day":today,"daily":false,"gift":false});
+                        ch["ring"] = json!({"lv":1});
+                    }
+                } else {
+                    let (master, pupil) = if level(&actor) > level(&other) {
+                        (who, target)
+                    } else {
+                        (target, who)
+                    };
+                    ensure!(
+                        level(&db.characters[&master]) >= 18
+                            && (10..=17).contains(&level(&db.characters[&pupil]))
+                            && level(&db.characters[&master]) - level(&db.characters[&pupil]) >= 9,
+                        "Cấp độ đã đổi, không còn đủ điều kiện."
+                    );
+                    ensure!(
+                        db.characters[&pupil]["mentor"]["master"].is_null(),
+                        "Đã có sư phụ."
+                    );
+                    let count = db
+                        .characters
+                        .values()
+                        .filter(|c| c["mentor"]["master"] == master)
+                        .count();
+                    ensure!(count < 3, "Sư phụ đã đủ ba đồ đệ.");
+                    object(&mut db.characters.get_mut(&pupil).unwrap()["mentor"]);
+                    db.characters.get_mut(&pupil).unwrap()["mentor"]["master"] = json!(master);
+                }
+            }
+        }
+        "mentorLeave" => {
+            let master = actor["mentor"]["master"]
+                .as_u64()
+                .or_else(|| (other["mentor"]["master"] == who).then_some(who))
+                .ok_or_else(|| anyhow!("Không có quan hệ sư đồ này."))?;
+            let pupil = if master == who { target } else { who };
+            db.characters.get_mut(&pupil).unwrap()["mentor"]["master"] = Value::Null;
+            db.characters.get_mut(&pupil).unwrap()["mentor"]["cd"] = json!(now + 86400000);
+        }
+        "partnerLeave" => {
+            ensure!(
+                actor["partner"] == other["name"] && other["partner"] == actor["name"],
+                "Không phải đạo lữ."
+            );
+            for id in [who, target] {
+                let ch = db.characters.get_mut(&id).unwrap();
+                ch["partner"] = Value::Null;
+                ch["svPartner"] = Value::Null;
+                ch["ring"] = Value::Null;
+            }
+        }
+        "partnerGift" | "partnerDaily" | "ringUp" | "partnerMilestone" | "partnerSkill"
+        | "partnerTp" => {
+            ensure!(
+                actor["partner"] == other["name"] && other["partner"] == actor["name"],
+                "Không có đạo lữ."
+            );
+            let ch = db.characters.get_mut(&who).unwrap();
+            object(&mut ch["svPartner"]);
+            if ch["svPartner"]["day"] != today {
+                ch["svPartner"]["day"] = json!(today);
+                ch["svPartner"]["daily"] = json!(false);
+                ch["svPartner"]["gift"] = json!(false);
+            }
+            match cmd {
+                "partnerGift" => {
+                    ensure!(ch["svPartner"]["gift"] != true, "Hôm nay đã tặng lễ.");
+                    charge(ch, "linhThach", 1000)?;
+                    ch["svPartner"]["gift"] = json!(true);
+                    add(&mut ch["svPartner"], "love", 20);
+                    add(
+                        &mut db.characters.get_mut(&target).unwrap()["svPartner"],
+                        "love",
+                        20,
+                    );
+                }
+                "partnerDaily" => {
+                    ensure!(
+                        ch["svPartner"]["daily"] != true,
+                        "Đã nhận thưởng đạo lữ hôm nay."
+                    );
+                    ch["svPartner"]["daily"] = json!(true);
+                    reward(
+                        state,
+                        ch,
+                        &json!({"linhThach":2000,"items":[{"id":"duyenThach","qty":1,"bound":true}]}),
+                    )?;
+                }
+                "ringUp" => {
+                    let lv = ch["ring"]["lv"].as_i64().unwrap_or(1);
+                    ensure!(lv < 20, "Duyên giới đã tối đa.");
+                    super::super::inventory_smith::pay_cost(ch, 0, &[("duyenThach", lv * 2)])?;
+                    ch["ring"]["lv"] = json!(lv + 1);
+                }
+                "partnerMilestone" => {
+                    let i = data["i"]
+                        .as_u64()
+                        .filter(|n| *n < 4)
+                        .ok_or_else(|| anyhow!("Mốc không hợp lệ."))?;
+                    ensure!(
+                        now - ch["svPartner"]["since"].as_i64().unwrap_or(now)
+                            >= [7, 30, 100, 365][i as usize] * 86400000,
+                        "Chưa đến ngày kỷ niệm."
+                    );
+                    let got = ch["svPartner"]["milestones"].as_u64().unwrap_or(0);
+                    ensure!(got & (1 << i) == 0, "Đã nhận quà kỷ niệm.");
+                    reward(
+                        state,
+                        ch,
+                        &json!({"linhThach":([20000,50000,100000,300000][i as usize]),"items":[{"id":"duyenThach","qty":([3,8,15,30][i as usize])}]}),
+                    )?;
+                    ch["svPartner"]["milestones"] = json!(got | (1 << i));
+                }
+                "partnerSkill" => {
+                    ensure!(
+                        ch["songKiemAt"].as_i64().unwrap_or(0) <= now,
+                        "Song Kiếm chưa hồi phục."
+                    );
+                    ch["songKiemAt"] = json!(now + 600000);
+                    ch["hp"] = ch["stats"]["maxHp"].clone();
+                }
+                "partnerTp" => {
+                    ensure!(
+                        !other["instance"].as_str().is_some_and(|s| !s.is_empty())
+                            && state
+                                .maps
+                                .get(other["map"].as_str().unwrap_or(""))
+                                .is_some_and(|m| m["instanced"] != true),
+                        "Không thể truyền tống vào phụ bản."
+                    );
+                    ensure!(
+                        ch["svPartner"]["tpAt"].as_i64().unwrap_or(0) <= now,
+                        "Truyền tống đang hồi phục."
+                    );
+                    ch["svPartner"]["tpAt"] = json!(now + 600000);
+                    ch["map"] = other["map"].clone();
+                    ch["x"] = other["x"].clone();
+                    ch["y"] = other["y"].clone();
+                    ch["instance"] = json!("");
+                }
+                _ => {}
+            }
+        }
+        _ => bail!("Lệnh quan hệ không hợp lệ."),
+    }
+    Ok(vec![who, target])
+}
+
+pub(super) fn bounty_kill(
+    state: &AppState,
+    db: &mut PersistentDb,
+    killer: u64,
+    victim: u64,
+    now: i64,
+) -> Result<()> {
+    if killer == 0 || killer == victim {
+        return Ok(());
+    }
+    let Some(source) = db.characters.get(&killer).cloned() else {
+        return Ok(());
+    };
+    let Some(target) = db.characters.get(&victim) else {
+        return Ok(());
+    };
+    if source["guild"]
+        .as_str()
+        .is_some_and(|s| !s.is_empty() && target["guild"] == s)
+        || source["partner"] == target["name"]
+    {
+        return Ok(());
+    }
+    let last = source["svBountyKills"][victim.to_string()]
+        .as_i64()
+        .unwrap_or(0);
+    if now - last < 3600000 {
+        return Ok(());
+    }
+    let mut total = 0;
+    for (owner, ch) in db.characters.iter_mut() {
+        if *owner == killer || *owner == victim {
+            continue;
+        }
+        if let Some(rows) = ch["svBounties"].as_array_mut() {
+            rows.retain(|r| {
+                let claim = r["target"] == victim && r["endsAt"].as_i64().unwrap_or(0) > now;
+                if claim {
+                    total += r["total"].as_i64().unwrap_or(0);
+                }
+                !claim
+            });
+        }
+    }
+    if total > 0 {
+        let ch = db.characters.get_mut(&killer).unwrap();
+        add(ch, "linhThach", total);
+        object(&mut ch["svBountyKills"]);
+        ch["svBountyKills"][victim.to_string()] = json!(now);
+        crate::ws::record_quest_event(state, ch, "daily");
+    }
+    Ok(())
+}
+
+pub(super) async fn handle(
+    state: &Arc<AppState>,
+    who: u64,
+    tx: &mpsc::UnboundedSender<String>,
+    cmd: &str,
+    data: &Value,
+) -> bool {
+    let guild = matches!(
+        cmd,
+        "guildCreate"
+            | "guildApply"
+            | "guildSign"
+            | "guildDonate"
+            | "guildDonateNgoc"
+            | "guildNotice"
+            | "guildAuto"
+            | "guildEmblem"
+            | "guildInvite"
+            | "guildDecide"
+            | "guildRank"
+            | "guildKick"
+            | "guildLeave"
+            | "guildDisband"
+            | "guildArt"
+            | "guildBuy"
+            | "guildTaskClaim"
+            | "guildWar"
+            | "guildOpen"
+    );
+    let advanced = matches!(
+        cmd,
+        "bountyPost"
+            | "mentorSeek"
+            | "mentorAsk"
+            | "mentorInvite"
+            | "mentorRequest"
+            | "mentorLeave"
+            | "mentorAccept"
+            | "partnerAsk"
+            | "partnerAccept"
+            | "partnerLeave"
+            | "partnerGift"
+            | "partnerDaily"
+            | "ringUp"
+            | "partnerMilestone"
+            | "partnerSkill"
+            | "partnerTp"
+    ) || (cmd == "inviteReply"
+        && matches!(data["kind"].as_str(), Some("mentor" | "partner" | "guild")));
+    if guild || advanced {
+        let now = chrono::Utc::now().timestamp_millis();
+        let result = state
+            .mutate_persisted(|db| {
+                if cmd == "inviteReply" && data["kind"] == "guild" {
+                    let inv = db
+                        .characters
+                        .get(&who)
+                        .map(|c| c["svGuildInvite"].clone())
+                        .unwrap_or(Value::Null);
+                    ensure!(
+                        inv["expires"].as_i64().unwrap_or(0) > now,
+                        "Lời mời tông môn hết hạn."
+                    );
+                    if data["accept"] == true {
+                        let gi = db
+                            .guilds
+                            .iter()
+                            .position(|g| g["id"] == inv["id"])
+                            .ok_or_else(|| anyhow!("Tông môn đã giải tán."))?;
+                        add_member(db, gi, who, now)?;
+                    }
+                    db.characters.get_mut(&who).unwrap()["svGuildInvite"] = Value::Null;
+                    return Ok(vec![who]);
+                }
+                if guild {
+                    guild_transaction(state, db, who, cmd, data, now)
+                } else {
+                    advanced_transaction(state, db, who, cmd, data, now)
+                }
+            })
+            .await;
+        match result {
+            Ok(ids) => {
+                publish(state, &ids).await;
+                if matches!(
+                    cmd,
+                    "guildInvite" | "mentorAsk" | "mentorInvite" | "mentorRequest" | "partnerAsk"
+                ) {
+                    if let Some(target) = ids.last() {
+                        let db = state.db.read().await;
+                        let actor = db.characters.get(&who).cloned().unwrap_or(Value::Null);
+                        drop(db);
+                        let kind = if cmd == "guildInvite" {
+                            "guild"
+                        } else if cmd == "partnerAsk" {
+                            "partner"
+                        } else {
+                            "mentor"
+                        };
+                        for r in state.rooms.iter() {
+                            let room = r.value().read().await;
+                            for p in room.players.values().filter(|p| p.account_id == *target) {
+                                send_room_msg(
+                                    &p.tx,
+                                    "invite",
+                                    json!({"kind":kind,"from":actor["name"],"name":actor["name"],"expires":now+30000}),
+                                );
+                            }
+                        }
+                    }
+                }
+                if cmd == "partnerTp" {
+                    let db = state.db.read().await;
+                    if let Some(ch) = db.characters.get(&who) {
+                        send_room_msg(
+                            tx,
+                            "travel",
+                            json!({"map":ch["map"],"instance":"","line":1}),
+                        );
+                    }
+                }
+            }
+            Err(e) => reject_action(tx, &e.to_string()),
+        }
+        return true;
+    }
+    let db = state.db.read().await;
+    let Some(actor) = db.characters.get(&who) else {
+        return false;
+    };
+    let now = chrono::Utc::now().timestamp_millis();
+    match cmd {
+        "guildList" => {
+            let list:Vec<_>=db.guilds.iter().map(|g|json!({"id":g["id"],"name":g["name"],"emblem":g["emblem"],"level":g["level"],"exp":g["exp"],"members":g["members"].as_array().map_or(0,Vec::len),"cap":g["cap"],"auto":g["auto"]})).collect();
+            send_room_msg(tx, "guilds", json!({"list":list}));
+        }
+        "bountyList" => {
+            let list: Vec<_> = db
+                .characters
+                .iter()
+                .flat_map(|(id, ch)| {
+                    ch["svBounties"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter(move |r| r["endsAt"].as_i64().unwrap_or(0) > now)
+                        .map(move |r| {
+                            let mut r = r.clone();
+                            r["mine"] = json!(*id == who);
+                            r
+                        })
+                })
+                .collect();
+            send_room_msg(tx, "bounties", json!({"list":list}));
+        }
+        "mentorBoard" => {
+            let list:Vec<_>=db.characters.values().filter(|ch|ch["mentor"]["seek"]==true&&level(ch)>=18).map(|ch|json!({"name":ch["name"],"sect":ch["sect"],"realm":ch["realm"],"layer":ch["layer"],"online":true})).collect();
+            send_room_msg(tx, "mentorBoard", json!({"list":list}));
+        }
+        "partnerInfo" => {
+            let partner = actor["partner"]
+                .as_str()
+                .and_then(|n| db.characters.values().find(|c| c["name"] == n));
+            let packet=partner.map(|p|json!({"partner":{"name":p["name"],"sect":p["sect"],"realm":p["realm"],"layer":p["layer"],"online":state.active_sessions.contains_key(&named(&db,name(p)).unwrap_or(0))},"wedding":actor["svPartner"]["wedding"],"love":actor["svPartner"]["love"],"loveLv":1+actor["svPartner"]["love"].as_i64().unwrap_or(0)/100,"daily":actor["svPartner"]["daily"],"gift":actor["svPartner"]["gift"],"milestones":actor["svPartner"]["milestones"]})).unwrap_or(json!({"partner":null}));
+            send_room_msg(tx, "partner", packet);
+        }
+        _ => return false,
+    }
+    true
+}

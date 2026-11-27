@@ -1,0 +1,1410 @@
+{
+  "source": "web/src/game/data/maps.js",
+  "sha256": "e50d3c3bdcc787dfe9951175bc8715c629ef3d484fa85675cadf61b05e234f43",
+  "herbs": {
+    "huyetLinhChi": {
+      "role": "main",
+      "ld": 1,
+      "hours": 6
+    },
+    "xichDuongQua": {
+      "role": "main",
+      "ld": 1,
+      "hours": 6
+    },
+    "thietCotDang": {
+      "role": "main",
+      "ld": 2,
+      "hours": 6
+    },
+    "tinhMucHoa": {
+      "role": "main",
+      "ld": 3,
+      "hours": 6
+    },
+    "phongVuDiep": {
+      "role": "main",
+      "ld": 5,
+      "hours": 6
+    },
+    "thanhTamThao": {
+      "role": "guide",
+      "ld": 1,
+      "hours": 6
+    },
+    "tuVanChi": {
+      "role": "sub",
+      "ld": 6,
+      "hours": 8,
+      "floor": 1
+    },
+    "huyenSuongLan": {
+      "role": "sub",
+      "ld": 11,
+      "hours": 10,
+      "floor": 2
+    },
+    "cuuDiepTienThao": {
+      "role": "sub",
+      "ld": 16,
+      "hours": 12,
+      "floor": 2,
+      "cuc": 3
+    }
+  },
+  "pills": {
+    "duongNguyen": {
+      "name": "Dưỡng Nguyên Đan",
+      "herb": "huyetLinhChi",
+      "from": 3,
+      "cap": {
+        "maxHpPct": 0.06
+      }
+    },
+    "thienCuong": {
+      "name": "Thiên Cương Đan",
+      "herb": "xichDuongQua",
+      "from": 3,
+      "cap": {
+        "patkPct": 0.035,
+        "matkPct": 0.035
+      }
+    },
+    "ngungGiap": {
+      "name": "Ngưng Giáp Đan",
+      "herb": "thietCotDang",
+      "from": 3,
+      "cap": {
+        "defPct": 0.08,
+        "resPct": 0.08
+      }
+    },
+    "linhMuc": {
+      "name": "Linh Mục Đan",
+      "herb": "tinhMucHoa",
+      "from": 3,
+      "cap": {
+        "crit": 0.012,
+        "critDmg": 0.05
+      }
+    },
+    "phieuVan": {
+      "name": "Phiêu Vân Đan",
+      "herb": "phongVuDiep",
+      "from": 4,
+      "cap": {
+        "dodge": 0.008,
+        "aspdPct": 0.02
+      }
+    }
+  },
+  "furniture": [
+    {
+      "id": "denDa",
+      "name": "Đèn Đá",
+      "group": "den",
+      "tier": 1,
+      "art": "lantern",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 20,
+        "moc": 2,
+        "lt": 0.1
+      }
+    },
+    {
+      "id": "luHuong",
+      "name": "Lư Hương Thái Cực",
+      "group": "vat",
+      "tier": 1,
+      "art": "incense",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 20,
+        "moc": 2,
+        "lt": 0.1
+      }
+    },
+    {
+      "id": "binhSu",
+      "name": "Bình Sứ Lam",
+      "group": "vat",
+      "tier": 1,
+      "art": "porcelainVase",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 20,
+        "moc": 2,
+        "lt": 0.1,
+        "ngu": 1
+      }
+    },
+    {
+      "id": "voRuou",
+      "name": "Vò Rượu Hoa",
+      "group": "vat",
+      "tier": 1,
+      "art": "urns",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 20,
+        "moc": 3,
+        "lt": 0.1
+      }
+    },
+    {
+      "id": "daCanh",
+      "name": "Đá Rêu",
+      "group": "cay",
+      "tier": 1,
+      "art": "rock3",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 15,
+        "moc": 2,
+        "lt": 0.1
+      }
+    },
+    {
+      "id": "buiHoa",
+      "name": "Bụi Hoa Trắng",
+      "group": "cay",
+      "tier": 1,
+      "art": "shrub",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 15,
+        "moc": 2,
+        "lt": 0.1
+      }
+    },
+    {
+      "id": "khomTruc",
+      "name": "Khóm Trúc",
+      "group": "cay",
+      "tier": 1,
+      "art": "bamboo",
+      "w": 2,
+      "h": 2,
+      "src": {
+        "by": "craft",
+        "herbs": 25,
+        "moc": 4,
+        "lt": 0.1
+      }
+    },
+    {
+      "id": "gieng",
+      "name": "Giếng Cổ",
+      "group": "nuoc",
+      "tier": 1,
+      "art": "well",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 25,
+        "moc": 4,
+        "lt": 0.1,
+        "ngu": 1
+      }
+    },
+    {
+      "id": "denDo",
+      "name": "Cột Đèn Đỏ",
+      "group": "den",
+      "tier": 2,
+      "art": "redLanternPost",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 60,
+        "moc": 6,
+        "lt": 0.3
+      }
+    },
+    {
+      "id": "dayDen",
+      "name": "Dây Đèn Lồng",
+      "group": "den",
+      "tier": 2,
+      "art": "lanternString",
+      "w": 2,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 60,
+        "moc": 8,
+        "lt": 0.3
+      }
+    },
+    {
+      "id": "denReu",
+      "name": "Đèn Rêu",
+      "group": "den",
+      "tier": 2,
+      "art": "mossLantern",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 60,
+        "moc": 6,
+        "lt": 0.3
+      }
+    },
+    {
+      "id": "quanTra",
+      "name": "Quán Trà",
+      "group": "vat",
+      "tier": 2,
+      "art": "teaStall",
+      "w": 2,
+      "h": 2,
+      "src": {
+        "by": "craft",
+        "herbs": 80,
+        "moc": 10,
+        "lt": 0.3,
+        "ngu": 2
+      }
+    },
+    {
+      "id": "guongNuoc",
+      "name": "Guồng Nước",
+      "group": "nuoc",
+      "tier": 2,
+      "art": "waterwheel",
+      "w": 2,
+      "h": 2,
+      "src": {
+        "by": "craft",
+        "herbs": 80,
+        "moc": 10,
+        "lt": 0.3,
+        "ngu": 4
+      }
+    },
+    {
+      "id": "hacDa",
+      "name": "Hạc Đá",
+      "group": "tuong",
+      "tier": 2,
+      "art": "craneStatue",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "craft",
+        "herbs": 60,
+        "moc": 6,
+        "lt": 0.3,
+        "camLy": 1
+      }
+    },
+    {
+      "id": "denDoi",
+      "name": "Đèn Lồng Đôi",
+      "group": "den",
+      "tier": 2,
+      "art": "twinLantern",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "seal",
+        "cost": 50
+      }
+    },
+    {
+      "id": "suTu",
+      "name": "Sư Tử Đá",
+      "group": "tuong",
+      "tier": 2,
+      "art": "stoneLion",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "seal",
+        "cost": 60
+      }
+    },
+    {
+      "id": "khiDao",
+      "name": "Thạch Hầu Ôm Đào",
+      "group": "tuong",
+      "tier": 2,
+      "art": "monkeyStatue",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "seal",
+        "cost": 60
+      }
+    },
+    {
+      "id": "anhDao",
+      "name": "Anh Đào",
+      "group": "cay",
+      "tier": 2,
+      "art": "blossom",
+      "w": 2,
+      "h": 2,
+      "src": {
+        "by": "seal",
+        "cost": 70
+      }
+    },
+    {
+      "id": "daoTien",
+      "name": "Đào Tiên",
+      "group": "cay",
+      "tier": 2,
+      "art": "peachTree",
+      "w": 2,
+      "h": 2,
+      "src": {
+        "by": "seal",
+        "cost": 80
+      }
+    },
+    {
+      "id": "queHoa",
+      "name": "Quế Hoa",
+      "group": "cay",
+      "tier": 2,
+      "art": "osmanthusTree",
+      "w": 2,
+      "h": 2,
+      "src": {
+        "by": "seal",
+        "cost": 80
+      }
+    },
+    {
+      "id": "senMay",
+      "name": "Sen Mây",
+      "group": "linh",
+      "tier": 3,
+      "art": "cloudLotus",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "shop",
+        "price": 280
+      }
+    },
+    {
+      "id": "dinhNgoc",
+      "name": "Đỉnh Ngọc Linh Hỏa",
+      "group": "vat",
+      "tier": 3,
+      "art": "jadeBrazier",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "shop",
+        "price": 280
+      }
+    },
+    {
+      "id": "denBang",
+      "name": "Đèn Băng Ngọc",
+      "group": "den",
+      "tier": 3,
+      "art": "frostLantern",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "shop",
+        "price": 280
+      }
+    },
+    {
+      "id": "denNguyet",
+      "name": "Đèn Nguyệt Quải",
+      "group": "den",
+      "tier": 3,
+      "art": "moonLantern",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "shop",
+        "price": 280
+      }
+    },
+    {
+      "id": "tienHac",
+      "name": "Tiên Hạc",
+      "group": "linh",
+      "tier": 3,
+      "art": "gvHacTuong",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "shop",
+        "price": 280
+      }
+    },
+    {
+      "id": "linhLoc",
+      "name": "Linh Lộc",
+      "group": "linh",
+      "tier": 3,
+      "art": "gvLoc",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "shop",
+        "price": 280
+      }
+    },
+    {
+      "id": "kyLan",
+      "name": "Kỳ Lân Trấn Phủ",
+      "group": "tuong",
+      "tier": 3,
+      "art": "gvKyLan",
+      "w": 2,
+      "h": 1,
+      "src": {
+        "by": "shop",
+        "price": 580
+      }
+    },
+    {
+      "id": "batGiacDinh",
+      "name": "Bát Giác Đình",
+      "group": "vat",
+      "tier": 3,
+      "art": "pavilion",
+      "w": 3,
+      "h": 2,
+      "src": {
+        "by": "shop",
+        "price": 580
+      }
+    },
+    {
+      "id": "nguyetTri",
+      "name": "Nguyệt Trì",
+      "group": "nuoc",
+      "tier": 3,
+      "art": "mirrorPool",
+      "w": 3,
+      "h": 2,
+      "src": {
+        "by": "shop",
+        "price": 580
+      }
+    },
+    {
+      "id": "nguyetDinh",
+      "name": "Nguyệt Hoa Đình",
+      "group": "vat",
+      "tier": 4,
+      "art": "moonPavilion",
+      "w": 3,
+      "h": 2,
+      "src": {
+        "by": "phieu",
+        "price": 299,
+        "set": "tinhHa"
+      }
+    },
+    {
+      "id": "tinhLien",
+      "name": "Tinh Liên",
+      "group": "linh",
+      "tier": 4,
+      "art": "starLotus",
+      "w": 1,
+      "h": 1,
+      "src": {
+        "by": "phieu",
+        "price": 199,
+        "set": "tinhHa"
+      }
+    }
+  ],
+  "themes": [
+    {
+      "id": "thanhSon",
+      "name": "Thanh Sơn",
+      "tier": 1,
+      "kit": "dongPhu",
+      "ambient": {
+        "color": "#f2e6d2",
+        "alpha": 0.26
+      },
+      "src": {
+        "by": "free"
+      }
+    },
+    {
+      "id": "daoHoa",
+      "name": "Đào Hoa Nguyên",
+      "tier": 2,
+      "kit": "dongPhuDao",
+      "ambient": {
+        "color": "#ffe4ee",
+        "alpha": 0.22
+      },
+      "src": {
+        "by": "seal",
+        "cost": 900
+      }
+    },
+    {
+      "id": "tuyetMai",
+      "name": "Tuyết Mai Cốc",
+      "tier": 3,
+      "kit": "dongPhuTuyet",
+      "ambient": {
+        "color": "#e6efff",
+        "alpha": 0.2
+      },
+      "src": {
+        "by": "shop",
+        "price": 980
+      },
+      "map": "dongPhuTuyet"
+    },
+    {
+      "id": "thuPhong",
+      "name": "Thu Phong Lâm",
+      "tier": 3,
+      "kit": "dongPhuThu",
+      "ambient": {
+        "color": "#ffe2c0",
+        "alpha": 0.22
+      },
+      "src": {
+        "by": "shop",
+        "price": 980
+      },
+      "map": "dongPhuThu"
+    },
+    {
+      "id": "tinhHa",
+      "name": "Tinh Hà Động Thiên",
+      "tier": 4,
+      "kit": "dongPhuTinh",
+      "ambient": {
+        "color": "#e2dcff",
+        "alpha": 0.24
+      },
+      "src": {
+        "by": "phieu",
+        "price": 399,
+        "set": "tinhHa"
+      },
+      "map": "dongPhuTinh"
+    }
+  ],
+  "layouts": {
+    "dongPhu": {
+      "spots": {
+        "spawn": [
+          18,
+          13.6
+        ],
+        "plots": [
+          [
+            13.3,
+            13.9
+          ],
+          [
+            15.9,
+            14.05
+          ],
+          [
+            20.1,
+            14.05
+          ],
+          [
+            22.7,
+            13.9
+          ],
+          [
+            13.9,
+            12
+          ],
+          [
+            16.1,
+            12.1
+          ],
+          [
+            19.9,
+            12.1
+          ],
+          [
+            22.1,
+            12
+          ],
+          [
+            14.8,
+            10.4
+          ],
+          [
+            16.6,
+            10.45
+          ],
+          [
+            19.4,
+            10.45
+          ],
+          [
+            21.2,
+            10.4
+          ]
+        ],
+        "plotScale": 0.8,
+        "build": {
+          "danPhong": [
+            5,
+            10.6
+          ],
+          "tinhThat": [
+            18,
+            6.8
+          ],
+          "ngocTuyen": [
+            30,
+            10.6
+          ],
+          "linhDien": [
+            18,
+            17.2
+          ],
+          "hoVien": [
+            9.5,
+            9.6
+          ]
+        },
+        "stones": [
+          [
+            9.5,
+            9.6
+          ],
+          [
+            26.5,
+            9.6
+          ],
+          [
+            9.2,
+            16
+          ],
+          [
+            26.8,
+            16
+          ]
+        ],
+        "furnaces": [
+          [
+            3.5,
+            12.75
+          ],
+          [
+            5.5,
+            12.75
+          ],
+          [
+            7.5,
+            12.75
+          ]
+        ],
+        "npc": [
+          15,
+          21.5
+        ],
+        "seats": [
+          [
+            16.9,
+            8
+          ],
+          [
+            19.1,
+            8
+          ],
+          [
+            17.5,
+            8.6
+          ],
+          [
+            18.5,
+            8.6
+          ]
+        ],
+        "wood": [
+          [
+            8.4,
+            15.6
+          ],
+          [
+            32.4,
+            12.4
+          ],
+          [
+            31.6,
+            16.8
+          ]
+        ]
+      },
+      "pond": {
+        "x": 26.5,
+        "y": 21.5,
+        "rx": 5.5,
+        "ry": 2.5
+      },
+      "ev": [
+        [
+          12.6,
+          17.6
+        ],
+        [
+          22.4,
+          17.8
+        ],
+        [
+          10.2,
+          7.6
+        ],
+        [
+          31,
+          14.4
+        ]
+      ],
+      "courts": [
+        [
+          6,
+          3,
+          6.8,
+          3.6
+        ],
+        [
+          23,
+          3,
+          6,
+          4.4
+        ],
+        [
+          9,
+          19.2,
+          5,
+          3.8
+        ]
+      ],
+      "plate": {
+        "x": 18,
+        "y": 8.2,
+        "r": 2.4
+      }
+    },
+    "dongPhuTinh": {
+      "spots": {
+        "spawn": [
+          20,
+          23
+        ],
+        "plots": [
+          [
+            21.53,
+            21.15
+          ],
+          [
+            18.47,
+            21.15
+          ],
+          [
+            24.17,
+            20.04
+          ],
+          [
+            15.83,
+            20.04
+          ],
+          [
+            25.7,
+            18.11
+          ],
+          [
+            14.3,
+            18.11
+          ],
+          [
+            25.7,
+            15.89
+          ],
+          [
+            14.3,
+            15.89
+          ],
+          [
+            24.17,
+            13.96
+          ],
+          [
+            15.83,
+            13.96
+          ],
+          [
+            21.53,
+            12.85
+          ],
+          [
+            18.47,
+            12.85
+          ]
+        ],
+        "plotScale": 0.8,
+        "build": {
+          "danPhong": [
+            6.5,
+            7.6
+          ],
+          "tinhThat": [
+            20,
+            5.2
+          ],
+          "ngocTuyen": [
+            33.5,
+            8.6
+          ],
+          "linhDien": [
+            24.2,
+            28.8
+          ],
+          "hoVien": [
+            12.6,
+            14
+          ]
+        },
+        "stones": [
+          [
+            12.6,
+            14
+          ],
+          [
+            27.4,
+            14
+          ],
+          [
+            12.6,
+            20
+          ],
+          [
+            27.4,
+            20
+          ]
+        ],
+        "furnaces": [
+          [
+            4.5,
+            9.75
+          ],
+          [
+            6.5,
+            9.75
+          ],
+          [
+            8.5,
+            9.75
+          ]
+        ],
+        "npc": [
+          16.2,
+          27.4
+        ],
+        "seats": [
+          [
+            18.9,
+            6.8
+          ],
+          [
+            21.1,
+            6.8
+          ],
+          [
+            19.5,
+            7.4
+          ],
+          [
+            20.5,
+            7.4
+          ]
+        ],
+        "wood": [
+          [
+            33.6,
+            17.2
+          ],
+          [
+            36.4,
+            18.2
+          ],
+          [
+            2.8,
+            7.2
+          ]
+        ]
+      },
+      "pond": {
+        "x": 20,
+        "y": 17,
+        "rx": 3,
+        "ry": 2
+      },
+      "ev": [
+        [
+          16.8,
+          11.8
+        ],
+        [
+          23.4,
+          23
+        ],
+        [
+          34.4,
+          10.4
+        ],
+        [
+          12.2,
+          8.4
+        ]
+      ],
+      "courts": [
+        [
+          3,
+          16,
+          6,
+          4
+        ],
+        [
+          4,
+          25,
+          6,
+          4
+        ],
+        [
+          30,
+          25,
+          6,
+          4
+        ]
+      ],
+      "plate": {
+        "x": 20,
+        "y": 7,
+        "r": 2.4
+      }
+    },
+    "dongPhuTuyet": {
+      "spots": {
+        "spawn": [
+          19,
+          25.4
+        ],
+        "plots": [
+          [
+            13.6,
+            17.4
+          ],
+          [
+            10.4,
+            17.4
+          ],
+          [
+            7.2,
+            17.4
+          ],
+          [
+            14.2,
+            13.4
+          ],
+          [
+            11,
+            13.4
+          ],
+          [
+            7.8,
+            13.4
+          ],
+          [
+            14.8,
+            9.4
+          ],
+          [
+            11.6,
+            9.4
+          ],
+          [
+            8.4,
+            9.4
+          ],
+          [
+            15.4,
+            5.4
+          ],
+          [
+            12.2,
+            5.4
+          ],
+          [
+            9,
+            5.4
+          ]
+        ],
+        "plotScale": 0.8,
+        "build": {
+          "danPhong": [
+            19.5,
+            20.6
+          ],
+          "tinhThat": [
+            30,
+            5.2
+          ],
+          "ngocTuyen": [
+            34.5,
+            15.6
+          ],
+          "linhDien": [
+            11.2,
+            20.8
+          ],
+          "hoVien": [
+            4.6,
+            3.8
+          ]
+        },
+        "stones": [
+          [
+            4.6,
+            3.8
+          ],
+          [
+            18.6,
+            3.4
+          ],
+          [
+            3.6,
+            19.6
+          ],
+          [
+            17.4,
+            17.2
+          ]
+        ],
+        "furnaces": [
+          [
+            17.5,
+            22.75
+          ],
+          [
+            19.5,
+            22.75
+          ],
+          [
+            21.5,
+            22.75
+          ]
+        ],
+        "npc": [
+          16.2,
+          25.6
+        ],
+        "seats": [
+          [
+            28.9,
+            7.4
+          ],
+          [
+            31.1,
+            7.4
+          ],
+          [
+            29.5,
+            8
+          ],
+          [
+            30.5,
+            8
+          ]
+        ],
+        "wood": [
+          [
+            22.6,
+            17.4
+          ],
+          [
+            36.2,
+            25.4
+          ],
+          [
+            20.4,
+            2.6
+          ]
+        ]
+      },
+      "pond": {
+        "x": 35,
+        "y": 18,
+        "rx": 3,
+        "ry": 2
+      },
+      "ev": [
+        [
+          17.6,
+          9.6
+        ],
+        [
+          26.6,
+          16.4
+        ],
+        [
+          24.4,
+          3.6
+        ],
+        [
+          8.6,
+          22.6
+        ]
+      ],
+      "courts": [
+        [
+          19,
+          11,
+          6,
+          4
+        ],
+        [
+          24,
+          19,
+          6,
+          4
+        ],
+        [
+          27,
+          24,
+          6,
+          4
+        ]
+      ],
+      "plate": {
+        "x": 30,
+        "y": 7.6,
+        "r": 2.4
+      }
+    },
+    "dongPhuThu": {
+      "spots": {
+        "spawn": [
+          18.5,
+          23.6
+        ],
+        "plots": [
+          [
+            15.4,
+            18.4
+          ],
+          [
+            21.6,
+            18.4
+          ],
+          [
+            12.4,
+            18.4
+          ],
+          [
+            24.6,
+            18.4
+          ],
+          [
+            15.4,
+            15.6
+          ],
+          [
+            21.6,
+            15.6
+          ],
+          [
+            12.4,
+            15.6
+          ],
+          [
+            24.6,
+            15.6
+          ],
+          [
+            15.4,
+            12.8
+          ],
+          [
+            21.6,
+            12.8
+          ],
+          [
+            12.4,
+            12.8
+          ],
+          [
+            24.6,
+            12.8
+          ]
+        ],
+        "plotScale": 0.8,
+        "build": {
+          "danPhong": [
+            5.5,
+            7.6
+          ],
+          "tinhThat": [
+            33,
+            5.2
+          ],
+          "ngocTuyen": [
+            36.5,
+            20.6
+          ],
+          "linhDien": [
+            16.2,
+            21.8
+          ],
+          "hoVien": [
+            10.4,
+            11
+          ]
+        },
+        "stones": [
+          [
+            10.4,
+            11
+          ],
+          [
+            26.6,
+            11
+          ],
+          [
+            10.4,
+            20.2
+          ],
+          [
+            26.6,
+            20.2
+          ]
+        ],
+        "furnaces": [
+          [
+            3.5,
+            9.75
+          ],
+          [
+            5.5,
+            9.75
+          ],
+          [
+            7.5,
+            9.75
+          ]
+        ],
+        "npc": [
+          15.6,
+          24.6
+        ],
+        "seats": [
+          [
+            31.9,
+            7.4
+          ],
+          [
+            34.1,
+            7.4
+          ],
+          [
+            32.5,
+            8
+          ],
+          [
+            33.5,
+            8
+          ]
+        ],
+        "wood": [
+          [
+            13.8,
+            9
+          ],
+          [
+            23.2,
+            9
+          ],
+          [
+            19.8,
+            4.2
+          ]
+        ]
+      },
+      "pond": {
+        "x": 33,
+        "y": 23,
+        "rx": 5,
+        "ry": 3
+      },
+      "ev": [
+        [
+          22.2,
+          6.6
+        ],
+        [
+          7.8,
+          14.6
+        ],
+        [
+          28.6,
+          18.6
+        ],
+        [
+          22.6,
+          22.4
+        ]
+      ],
+      "courts": [
+        [
+          11,
+          2,
+          6,
+          4
+        ],
+        [
+          3,
+          18,
+          6,
+          4
+        ],
+        [
+          32,
+          13,
+          6,
+          4
+        ]
+      ],
+      "plate": {
+        "x": 33,
+        "y": 7.6,
+        "r": 2.4
+      }
+    }
+  }
+}

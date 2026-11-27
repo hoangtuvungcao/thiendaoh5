@@ -1,0 +1,2224 @@
+{
+  "funds": {
+    "quyTruongThanh": {
+      "metric": "level",
+      "tiers": [
+        {
+          "need": 9,
+          "reward": {
+            "khoa": 300
+          }
+        },
+        {
+          "need": 18,
+          "reward": {
+            "khoa": 500
+          }
+        },
+        {
+          "need": 27,
+          "reward": {
+            "khoa": 700,
+            "items": [
+              {
+                "id": "hopBoTrang",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 36,
+          "reward": {
+            "khoa": 900
+          }
+        },
+        {
+          "need": 45,
+          "reward": {
+            "khoa": 1000,
+            "items": [
+              {
+                "id": "hopTienKhi",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 54,
+          "reward": {
+            "khoa": 1100
+          }
+        },
+        {
+          "need": 63,
+          "reward": {
+            "khoa": 1200,
+            "items": [
+              {
+                "id": "hopBoTrang",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 72,
+          "reward": {
+            "khoa": 1300
+          }
+        },
+        {
+          "need": 81,
+          "reward": {
+            "khoa": 1400,
+            "items": [
+              {
+                "id": "hopTienKhi",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 90,
+          "reward": {
+            "khoa": 800,
+            "items": [
+              {
+                "id": "vanPhapBiTich",
+                "qty": 1
+              },
+              {
+                "id": "lenhDh_vienMan",
+                "qty": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyLinhThu": {
+      "metric": "pet",
+      "tiers": [
+        {
+          "need": 140,
+          "reward": {
+            "khoa": 150,
+            "items": [
+              {
+                "id": "boiLinhDan",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 280,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "thuLinhChau",
+                "qty": 5
+              }
+            ]
+          }
+        },
+        {
+          "need": 550,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "thuLinhChau",
+                "qty": 5
+              },
+              {
+                "id": "thuHonThach",
+                "qty": 2
+              }
+            ]
+          }
+        },
+        {
+          "need": 850,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "thuLinhChau",
+                "qty": 8
+              },
+              {
+                "id": "thuHonThach",
+                "qty": 2
+              }
+            ]
+          }
+        },
+        {
+          "need": 1300,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "thuLinhChau",
+                "qty": 10
+              },
+              {
+                "id": "thuHonThach",
+                "qty": 3
+              },
+              {
+                "id": "thuNoan",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 1600,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "thuLinhChau",
+                "qty": 10
+              },
+              {
+                "id": "thuHonThach",
+                "qty": 3
+              },
+              {
+                "id": "boiLinhDan",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 2000,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "thuHonThach",
+                "qty": 5
+              },
+              {
+                "id": "boiLinhDan",
+                "qty": 20
+              },
+              {
+                "id": "thuNoan",
+                "qty": 2
+              }
+            ]
+          }
+        },
+        {
+          "need": 2400,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "thuHonThach",
+                "qty": 5
+              },
+              {
+                "id": "boiLinhDan",
+                "qty": 20
+              },
+              {
+                "id": "thuNoan",
+                "qty": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyPhiKiem": {
+      "metric": "sword",
+      "tiers": [
+        {
+          "need": 10,
+          "reward": {
+            "khoa": 150,
+            "items": [
+              {
+                "id": "kiemTinh",
+                "qty": 30
+              },
+              {
+                "id": "onKiemThach",
+                "qty": 5
+              }
+            ]
+          }
+        },
+        {
+          "need": 20,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "kiemTinh",
+                "qty": 50
+              },
+              {
+                "id": "onKiemThach",
+                "qty": 5
+              }
+            ]
+          }
+        },
+        {
+          "need": 30,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "kiemTinh",
+                "qty": 60
+              },
+              {
+                "id": "onKiemThach",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 40,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "kiemTinh",
+                "qty": 70
+              },
+              {
+                "id": "onKiemThach",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 50,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "kiemTinh",
+                "qty": 90
+              },
+              {
+                "id": "onKiemThach",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 60,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "kiemTinh",
+                "qty": 100
+              },
+              {
+                "id": "onKiemThach",
+                "qty": 15
+              }
+            ]
+          }
+        },
+        {
+          "need": 80,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "kiemTinh",
+                "qty": 140
+              },
+              {
+                "id": "onKiemThach",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 100,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "kiemTinh",
+                "qty": 160
+              },
+              {
+                "id": "onKiemThach",
+                "qty": 20
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyKinhMach": {
+      "metric": "km",
+      "tiers": [
+        {
+          "need": 8,
+          "reward": {
+            "khoa": 150,
+            "items": [
+              {
+                "id": "thongMachDan",
+                "qty": 3
+              }
+            ]
+          }
+        },
+        {
+          "need": 16,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "thongMachDan",
+                "qty": 4
+              }
+            ]
+          }
+        },
+        {
+          "need": 24,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "thongMachDan",
+                "qty": 5
+              }
+            ]
+          }
+        },
+        {
+          "need": 32,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "thongMachDan",
+                "qty": 6
+              }
+            ]
+          }
+        },
+        {
+          "need": 40,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "thongMachDan",
+                "qty": 6
+              },
+              {
+                "id": "thongMachDanTot",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 48,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "thongMachDan",
+                "qty": 8
+              },
+              {
+                "id": "thongMachDanTot",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 56,
+          "reward": {
+            "khoa": 350,
+            "items": [
+              {
+                "id": "thongMachDan",
+                "qty": 8
+              },
+              {
+                "id": "thongMachDanTot",
+                "qty": 2
+              }
+            ]
+          }
+        },
+        {
+          "need": 64,
+          "reward": {
+            "khoa": 350,
+            "items": [
+              {
+                "id": "thongMachDan",
+                "qty": 10
+              },
+              {
+                "id": "thongMachDanTot",
+                "qty": 2
+              }
+            ]
+          }
+        },
+        {
+          "need": 72,
+          "reward": {
+            "khoa": 400,
+            "items": [
+              {
+                "id": "thongMachDan",
+                "qty": 10
+              },
+              {
+                "id": "thongMachDanTot",
+                "qty": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyLuyenThe": {
+      "metric": "lt",
+      "tiers": [
+        {
+          "need": 10,
+          "reward": {
+            "khoa": 150,
+            "items": [
+              {
+                "id": "yeuHuyet",
+                "qty": 300
+              }
+            ]
+          }
+        },
+        {
+          "need": 20,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "yeuHuyet",
+                "qty": 400
+              }
+            ]
+          }
+        },
+        {
+          "need": 30,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "yeuHuyet",
+                "qty": 500
+              },
+              {
+                "id": "tayPhachDan",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 40,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "yeuHuyet",
+                "qty": 600
+              },
+              {
+                "id": "tayPhachDan",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 50,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "yeuHuyet",
+                "qty": 700
+              },
+              {
+                "id": "tayPhachDan",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 60,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "yeuHuyet",
+                "qty": 800
+              },
+              {
+                "id": "tayPhachDan",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 70,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "yeuHuyet",
+                "qty": 900
+              },
+              {
+                "id": "tayPhachDan",
+                "qty": 30
+              }
+            ]
+          }
+        },
+        {
+          "need": 80,
+          "reward": {
+            "khoa": 350,
+            "items": [
+              {
+                "id": "yeuHuyet",
+                "qty": 1000
+              },
+              {
+                "id": "tayPhachDan",
+                "qty": 30
+              }
+            ]
+          }
+        },
+        {
+          "need": 90,
+          "reward": {
+            "khoa": 400,
+            "items": [
+              {
+                "id": "yeuHuyet",
+                "qty": 1000
+              },
+              {
+                "id": "tayPhachDan",
+                "qty": 40
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyNguyenThan": {
+      "metric": "nt",
+      "tiers": [
+        {
+          "need": 5,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 5
+              }
+            ]
+          }
+        },
+        {
+          "need": 10,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 8
+              }
+            ]
+          }
+        },
+        {
+          "need": 15,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 20,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 10
+              },
+              {
+                "id": "thanThuAn",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 25,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 12
+              },
+              {
+                "id": "thanThuAn",
+                "qty": 2
+              }
+            ]
+          }
+        },
+        {
+          "need": 30,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 12
+              },
+              {
+                "id": "thanThuAn",
+                "qty": 2
+              }
+            ]
+          }
+        },
+        {
+          "need": 35,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 15
+              },
+              {
+                "id": "thanThuAn",
+                "qty": 3
+              }
+            ]
+          }
+        },
+        {
+          "need": 40,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 15
+              },
+              {
+                "id": "thanThuAn",
+                "qty": 3
+              }
+            ]
+          }
+        },
+        {
+          "need": 45,
+          "reward": {
+            "khoa": 350,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 20
+              },
+              {
+                "id": "thanThuAn",
+                "qty": 4
+              }
+            ]
+          }
+        },
+        {
+          "need": 50,
+          "reward": {
+            "khoa": 350,
+            "items": [
+              {
+                "id": "honTinh",
+                "qty": 20
+              },
+              {
+                "id": "thanThuAn",
+                "qty": 5
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyMenhLuan": {
+      "metric": "ml",
+      "tiers": [
+        {
+          "need": 15,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 15
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 30,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 15
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 45,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 20
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 60,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 20
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 15
+              }
+            ]
+          }
+        },
+        {
+          "need": 75,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 25
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 15
+              }
+            ]
+          }
+        },
+        {
+          "need": 90,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 25
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 15
+              }
+            ]
+          }
+        },
+        {
+          "need": 105,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 30
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 15
+              }
+            ]
+          }
+        },
+        {
+          "need": 120,
+          "reward": {
+            "khoa": 280,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 30
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 135,
+          "reward": {
+            "khoa": 280,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 30
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 150,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "luanVanThach",
+                "qty": 30
+              },
+              {
+                "id": "boiLuanDan",
+                "qty": 20
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyDaoVuc": {
+      "metric": "dv",
+      "tiers": [
+        {
+          "need": 1,
+          "reward": {
+            "khoa": 150,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 9,
+          "reward": {
+            "khoa": 150,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 30
+              }
+            ]
+          }
+        },
+        {
+          "need": 18,
+          "reward": {
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 30
+              },
+              {
+                "id": "daoVucChau",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 27,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 40
+              },
+              {
+                "id": "vucVanThach",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 36,
+          "reward": {
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 40
+              },
+              {
+                "id": "daoVucChau",
+                "qty": 1
+              }
+            ]
+          }
+        },
+        {
+          "need": 45,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 50
+              },
+              {
+                "id": "vucVanThach",
+                "qty": 10
+              }
+            ]
+          }
+        },
+        {
+          "need": 54,
+          "reward": {
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 50
+              },
+              {
+                "id": "daoVucChau",
+                "qty": 2
+              }
+            ]
+          }
+        },
+        {
+          "need": 63,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 60
+              },
+              {
+                "id": "vucVanThach",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 72,
+          "reward": {
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 60
+              },
+              {
+                "id": "daoVucChau",
+                "qty": 2
+              }
+            ]
+          }
+        },
+        {
+          "need": 81,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 60
+              },
+              {
+                "id": "vucVanThach",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 90,
+          "reward": {
+            "khoa": 400,
+            "items": [
+              {
+                "id": "vucVanThach",
+                "qty": 40
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyDaoVucHi": {
+      "metric": "dvHi",
+      "tiers": [
+        {
+          "need": 100,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        },
+        {
+          "need": 110,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        },
+        {
+          "need": 120,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        },
+        {
+          "need": 130,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        },
+        {
+          "need": 140,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        },
+        {
+          "need": 150,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        },
+        {
+          "need": 160,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        },
+        {
+          "need": 170,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        },
+        {
+          "need": 180,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        },
+        {
+          "need": 190,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "vucThach",
+                "qty": 190
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyDaoQua": {
+      "metric": "dqVi",
+      "tiers": [
+        {
+          "need": 1,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        },
+        {
+          "need": 10,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        },
+        {
+          "need": 20,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        },
+        {
+          "need": 30,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        },
+        {
+          "need": 40,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        },
+        {
+          "need": 50,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        },
+        {
+          "need": 60,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        },
+        {
+          "need": 70,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        },
+        {
+          "need": 80,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        },
+        {
+          "need": 90,
+          "reward": {
+            "khoa": 300,
+            "items": [
+              {
+                "id": "daoNguyenDan",
+                "qty": 60
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyLoiKiep": {
+      "metric": "lk",
+      "tiers": [
+        {
+          "need": 9,
+          "reward": {
+            "khoa": 150,
+            "items": [
+              {
+                "id": "danLoiPhu",
+                "qty": 5
+              }
+            ]
+          }
+        },
+        {
+          "need": 18,
+          "reward": {
+            "khoa": 150,
+            "items": [
+              {
+                "id": "danLoiPhu",
+                "qty": 5
+              }
+            ]
+          }
+        },
+        {
+          "need": 27,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "danLoiPhu",
+                "qty": 6
+              }
+            ]
+          }
+        },
+        {
+          "need": 36,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "danLoiPhu",
+                "qty": 6
+              }
+            ]
+          }
+        },
+        {
+          "need": 45,
+          "reward": {
+            "khoa": 200,
+            "items": [
+              {
+                "id": "danLoiPhu",
+                "qty": 7
+              }
+            ]
+          }
+        },
+        {
+          "need": 54,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "danLoiPhu",
+                "qty": 7
+              }
+            ]
+          }
+        },
+        {
+          "need": 63,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "danLoiPhu",
+                "qty": 8
+              }
+            ]
+          }
+        },
+        {
+          "need": 72,
+          "reward": {
+            "khoa": 250,
+            "items": [
+              {
+                "id": "danLoiPhu",
+                "qty": 8
+              }
+            ]
+          }
+        },
+        {
+          "need": 81,
+          "reward": {
+            "khoa": 300
+          }
+        }
+      ]
+    },
+    "quyLoiThe": {
+      "metric": "lkt",
+      "tiers": [
+        {
+          "need": 10,
+          "reward": {
+            "khoa": 400,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 20,
+          "reward": {
+            "khoa": 500,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 25
+              }
+            ]
+          }
+        },
+        {
+          "need": 30,
+          "reward": {
+            "khoa": 600,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 30
+              }
+            ]
+          }
+        },
+        {
+          "need": 40,
+          "reward": {
+            "khoa": 650,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 30
+              }
+            ]
+          }
+        },
+        {
+          "need": 50,
+          "reward": {
+            "khoa": 700,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 35
+              }
+            ]
+          }
+        },
+        {
+          "need": 60,
+          "reward": {
+            "khoa": 700,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 35
+              }
+            ]
+          }
+        },
+        {
+          "need": 70,
+          "reward": {
+            "khoa": 750,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 35
+              }
+            ]
+          }
+        },
+        {
+          "need": 80,
+          "reward": {
+            "khoa": 800,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 40
+              }
+            ]
+          }
+        },
+        {
+          "need": 90,
+          "reward": {
+            "khoa": 850,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 40
+              }
+            ]
+          }
+        },
+        {
+          "need": 100,
+          "reward": {
+            "khoa": 950,
+            "items": [
+              {
+                "id": "loiTuy",
+                "qty": 40
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyTinhTu": {
+      "metric": "ttSao",
+      "tiers": [
+        {
+          "need": 8,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 16,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 24,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 32,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 40,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 48,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 56,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 64,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 72,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 80,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 88,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 96,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 104,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        },
+        {
+          "need": 112,
+          "reward": {
+            "khoa": 90,
+            "items": [
+              {
+                "id": "quanTinhLenh",
+                "qty": 7
+              },
+              {
+                "id": "tinhTuy",
+                "qty": 20
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "quyTinhTuHi": {
+      "metric": "ttLuc",
+      "tiers": [
+        {
+          "need": 60,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        },
+        {
+          "need": 75,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        },
+        {
+          "need": 90,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        },
+        {
+          "need": 105,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        },
+        {
+          "need": 120,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        },
+        {
+          "need": 135,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        },
+        {
+          "need": 150,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        },
+        {
+          "need": 165,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        },
+        {
+          "need": 180,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        },
+        {
+          "need": 195,
+          "reward": {
+            "khoa": 1110,
+            "items": [
+              {
+                "id": "tinhTuy",
+                "qty": 170
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "offerMeta": {
+    "upPet": {
+      "mats": [
+        {
+          "id": "thuLinhChau",
+          "low": 30,
+          "auto": [
+            "petStar",
+            "petEvolve",
+            "petInherit"
+          ]
+        },
+        {
+          "id": "duongThuDan",
+          "low": 10,
+          "auto": [
+            "useItem"
+          ]
+        },
+        {
+          "id": "thuHonThach",
+          "low": 1
+        }
+      ]
+    },
+    "upSword": {
+      "mats": [
+        {
+          "id": "kiemTinh",
+          "low": 36,
+          "auto": [
+            "swordUp"
+          ]
+        }
+      ]
+    },
+    "upMl": {
+      "mats": [
+        {
+          "id": "luanVanThach",
+          "low": 6,
+          "auto": [
+            "mlLevel"
+          ]
+        },
+        {
+          "id": "tayLuanThach",
+          "low": 7
+        }
+      ]
+    },
+    "upDv": {
+      "mats": [
+        {
+          "id": "vucThach",
+          "low": 26,
+          "auto": [
+            "dvUp"
+          ]
+        },
+        {
+          "id": "vucVanThach",
+          "low": 7
+        }
+      ]
+    },
+    "upDvHi": {
+      "mats": [
+        {
+          "id": "vucThach",
+          "low": 60,
+          "auto": [
+            "dvUp"
+          ]
+        }
+      ],
+      "deep": true
+    },
+    "upDq": {
+      "mats": [
+        {
+          "id": "daoNguyenDan",
+          "low": 30,
+          "auto": [
+            "dqUp"
+          ]
+        }
+      ],
+      "deep": true
+    },
+    "upLk": {
+      "mats": [
+        {
+          "id": "loiTuy",
+          "low": 30,
+          "auto": [
+            "lkTemper"
+          ]
+        }
+      ],
+      "deep": true
+    },
+    "upLp": {
+      "mats": [
+        {
+          "id": "danLoiPhu",
+          "low": 0
+        }
+      ],
+      "kp": true
+    },
+    "upTt": {
+      "mats": [
+        {
+          "id": "tinhDang",
+          "low": 16,
+          "auto": [
+            "ttLight"
+          ]
+        },
+        {
+          "id": "quanTinhLenh",
+          "low": 1
+        },
+        {
+          "id": "tinhTuy",
+          "low": 30,
+          "auto": [
+            "ttLuc"
+          ]
+        }
+      ]
+    },
+    "upTtHi": {
+      "mats": [
+        {
+          "id": "tinhTuy",
+          "low": 60,
+          "auto": [
+            "ttLuc"
+          ]
+        }
+      ],
+      "deep": true
+    },
+    "upKm": {
+      "mats": [
+        {
+          "id": "thongMachDan",
+          "low": 3
+        }
+      ]
+    },
+    "upRefine": {
+      "mats": [
+        {
+          "id": "thanHoaTinh",
+          "low": 10
+        }
+      ],
+      "deep": true,
+      "hold": "Thần Luyện ★11 quá hời: 20–25 %/1.000 ngọc ở giá lẻ (trần 14) — chỉnh giá bước ★11 trước (B-637)"
+    },
+    "upCos": {
+      "mats": [
+        {
+          "id": "thaiVanCam",
+          "low": 30,
+          "auto": [
+            "cosStar"
+          ]
+        }
+      ],
+      "deep": true
+    },
+    "upGem": {
+      "mats": [
+        {
+          "id": "hongMongTinh",
+          "low": 0
+        }
+      ],
+      "kp": true
+    },
+    "upTkt": {
+      "mats": [
+        {
+          "id": "thanKhiTinh",
+          "low": 0
+        }
+      ],
+      "kp": true
+    },
+    "upBl": {
+      "mats": [
+        {
+          "id": "boiLinhDan",
+          "low": 0
+        }
+      ],
+      "kp": true
+    },
+    "upOk": {
+      "mats": [
+        {
+          "id": "onKiemThach",
+          "low": 0
+        }
+      ],
+      "kp": true
+    },
+    "upBlu": {
+      "mats": [
+        {
+          "id": "boiLuanDan",
+          "low": 0
+        }
+      ],
+      "kp": true
+    },
+    "upKd": {
+      "mats": [
+        {
+          "id": "kyDuyenThiem",
+          "low": 0
+        }
+      ],
+      "kp": true
+    },
+    "upVt": {
+      "mats": [
+        {
+          "id": "vanThuHuong",
+          "low": 0
+        }
+      ],
+      "kp": true
+    }
+  },
+  "itemOverrides": {
+    "doatHonPhien": {
+      "id": "doatHonPhien",
+      "name": "Đoạt Hồn Phiên",
+      "desc": "Dùng để kích hoạt Đoạt Hồn trong tối đa 10 phút. Bắt thành công 1 người sẽ mất hiệu lực, phải dùng phiên mới để bắt tiếp. Chết mất hiệu lực. Vật phẩm khóa giao dịch.",
+      "icon": "skx-nt_phienPhap",
+      "kind": "consumable",
+      "stack": 999,
+      "price": 0,
+      "keep": true,
+      "use": {
+        "soulBanner": true
+      }
+    }
+  }
+}

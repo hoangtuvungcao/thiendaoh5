@@ -1,0 +1,22 @@
+// Thiên Kiếp Lục — src/game/core/war.js
+import { Ct as e, fn as t, wt as n } from "../data/nguyenThan.js";
+import { Tt as r, hl as i } from "../data/maps.js";
+import { $ as a, Ft as o, Ht as s, St as c, Vt as l, Z as u, _t as d, at as f, en as p, et as m, gn as h, gt as g, ht as _, jt as v, ot as y, rt as b, st as x, tt as S, wt as C, xt as w, yt as T } from "../data/tinhVuc.js";
+import { O as E, p as D } from "../data/activityDrops.js";
+import { _ as O, f as k, l as A } from "./i18nTranslator.js";
+import { c as j, r as M, t as N, u as P } from "./gameSessionStore.js";
+import { y as F } from "../hud/social.js";
+import { ct as I, k as L, v as R, x as z } from "../hud/BossDamageRankingHud.js";
+import { t as B } from "../data/vietnameseDisplayNames.js";
+import { a as V, n as H } from "../data/shared.js";
+import "../ui/copy.js";
+var U = (t2) => L() ? R(t2) : A(`content.faction.${t2}.name`, e[t2]);
+function W() {
+  let e2 = z.msg, t2 = N.mapId === f, r2 = e2?.side, i2 = V(M), a2 = i2 >= 9, o2 = e2?.phase === `live`, s2 = e2?.phase === `live` || e2?.phase === `announce`, c2 = j(w), u2 = e2?.entry ? e2.entry.entered ? `again` : e2.entry.free > 0 ? `free` : c2 > 0 ? `ticket` : `none` : `unknown`, p2 = u2 === `ticket` || u2 === `none` || u2 === `again` && !!e2?.entry?.ticket, m2 = n[M.sect ?? `thaiHu`]?.element ?? `kim`, h2 = e2?.phase === `live` ? e2.scores : e2?.last?.scores, g2 = h2 && h2.chinh + h2.ta ? h2.chinh / (h2.chinh + h2.ta) * 100 : 50, _2 = o2 && r2 && h2 ? l(h2[r2], h2[r2 === `chinh` ? `ta` : `chinh`]) : `win`, y2 = o2 && u2 !== `again` && u2 !== `unknown`, b2 = y2 && e2 ? v(e2.endsAt + 1e3) : null, x2 = a2 ? y2 && b2 ? O(`ui.war.shutNote`, { time: I(b2.startsAt), open: I(b2.startsAt - d[0].announceMs) }) : u2 === `none` && s2 ? O(`ui.war.noEntryNote`) : s2 ? `` : O(`ui.war.closedNote`, { mins: d[0].announceMs / 6e4 }) : O(`ui.vault.needLevel`, { level: H(9), mine: H(i2) });
+  return { msg: e2, inWar: t2, mySide: r2, level: i2, levelOk: a2, live: o2, open: s2, shut: y2, tickets: c2, how: u2, half: p2, element: m2, sc: h2, share: g2, res0: _2, why: x2, note: t2 ? `` : !a2 || y2 ? x2 : u2 === `none` && s2 ? O(`ui.war.noneNote`) : u2 === `ticket` && s2 ? O(`ui.war.ticketNote`, { n: c2 }) : u2 === `again` && o2 ? e2?.entry?.ticket ? O(`ui.war.ticketHuan`) : O(`ui.war.enteredNote`) : u2 === `again` ? O(`ui.war.signedNote`) : u2 === `free` && s2 ? O(`ui.war.freeNote`) : `` };
+}
+var G = (e2, n2) => ({ items: [...E(`war`, s(e2, 0, n2.element)), { id: S, qty: o(e2, 1, n2.half) }, ...D(`war`, n2.level, r.war[e2], M.root ? t(M.root) : void 0)] }), K = () => [[`win`, O(`ui.war.win`), { icon: `war-drum` }], [`draw`, O(`ui.war.draw`), { icon: `yin-yang` }], [`lose`, O(`ui.war.lose`), { icon: `cracked-shield` }]], q = [1, 2, 3, 10].map((e2, t2, n2) => ({ top: e2, from: t2 ? n2[t2 - 1] + 1 : 1, qty: p(e2) })), J = () => (F.rank.war ?? []).slice(0, 10), Y = () => {
+  let e2 = J().findIndex((e3) => e3.name === M.name);
+  return e2 >= 0 ? e2 + 1 : F.rankMe.war?.pos;
+}, X = () => h(P()) + 6048e5 - P(), Z = `${b[0]}–${b[4]}`, Q = () => [[`hourglass`, O(`ui.war.schedule`, { hours: a.join(` · `) })], [`crossed-swords`, O(`ui.war.help.points`, { kill: Z, assist: 3 })], [`sands-of-time`, O(`ui.war.rule.stay`, { pct: Math.round(T * 100), min: y / 6e4 })], [`present`, O(`ui.war.help.reward`)]], $ = () => [O(`ui.war.rule.1`, { sec: g / 1e3 }), O(`ui.war.rule.2`, { kill: Z, lo: b[0], hi: b[4], assist: 3, sec: _ / 1e3 }), O(`ui.war.rule.3`), O(`ui.war.rule.4`, { win: 60 }), O(`ui.war.rule.5`), O(`ui.war.rule.stay`, { pct: Math.round(T * 100), min: y / 6e4 }), O(`ui.war.rule.6`, { win: m.win, draw: m.draw, lose: m.lose, per: 4, max: 10 }), O(`ui.war.rule.7`, { cap: 2, hold: 1, sec: u / 1e3 }), O(`ui.war.rule.8`, { loa: 10, min: 5, pts: 6 }), O(`ui.war.rule.9`, { max: 40, cap: x }), O(`ui.war.rule.10`, { top: 10, t1: B.title(i[0][0]), t2: B.title(i[1][0]), t3: B.title(i[2][0]), p1: k(i[0][4]), p2: k(i[1][4]), p3: k(i[2][4]) }), O(`ui.war.rule.11`, { mins: d[0].announceMs / 6e4 }), O(`ui.war.rule.12`, { binh: c.binh.points, tinh: c.tinh.points, at: C / 6e4, tuong: c.tuong.points, bonus: 60 })], ee = (e2) => [[`crossed-swords`, O(`ui.war.chip.points`, { kill: Z, assist: 3 })], [`flag-objective`, O(`ui.war.chip.troops`, { binh: c.binh.points, tinh: c.tinh.points, tuong: c.tuong.points })], [`pagoda`, O(`ui.war.chip.flags`)], ...e2 ? [] : [[`bloody-sword`, O(`ui.war.chip.streak`)]]];
+export { Q as a, $ as c, U as i, X as l, q as n, Y as o, ee as r, G as s, K as t, W as u };

@@ -1,0 +1,2 @@
+// Thiên Kiếp Lục — src/game/i18n/id.js
+import{t as e}from"../shared/i18nIdItems.v2.js";import{t}from"../shared/i18nIdQuests.v2.js";import{t as n}from"../shared/i18nIdMonsters.v2.js";import{t as r}from"../shared/i18nIdSystems.v2.js";import{t as i}from"../shared/i18nIdWorld.v2.js";import{t as a}from"../shared/i18nIdCultivation.js";var o={...e,...t,...n,...r,...i,...a};export{o as t};

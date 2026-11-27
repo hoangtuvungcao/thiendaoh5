@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Thiên Kiếp Lục</string>
+    <string name="title_activity_main">Thiên Kiếp Lục</string>
+    <string name="package_name">com.thienkiepluc.game</string>
+    <string name="custom_url_scheme">com.thienkiepluc.game</string>
+</resources>

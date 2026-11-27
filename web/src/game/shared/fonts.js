@@ -1,0 +1,2 @@
+// Thiên Kiếp Lục — src/game/shared/fonts.js
+import{r as e}from"../ui/theme.js";var t=e.split(`,`)[0].trim(),n=typeof document>`u`||!document.fonts?Promise.resolve():Promise.all([...[500,700,800,900].map(e=>`${e} 16px ${t}`),`italic 900 16px ${t}`].map(e=>document.fonts.load(e,`Aaạ Ềỗ`))).then(()=>void 0,()=>void 0),r=`✦★☆◆◇◈▲▼▾▸▶◀●○→←↔⟶➜⇄⟳↻✓✗♥⚡⚔☠⌛≥≤≈≠≡⋮⋯☰⅓⅔⅕☱☲☳☴☵☶☷⟨⟩`;function i(){let t=document.createElement(`canvas`).getContext(`2d`);t&&(t.font=`500 16px ${e}`,t.measureText(r))}n.then(()=>{typeof document<`u`&&document.fonts&&i()});export{n as t};

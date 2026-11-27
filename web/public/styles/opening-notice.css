@@ -1,0 +1,21 @@
+#tkl-opening{border:0;padding:0;outline:none;background:transparent;color:#745f41;width:min(440px,calc(100vw - 20px));max-width:none;overflow:visible;font-family:'M PLUS Rounded 1c',system-ui,sans-serif;font-weight:700;filter:drop-shadow(0 12px 18px #102b3966)}
+#tkl-opening::backdrop{background:#10263777}
+#tkl-opening *{box-sizing:border-box}
+#tkl-opening .opening-frame{position:relative;height:405px;background:url('/assets/ui/window-activity.webp') center/100% 100% no-repeat;text-align:center}
+#tkl-opening h2{position:absolute;top:24px;left:52px;right:52px;height:39px;display:flex;align-items:center;justify-content:center;margin:0;color:#fff2cb;text-shadow:0 1px 2px #195e49;font-size:17px;font-weight:800;line-height:1.2;white-space:nowrap}
+#tkl-opening .opening-close{position:absolute;top:18px;right:13px;border:1.5px solid #c5af77;border-radius:50%;background:linear-gradient(#fff9df,#e9dbb3);box-shadow:0 2px 3px #173d3c55,inset 0 1px #fffef2;cursor:pointer;width:27px;height:27px;padding:0;display:grid;place-items:center;z-index:1;appearance:none}
+#tkl-opening .opening-close:before,#tkl-opening .opening-close:after{content:'';position:absolute;width:12px;height:2px;background:#426a58;border-radius:2px;transform:rotate(45deg)}
+#tkl-opening .opening-close:after{transform:rotate(-45deg)}
+#tkl-opening .opening-body{position:absolute;top:83px;left:30px;right:30px}
+#tkl-opening .opening-name{color:#37755e;font-size:21px;line-height:30px;margin:0}
+#tkl-opening .opening-invite{font-size:12px;line-height:1.9;color:#88775c;margin:10px 0}
+#tkl-opening .opening-date{display:flex;align-items:center;justify-content:center;gap:16px;margin:14px 0}
+#tkl-opening .opening-day{font-size:65px;color:#39745a;line-height:1}
+#tkl-opening .opening-meta{text-align:left;border-left:1px solid #d1bd8c;padding-left:16px}
+#tkl-opening .opening-meta span{display:block;font-size:12px;color:#94805c}
+#tkl-opening .opening-time{display:block;font-size:29px;color:#aa7130;line-height:1.5}
+#tkl-opening .opening-count{display:inline-block;background:#e9edda;border:1px solid #c9d0ad;border-radius:20px;padding:8px 14px;color:#4a6e55;font-size:13px;margin:7px 0 8px;font-variant-numeric:tabular-nums;min-width:200px}
+#tkl-opening .opening-continue{display:flex;align-items:center;justify-content:center;border:0;border-radius:7px;background:url('/assets/ui/btn-primary.webp') center/100% 100% no-repeat;height:35px;width:156px;margin:6px auto 0;color:#724a1b;text-shadow:0 1px #fff1af;font:800 13px 'M PLUS Rounded 1c',system-ui,sans-serif;line-height:1;cursor:pointer;padding:0 0 3px;appearance:none}
+#tkl-opening button:focus-visible{outline:none;box-shadow:0 0 0 2px #fff5d3,0 0 0 4px #668c70}
+@media(max-width:380px){#tkl-opening h2{font-size:15px;left:44px;right:44px}#tkl-opening .opening-body{left:24px;right:24px}#tkl-opening .opening-name{font-size:19px}#tkl-opening .opening-invite{font-size:11px}#tkl-opening .opening-day{font-size:56px}}
+@media(max-height:450px){#tkl-opening{transform:scale(.8)}}

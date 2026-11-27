@@ -1,0 +1,230 @@
+{
+  "forms": [
+    {
+      "id": "thanhLong",
+      "name": "Thanh Long Thần Quân",
+      "el": "moc",
+      "effect": "ptThanhLong",
+      "role": "Bền bỉ · hồi phục",
+      "strike": {
+        "ms": 1500,
+        "power": 0.3,
+        "radius": 0,
+        "effect": {
+          "id": "poison",
+          "to": "target",
+          "durationMs": 5000,
+          "power": 0.04,
+          "stacks": 1
+        }
+      },
+      "heal": 0.012,
+      "passive": {
+        "healPct": 0.004
+      },
+      "desc": "Thần quân giáp ngọc vảy rồng phương Đông, thanh long quấn tay: hồi máu mỗi giây, rồng quật gieo độc."
+    },
+    {
+      "id": "bachHo",
+      "name": "Bạch Hổ Chiến Thần",
+      "el": "kim",
+      "effect": "ptBachHo",
+      "role": "Một mục tiêu · bạo kích",
+      "strike": {
+        "ms": 1500,
+        "power": 0.45,
+        "radius": 0,
+        "effect": {
+          "id": "armorBreak",
+          "to": "target",
+          "durationMs": 3000
+        },
+        "chance": 0.35
+      },
+      "passive": {
+        "crit": 0.002
+      },
+      "desc": "Chiến thần minh quang giáp phương Tây, bạch hổ sau vai: bạo kích tăng vọt, mỗi nhát vồ có thể phá giáp."
+    },
+    {
+      "id": "chuTuoc",
+      "name": "Chu Tước Thần Nữ",
+      "el": "hoa",
+      "effect": "ptChuTuoc",
+      "role": "Diện rộng · hạ quái",
+      "strike": {
+        "ms": 2000,
+        "power": 0.32,
+        "radius": 3,
+        "effect": {
+          "id": "burn",
+          "to": "target",
+          "durationMs": 3000,
+          "power": 0.04
+        }
+      },
+      "passive": {
+        "dmgPct": 0.002
+      },
+      "desc": "Thần nữ phương Nam nâng hỏa liên, chu tước đậu đạo luân: vòng lửa quanh mình theo nhịp, thiêu mọi kẻ đứng gần."
+    },
+    {
+      "id": "huyenVu",
+      "name": "Huyền Vũ Chân Quân",
+      "el": "thuy",
+      "effect": "ptHuyenVu",
+      "role": "Đỡ đòn · đấu người chơi",
+      "strike": {
+        "ms": 2000,
+        "power": 0.18,
+        "radius": 2.5,
+        "effect": {
+          "id": "slow",
+          "to": "target",
+          "durationMs": 2000
+        }
+      },
+      "shieldPct": 0.04,
+      "passive": {
+        "defPct": 0.004
+      },
+      "desc": "Chân quân phương Bắc cầm thất tinh kiếm, quy xà cuộn dưới mây: dựng khiên lúc giáng lâm, phản đòn, làm chậm kẻ đứng gần."
+    },
+    {
+      "id": "kyLan",
+      "name": "Kỳ Lân Thánh Vương",
+      "el": "tho",
+      "effect": "ptKyLan",
+      "role": "Khống chế · Yêu Vương",
+      "strike": {
+        "ms": 2000,
+        "power": 0.28,
+        "radius": 3,
+        "effect": {
+          "id": "stun",
+          "to": "target",
+          "durationMs": 600
+        },
+        "chance": 0.2
+      },
+      "passive": {
+        "dmgTakenPct": -0.002
+      },
+      "desc": "Thánh vương trung ương giáp vàng, kỳ lân quấn vai: hào quang trấn áp, mỗi cú dậm có thể làm choáng ngắn."
+    }
+  ],
+  "talents": [
+    [
+      {
+        "id": "tuThan",
+        "name": "Tụ Thần",
+        "desc": "Thần Lực tích nhanh hơn 25% — giáng lâm sớm hơn mỗi trận.",
+        "tl": 0.25
+      },
+      {
+        "id": "truongTon",
+        "name": "Trường Tồn",
+        "desc": "Hóa thân kéo dài thêm 4 giây.",
+        "dur": 4000
+      },
+      {
+        "id": "khaiLinh",
+        "name": "Khai Linh",
+        "desc": "Lúc giáng lâm hồi ngay 12% khí huyết.",
+        "open": 0.12
+      }
+    ],
+    [
+      {
+        "id": "thanUy",
+        "name": "Thần Uy",
+        "desc": "Đòn hư ảnh mạnh hơn 20%.",
+        "pow": 0.2
+      },
+      {
+        "id": "quangVuc",
+        "name": "Quảng Vực",
+        "desc": "Đòn diện rộng xa thêm 1 ô; thần tướng đánh một mục tiêu thì quật thêm một kẻ đứng gần.",
+        "rad": 1
+      },
+      {
+        "id": "thanToc",
+        "name": "Thần Tốc",
+        "desc": "Thời gian giữa hai đòn hư ảnh giảm 15%.",
+        "rate": 0.85
+      }
+    ],
+    [
+      {
+        "id": "thanHo",
+        "name": "Thần Hộ",
+        "desc": "Lúc giáng lâm kết khiên 8% khí huyết suốt thời gian hóa thân.",
+        "shield": 0.08
+      },
+      {
+        "id": "tramYeu",
+        "name": "Trảm Yêu",
+        "desc": "Đòn hư ảnh lên Yêu Vương và tinh anh mạnh hơn 30%.",
+        "boss": 0.3
+      },
+      {
+        "id": "tranHon",
+        "name": "Trấn Hồn",
+        "desc": "Mỗi đòn hư ảnh 20% làm chậm mục tiêu 2 giây.",
+        "slow": 0.2
+      }
+    ],
+    [
+      {
+        "id": "duUy",
+        "name": "Dư Uy",
+        "desc": "Hết hóa thân còn giữ lại 30 Thần Lực — lần giáng lâm sau tới sớm.",
+        "keep": 30
+      },
+      {
+        "id": "thanNo",
+        "name": "Thần Nộ",
+        "desc": "Suốt lúc hóa thân: bạo kích +6%.",
+        "during": "ptThanNo"
+      },
+      {
+        "id": "hoChu",
+        "name": "Hộ Chủ",
+        "desc": "Suốt lúc hóa thân: sát thương phải nhận −6%.",
+        "during": "ptHoChu"
+      }
+    ],
+    [
+      {
+        "id": "chanThan",
+        "name": "Chân Thân",
+        "desc": "Hiệu ứng hóa thân thêm một tầng (vượt cả 5 sao).",
+        "stack": 1
+      },
+      {
+        "id": "giangLam",
+        "name": "Thiên Uy Giáng Lâm",
+        "desc": "Lúc giáng lâm, sóng thần uy gây 250% công quanh 4 ô và làm choáng 0,8 giây.",
+        "wave": {
+          "power": 2.5,
+          "r": 4,
+          "stunMs": 800
+        }
+      },
+      {
+        "id": "batHu",
+        "name": "Bất Hủ",
+        "desc": "Hóa thân dài thêm 25%, đòn hư ảnh mạnh thêm 10%.",
+        "durK": 0.25,
+        "pow": 0.1
+      }
+    ]
+  ],
+  "stages": [
+    "Ngưng Thần",
+    "Hóa Hình",
+    "Xuất Khiếu",
+    "Thần Du",
+    "Hợp Đạo"
+  ]
+}

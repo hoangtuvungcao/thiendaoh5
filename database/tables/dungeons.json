@@ -1,0 +1,364 @@
+{
+  "huyetYMatThat": {
+    "id": "huyetYMatThat",
+    "name": "Huyết Y Mật Thất",
+    "subtitle": "Dấu tích của Huyết Y Nhân dưới lòng U Minh Cổ Mộ",
+    "map": "matThat",
+    "minLevel": 15,
+    "maxPlayers": 5,
+    "timeMs": 900000,
+    "dailyRuns": 3,
+    "scale": [
+      15,
+      98
+    ],
+    "waves": [
+      {
+        "mobs": [
+          {
+            "monster": "thiQuy",
+            "count": 8
+          }
+        ],
+        "say": "Nắp quan tài bật tung — thi quỷ trồi lên từ khắp mật thất!"
+      },
+      {
+        "mobs": [
+          {
+            "monster": "huyetYDo",
+            "count": 5
+          },
+          {
+            "monster": "coMoThiVe",
+            "count": 3
+          }
+        ],
+        "say": "Huyết Y Đồ niệm chú, đám Thi Vệ đứng chắn phía trước — chúng đang bảo vệ thứ gì đó."
+      },
+      {
+        "mobs": [
+          {
+            "monster": "coMoThiTuong",
+            "count": 2
+          },
+          {
+            "monster": "thiQuy",
+            "count": 6
+          }
+        ],
+        "say": "Mặt đất rung chuyển: hai Thi Tướng thức giấc!"
+      }
+    ],
+    "boss": {
+      "monster": "huyetYPhanThan",
+      "say": "\"Các ngươi tìm được tới tận đây… thật không ngờ.\" — Huyết Y Phân Thân bước ra từ bóng tối."
+    },
+    "reward": [
+      {
+        "id": "biCanhNgocGian",
+        "qty": 3
+      }
+    ]
+  },
+  "huyetYAcMong": {
+    "id": "huyetYAcMong",
+    "name": "Huyết Y Mật Thất · Ác Mộng",
+    "subtitle": "Mật thất đã thấm huyết khí của Hư Không — kẻ canh giữ mạnh hơn người bước vào",
+    "map": "matThat",
+    "minLevel": 53,
+    "maxPlayers": 5,
+    "timeMs": 900000,
+    "dailyRuns": 3,
+    "scale": [
+      53,
+      98
+    ],
+    "waves": [
+      {
+        "mobs": [
+          {
+            "monster": "thiQuy",
+            "count": 8
+          }
+        ],
+        "say": "Nắp quan tài bật tung — thi quỷ trồi lên từ khắp mật thất!"
+      },
+      {
+        "mobs": [
+          {
+            "monster": "huyetYDo",
+            "count": 5
+          },
+          {
+            "monster": "coMoThiVe",
+            "count": 3
+          }
+        ],
+        "say": "Huyết Y Đồ niệm chú, đám Thi Vệ đứng chắn phía trước — chúng đang bảo vệ thứ gì đó."
+      },
+      {
+        "mobs": [
+          {
+            "monster": "coMoThiTuong",
+            "count": 2
+          },
+          {
+            "monster": "thiQuy",
+            "count": 6
+          }
+        ],
+        "say": "Mặt đất rung chuyển: hai Thi Tướng thức giấc!"
+      }
+    ],
+    "boss": {
+      "monster": "huyetYPhanThan",
+      "say": "\"Các ngươi tìm được tới tận đây… thật không ngờ.\" — Huyết Y Phân Thân bước ra từ bóng tối."
+    },
+    "reward": [
+      {
+        "id": "biCanhNgocGian",
+        "qty": 5
+      },
+      {
+        "id": "honAnLyMoUyen",
+        "qty": 1
+      }
+    ],
+    "of": "huyetYMatThat"
+  },
+  "tinhKhu": {
+    "id": "tinhKhu",
+    "name": "Thiên Đình Tinh Khư",
+    "subtitle": "Tàn điện Cổ Thiên Đình chìm dần vào Hư Không — ba Tinh Trụ cuối cùng còn giữ nền điện",
+    "map": "tinhKhu",
+    "minLevel": 54,
+    "maxPlayers": 5,
+    "timeMs": 1200000,
+    "dailyRuns": 2,
+    "scale": [
+      54,
+      98
+    ],
+    "kills": 300,
+    "own": "tinhKhu",
+    "since": "2026-11-10",
+    "waves": [
+      {
+        "kind": "guard",
+        "mobs": [
+          {
+            "monster": "thucTinhTrung",
+            "count": 10
+          }
+        ],
+        "say": "Hư Không rạn nứt — Thực Tinh Trùng bò ra, gặm vào chân Tinh Trụ! Giữ lấy ít nhất một trụ!"
+      },
+      {
+        "kind": "guard",
+        "mobs": [
+          {
+            "monster": "doaTinhVe",
+            "count": 4
+          },
+          {
+            "monster": "thucTinhTrung",
+            "count": 6
+          }
+        ],
+        "say": "Đọa Tinh Vệ khoác giáp sao vỡ tiến tới — chúng muốn quật đổ những Tinh Trụ còn đứng!"
+      },
+      {
+        "kind": "collapse",
+        "mobs": [
+          {
+            "monster": "doaTinhVe",
+            "count": 3
+          },
+          {
+            "monster": "huAnhSu",
+            "count": 4
+          }
+        ],
+        "say": "Tinh Trụ lặng đi, nền điện bắt đầu sụp vào Hư Không — thấy vòng báo dưới chân thì dời ngay!"
+      }
+    ],
+    "boss": {
+      "monster": "doaTinhThienQuan",
+      "say": "\"Ba nghìn năm ta giữ cửa này, chờ người về. Kẻ tới lại là các ngươi.\" — Đọa Tinh Thiên Quân đứng dậy từ ngai sao vỡ."
+    },
+    "reward": [
+      {
+        "id": "biCanhNgocGian",
+        "qty": 5
+      }
+    ]
+  },
+  "tinhKieu": {
+    "id": "tinhKieu",
+    "name": "Ô Thước Tinh Kiều",
+    "subtitle": "Thiên Hà cạn trơ lòng cát sao, cầu Ô Thước gãy đôi — Tinh Toa phải qua được tới đầu cầu để dệt lại nhịp cầu",
+    "map": "tinhKieu",
+    "minLevel": 76,
+    "maxPlayers": 5,
+    "timeMs": 1200000,
+    "dailyRuns": 2,
+    "scale": [
+      76,
+      98
+    ],
+    "kills": 300,
+    "own": "tinhKieu",
+    "since": "2099-01-05",
+    "waves": [
+      {
+        "kind": "escort",
+        "mobs": [
+          {
+            "monster": "khoHaYeu",
+            "count": 10
+          }
+        ],
+        "say": "Tinh Toa rời bến — Khô Hà Yêu nằm rải dọc lòng sông cạn, chực gặm con thoi! Đi sát bên Toa, đừng để nó một mình."
+      },
+      {
+        "kind": "escort",
+        "mobs": [
+          {
+            "monster": "maTuoc",
+            "count": 8
+          },
+          {
+            "monster": "doanKieuTuong",
+            "count": 1
+          }
+        ],
+        "say": "Bầy Ma Tước sà xuống lao thẳng vào Tinh Toa — Đoạn Kiều Tướng đứng chắn giữa đường phía trước!"
+      }
+    ],
+    "boss": {
+      "monster": "khoHaMaGiao",
+      "say": "Tinh Toa tới đầu cầu — lòng sông cạn nứt toác, Khô Hà Ma Giao trồi lên quấn lấy nhịp cầu gãy!"
+    },
+    "reward": [
+      {
+        "id": "biCanhNgocGian",
+        "qty": 5
+      }
+    ]
+  },
+  "phongLo": {
+    "id": "phongLo",
+    "name": "Phong Lô",
+    "subtitle": "Cùng tổ đội giữ trận ấn và trấn áp lò phong hỏa",
+    "map": "phongLo",
+    "minLevel": 9,
+    "maxPlayers": 5,
+    "timeMs": 720000,
+    "dailyRuns": 2,
+    "survival": true,
+    "scale": [
+      9,
+      98
+    ],
+    "waves": [
+      {
+        "mobs": [
+          {
+            "monster": "thucTinhTrung",
+            "count": 8
+          }
+        ],
+        "say": "Quái đã tràn vào vòng lò. Dọn sân và giữ sức cho chặng tới."
+      },
+      {
+        "mobs": [
+          {
+            "monster": "doaTinhVe",
+            "count": 3
+          },
+          {
+            "monster": "thucTinhTrung",
+            "count": 4
+          }
+        ],
+        "say": "Tinh vệ vây lò. Hạ chúng để chốt phần thưởng đầu tiên."
+      },
+      {
+        "kind": "guard",
+        "mobs": [
+          {
+            "monster": "thucTinhTrung",
+            "count": 12
+          }
+        ],
+        "say": "Giữ ít nhất một trận ấn tới hết giờ."
+      },
+      {
+        "kind": "collapse",
+        "mobs": [
+          {
+            "monster": "doaTinhVe",
+            "count": 6
+          }
+        ],
+        "say": "Mặt sân nứt rồi. Rời vòng báo trước khi sàn sụp!"
+      }
+    ],
+    "boss": {
+      "monster": "phongLoGiamSu",
+      "say": "Giám Sứ Phong Lô tỉnh dậy. Hãy dập tắt lửa lò!"
+    },
+    "reward": []
+  },
+  "tranYeuThap": {
+    "id": "tranYeuThap",
+    "name": "Trấn Yêu Tháp",
+    "subtitle": "Tháp phong ấn yêu ma của mọi vùng đất — không ai biết nó sâu bao nhiêu tầng",
+    "map": "tranYeuThap",
+    "minLevel": 53,
+    "maxPlayers": 5,
+    "timeMs": 180000,
+    "dailyRuns": 0,
+    "waves": [],
+    "reward": [],
+    "tower": true,
+    "boss": {
+      "monster": "xichUyenMaTo",
+      "say": "Tầng trấn thủ — một bá chủ bị phong trong tháp đã thức giấc!"
+    }
+  },
+  "tongMonThu": {
+    "id": "tongMonThu",
+    "name": "Hộ Sơn Thú Hồn",
+    "subtitle": "Thú hồn trấn sơn thức giấc mỗi ngày một lần — cả tông môn cùng ra tay",
+    "map": "matThat",
+    "minLevel": 9,
+    "maxPlayers": 20,
+    "timeMs": 900000,
+    "dailyRuns": 1,
+    "waves": [],
+    "scale": [
+      9,
+      98
+    ],
+    "guild": true,
+    "boss": {
+      "monster": "hoSonThuHon",
+      "say": "Hộ Sơn Thú Hồn gầm vang — cả mật thất rung chuyển!"
+    },
+    "reward": [
+      {
+        "id": "cuongHoaThach",
+        "qty": 10
+      },
+      {
+        "id": "taiTaoTinh",
+        "qty": 6
+      },
+      {
+        "id": "hoPhuThach",
+        "qty": 1
+      }
+    ]
+  }
+}

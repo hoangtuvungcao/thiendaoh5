@@ -1,0 +1,76 @@
+[
+  {
+    "name": "Luyện Khí",
+    "baseChance": 1,
+    "tribulation": false,
+    "color": "#c8d0dc"
+  },
+  {
+    "name": "Trúc Cơ",
+    "baseChance": 0.65,
+    "tribulation": false,
+    "color": "#6fcf9a"
+  },
+  {
+    "name": "Kim Đan",
+    "baseChance": 0.4,
+    "tribulation": true,
+    "color": "#e8c35a"
+  },
+  {
+    "name": "Nguyên Anh",
+    "baseChance": 0.25,
+    "tribulation": true,
+    "color": "#b48cff",
+    "openDay": 3
+  },
+  {
+    "name": "Hóa Thần",
+    "baseChance": 0.15,
+    "tribulation": true,
+    "color": "#ff7a6a",
+    "openDay": 5
+  },
+  {
+    "name": "Luyện Hư",
+    "baseChance": 0.1,
+    "tribulation": true,
+    "color": "#8fd8ff",
+    "openDay": 9
+  },
+  {
+    "name": "Hợp Thể",
+    "baseChance": 0.07,
+    "tribulation": true,
+    "color": "#ff9fd2",
+    "openDay": 20
+  },
+  {
+    "name": "Đại Thừa",
+    "baseChance": 0.06,
+    "tribulation": true,
+    "color": "#ff8a7a",
+    "openDay": 31
+  },
+  {
+    "name": "Độ Kiếp",
+    "baseChance": 0.05,
+    "tribulation": true,
+    "color": "#b89cff",
+    "openDay": 46
+  },
+  {
+    "name": "Chân Tiên",
+    "baseChance": 0.04,
+    "tribulation": true,
+    "color": "#7fe0c8",
+    "openDay": 68
+  },
+  {
+    "name": "Kim Tiên",
+    "baseChance": 0.03,
+    "tribulation": true,
+    "color": "#ffd45a",
+    "openDay": 97
+  }
+]
