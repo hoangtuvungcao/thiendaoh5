@@ -27,5 +27,15 @@
     {"need":60,"reward":{"khoa":10,"items":[{"id":"thuBi","qty":6},{"id":"langNha","qty":3}]}},
     {"need":80,"reward":{"linhThach":3000,"items":[{"id":"tuLinhDan","qty":1},{"id":"nhamTinh","qty":3},{"id":"thuTam","qty":3}]}},
     {"need":100,"reward":{"khoa":20,"items":[{"id":"docNang","qty":3},{"id":"nhamTinh","qty":2}]}}
+  ],
+  "levels": [
+    {"need":9,"reward":{"linhThach":2000,"items":[{"id":"hoiKhiDan","qty":30}]}},
+    {"need":18,"reward":{"khoa":50,"items":[]}},
+    {"need":27,"reward":{"items":[{"id":"cuongHoaThach","qty":50},{"id":"daiHoanDan","qty":10}]}},
+    {"need":36,"reward":{"khoa":80,"items":[{"id":"hoPhuThach","qty":3}]}},
+    {"need":45,"reward":{"khoa":100,"items":[]}},
+    {"need":54,"reward":{"khoa":150,"items":[{"id":"taiTaoTinh","qty":100}]}},
+    {"need":63,"reward":{"khoa":200,"items":[{"id":"hoPhuThach","qty":5}]}},
+    {"need":72,"reward":{"khoa":300,"items":[]}}
   ]
 }

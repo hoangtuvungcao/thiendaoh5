@@ -4198,7 +4198,6 @@ mod tests {
             "marketBuy",
             "marketCancel",
             "claim",
-            "claimAll",
             "kdDraw",
             "wheelSpin",
             "ltExchange",
@@ -4536,10 +4535,17 @@ mod tests {
         let own = get_character_room(&state, "dongPhu", 1, "g1").await;
         let other = get_character_room(&state, "dongPhu", 1, "g3").await;
         assert!(!Arc::ptr_eq(&own, &other));
-        let invalid = state.get_or_create_room("dongPhu", 1).await;
-        assert!(!character_matches_room(
+        // Characters on the public map with no instance belong in its public
+        // room; private garden instances remain isolated from that room.
+        let public = state.get_or_create_room("dongPhu", 1).await;
+        assert!(character_matches_room(
             &json!({"map":"dongPhu"}),
-            &*invalid.read().await
+            &*public.read().await
+        ));
+        let private = get_character_room(&state, "dongPhu", 1, "g999").await;
+        assert!(!character_matches_room(
+            &json!({"map":"dongPhu","instance":"g3"}),
+            &*private.read().await
         ));
         drop(sockets);
         server.abort();

@@ -7,6 +7,7 @@ use crate::state::{AppState, PersistentDb};
 use crate::ws::{reject_action, send_room_msg};
 use anyhow::{anyhow, bail, ensure, Result};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -60,6 +61,179 @@ fn named(db: &PersistentDb, n: &str) -> Result<u64> {
 fn name(ch: &Value) -> &str {
     ch["name"].as_str().unwrap_or("")
 }
+
+/// Snapshot the map of each live character, ignoring stale room/session rows.
+async fn live_character_maps(state: &AppState) -> HashMap<u64, String> {
+    let rooms = state
+        .rooms
+        .iter()
+        .map(|room| room.value().clone())
+        .collect::<Vec<_>>();
+    let mut result = HashMap::new();
+    for room in rooms {
+        let room = room.read().await;
+        for player in room.players.values() {
+            if state
+                .active_sessions
+                .get(&player.account_id)
+                .is_some_and(|session| session.value() == &player.session_id)
+            {
+                result.insert(player.account_id, room.map_id.clone());
+            }
+        }
+    }
+    result
+}
+
+fn bounty_board(
+    db: &PersistentDb,
+    who: u64,
+    now: i64,
+    live_maps: &HashMap<u64, String>,
+) -> Value {
+    let mut target_counts = HashMap::<u64, usize>::new();
+    for row in db.characters.values().flat_map(|ch| {
+        ch["svBounties"].as_array().into_iter().flatten()
+    }) {
+        if row["endsAt"].as_i64().unwrap_or(0) > now {
+            if let Some(target) = row["target"].as_u64() {
+                *target_counts.entry(target).or_default() += 1;
+            }
+        }
+    }
+
+    let mut list = db
+        .characters
+        .iter()
+        .flat_map(|(owner, ch)| {
+            ch["svBounties"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|row| row["endsAt"].as_i64().unwrap_or(0) > now)
+                .map(move |row| (*owner, row))
+        })
+        .map(|(owner, row)| {
+            let target_id = row["target"].as_u64();
+            let target = target_id.and_then(|id| db.characters.get(&id));
+            let mut public = row.clone();
+            public["mine"] = json!(owner == who);
+            public["n"] = json!(target_id
+                .and_then(|id| target_counts.get(&id).copied())
+                .unwrap_or(1));
+            if let Some(target) = target {
+                public["name"] = target["name"].clone();
+                public["sect"] = target["sect"].clone();
+                public["gender"] = target["appearance"]["gender"].clone();
+                public["realm"] = target["realm"].clone();
+                public["layer"] = target["layer"].clone();
+            }
+            let map = target_id.and_then(|id| live_maps.get(&id));
+            public["online"] = json!(map.is_some());
+            if let Some(map) = map {
+                public["map"] = json!(map);
+            } else {
+                public.as_object_mut().unwrap().remove("map");
+            }
+            public
+        })
+        .collect::<Vec<_>>();
+    list.sort_by(|a, b| {
+        a["endsAt"]
+            .as_i64()
+            .cmp(&b["endsAt"].as_i64())
+            .then_with(|| a["name"].as_str().cmp(&b["name"].as_str()))
+    });
+    json!({"list":list})
+}
+
+fn mentor_board(
+    db: &PersistentDb,
+    now: i64,
+    live_maps: &HashMap<u64, String>,
+) -> Value {
+    let mut list = db
+        .characters
+        .iter()
+        .filter_map(|(id, ch)| {
+            let pupils = db
+                .characters
+                .values()
+                .filter(|pupil| pupil["mentor"]["master"].as_u64() == Some(*id))
+                .count();
+            (ch["mentor"]["seek"] == true
+                && level(ch) >= 18
+                && ch["mentor"]["master"].is_null()
+                && ch["mentor"]["cd"].as_i64().unwrap_or(0) <= now
+                && pupils < 3)
+                .then(|| {
+                    let mut entry = json!({
+                        "aid":id,
+                        "name":ch["name"],
+                        "sect":ch["sect"],
+                        "gender":ch["appearance"]["gender"],
+                        "realm":ch["realm"],
+                        "layer":ch["layer"],
+                        "pupils":pupils,
+                        "online":live_maps.contains_key(id)
+                    });
+                    if let Some(map) = live_maps.get(id) {
+                        entry["map"] = json!(map);
+                    }
+                    entry
+                })
+        })
+        .collect::<Vec<_>>();
+    list.sort_by(|a, b| {
+        b["online"]
+            .as_bool()
+            .cmp(&a["online"].as_bool())
+            .then_with(|| a["name"].as_str().cmp(&b["name"].as_str()))
+    });
+    json!({"list":list})
+}
+
+fn partner_info(
+    db: &PersistentDb,
+    actor: &Value,
+    live_maps: &HashMap<u64, String>,
+) -> Value {
+    let partner = actor["partner"]
+        .as_str()
+        .and_then(|wanted| db.characters.values().find(|ch| ch["name"] == wanted));
+    let Some(partner) = partner else {
+        return json!({"partner":null});
+    };
+    let partner_id = db
+        .characters
+        .iter()
+        .find_map(|(id, ch)| (ch["name"] == partner["name"]).then_some(*id));
+    let map = partner_id.and_then(|id| live_maps.get(&id));
+    let mut public_partner = json!({
+        "name":partner["name"],
+        "sect":partner["sect"],
+        "gender":partner["appearance"]["gender"],
+        "realm":partner["realm"],
+        "layer":partner["layer"],
+        "online":map.is_some(),
+        "since":actor["svPartner"]["since"]
+    });
+    if let Some(map) = map {
+        public_partner["map"] = json!(map);
+    }
+    let love = actor["svPartner"]["love"].as_i64().unwrap_or(0).max(0);
+    json!({
+        "partner":public_partner,
+        "wedding":actor["svPartner"]["wedding"].as_i64().unwrap_or(0),
+        "love":love,
+        "loveLv":1 + love / 100,
+        "daily":actor["svPartner"]["daily"],
+        "gift":actor["svPartner"]["gift"],
+        "milestones":actor["svPartner"]["milestones"],
+        "day":actor["partnerDay"]
+    })
+}
+
 fn strings(v: &Value) -> Vec<String> {
     v.as_array()
         .into_iter()
@@ -956,6 +1130,11 @@ pub(super) async fn handle(
         }
         return true;
     }
+    let live_maps = if matches!(cmd, "bountyList" | "mentorBoard" | "partnerInfo") {
+        live_character_maps(state).await
+    } else {
+        HashMap::new()
+    };
     let db = state.db.read().await;
     let Some(actor) = db.characters.get(&who) else {
         return false;
@@ -967,36 +1146,192 @@ pub(super) async fn handle(
             send_room_msg(tx, "guilds", json!({"list":list}));
         }
         "bountyList" => {
-            let list: Vec<_> = db
-                .characters
-                .iter()
-                .flat_map(|(id, ch)| {
-                    ch["svBounties"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter(move |r| r["endsAt"].as_i64().unwrap_or(0) > now)
-                        .map(move |r| {
-                            let mut r = r.clone();
-                            r["mine"] = json!(*id == who);
-                            r
-                        })
-                })
-                .collect();
-            send_room_msg(tx, "bounties", json!({"list":list}));
+            send_room_msg(tx, "bounties", bounty_board(&db, who, now, &live_maps));
         }
         "mentorBoard" => {
-            let list:Vec<_>=db.characters.values().filter(|ch|ch["mentor"]["seek"]==true&&level(ch)>=18).map(|ch|json!({"name":ch["name"],"sect":ch["sect"],"realm":ch["realm"],"layer":ch["layer"],"online":true})).collect();
-            send_room_msg(tx, "mentorBoard", json!({"list":list}));
+            send_room_msg(tx, "mentorBoard", mentor_board(&db, now, &live_maps));
         }
         "partnerInfo" => {
-            let partner = actor["partner"]
-                .as_str()
-                .and_then(|n| db.characters.values().find(|c| c["name"] == n));
-            let packet=partner.map(|p|json!({"partner":{"name":p["name"],"sect":p["sect"],"realm":p["realm"],"layer":p["layer"],"online":state.active_sessions.contains_key(&named(&db,name(p)).unwrap_or(0))},"wedding":actor["svPartner"]["wedding"],"love":actor["svPartner"]["love"],"loveLv":1+actor["svPartner"]["love"].as_i64().unwrap_or(0)/100,"daily":actor["svPartner"]["daily"],"gift":actor["svPartner"]["gift"],"milestones":actor["svPartner"]["milestones"]})).unwrap_or(json!({"partner":null}));
-            send_room_msg(tx, "partner", packet);
+            send_room_msg(tx, "partner", partner_info(&db, actor, &live_maps));
         }
         _ => return false,
     }
     true
+}
+
+#[cfg(test)]
+mod social_views_tests {
+    use super::*;
+
+    fn character(name: &str, realm: i64, layer: i64) -> Value {
+        json!({
+            "name":name,
+            "sect":"thaiHu",
+            "realm":realm,
+            "layer":layer,
+            "appearance":{"gender":"nam"},
+            "friends":[],
+            "inventory":[],
+            "linhThach":1_000_000,
+            "mentor":{"seek":false,"master":null,"cd":0}
+        })
+    }
+
+    #[test]
+    fn bounty_board_uses_canonical_target_presence_and_counts_live_contracts() {
+        let mut db = PersistentDb::default();
+        let mut poster = character("Poster", 0, 1);
+        poster["svBounties"] = json!([
+            {"id":"b1","target":3,"name":"stale name","total":5000,"endsAt":200,"at":1},
+            {"id":"b2","target":3,"name":"stale name","total":8000,"endsAt":300,"at":2},
+            {"id":"expired","target":3,"name":"Target","total":9000,"endsAt":99,"at":0}
+        ]);
+        db.characters.insert(1, poster);
+        db.characters.insert(2, character("Other", 0, 1));
+        db.characters.insert(3, character("Target", 2, 4));
+        let live = HashMap::from([(3, "vanKhe".to_owned())]);
+
+        let packet = bounty_board(&db, 1, 100, &live);
+        let rows = packet["list"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["name"], "Target");
+        assert_eq!(rows[0]["n"], 2);
+        assert_eq!(rows[0]["mine"], true);
+        assert_eq!(rows[0]["online"], true);
+        assert_eq!(rows[0]["map"], "vanKhe");
+        assert_eq!(rows[0]["realm"], 2);
+        assert_eq!(rows[1]["n"], 2);
+        assert_eq!(rows[1]["endsAt"], 300);
+    }
+
+    #[test]
+    fn mentor_board_filters_unavailable_masters_and_returns_client_fields() {
+        let mut db = PersistentDb::default();
+        let mut master = character("Master", 2, 1);
+        master["mentor"]["seek"] = json!(true);
+        db.characters.insert(1, master);
+        let mut full = character("Full", 2, 1);
+        full["mentor"]["seek"] = json!(true);
+        db.characters.insert(2, full);
+        for id in 10..13 {
+            let mut pupil = character("Pupil", 1, 1);
+            pupil["mentor"]["master"] = json!(2);
+            db.characters.insert(id, pupil);
+        }
+        let mut blocked = character("Blocked", 2, 1);
+        blocked["mentor"]["seek"] = json!(true);
+        blocked["mentor"]["cd"] = json!(101);
+        db.characters.insert(4, blocked);
+        let mut learning = character("Learning", 2, 1);
+        learning["mentor"]["seek"] = json!(true);
+        learning["mentor"]["master"] = json!(1);
+        db.characters.insert(5, learning);
+        let live = HashMap::from([(1, "vanKhe".to_owned())]);
+
+        let packet = mentor_board(&db, 100, &live);
+        let rows = packet["list"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["name"], "Master");
+        assert_eq!(rows[0]["pupils"], 1);
+        assert_eq!(rows[0]["online"], true);
+        assert_eq!(rows[0]["map"], "vanKhe");
+        assert_eq!(rows[0]["gender"], "nam");
+    }
+
+    #[test]
+    fn partner_info_includes_anniversary_state_without_faking_online_presence() {
+        let mut db = PersistentDb::default();
+        let mut actor = character("Alpha", 0, 1);
+        actor["partner"] = json!("Beta");
+        actor["svPartner"] = json!({
+            "since":1_000,
+            "wedding":2,
+            "love":250,
+            "daily":true,
+            "gift":false,
+            "milestones":3
+        });
+        actor["partnerDay"] = json!({"day":"2026-11-27","kills":8,"gift":true,"done":false});
+        db.characters.insert(1, actor.clone());
+        db.characters.insert(2, character("Beta", 1, 3));
+
+        let packet = partner_info(&db, &actor, &HashMap::new());
+        assert_eq!(packet["partner"]["name"], "Beta");
+        assert_eq!(packet["partner"]["online"], false);
+        assert_eq!(packet["partner"]["since"], 1_000);
+        assert_eq!(packet["wedding"], 2);
+        assert_eq!(packet["loveLv"], 3);
+        assert_eq!(packet["day"]["kills"], 8);
+
+        let connected = partner_info(&db, &actor, &HashMap::from([(2, "vanKhe".to_owned())]));
+        assert_eq!(connected["partner"]["online"], true);
+        assert_eq!(connected["partner"]["map"], "vanKhe");
+    }
+}
+
+#[cfg(test)]
+mod advanced_lifecycle_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn bounty_mentor_seek_and_partner_pairing_commit_and_restore() {
+        let state = crate::state::test_support::state();
+        let master = json!({
+            "name":"Master",
+            "sect":"thaiHu",
+            "realm":2,
+            "layer":1,
+            "appearance":{"gender":"nam"},
+            "partner":null,
+            "friends":[{"name":"Beta","intimacy":520}],
+            "mentor":{"master":null,"seek":false,"cd":0},
+            "linhThach":1_000_000,
+            "inventory":[{"id":"nhanDongTam","uid":"ring-1","qty":1}]
+        });
+        let beta = json!({
+            "name":"Beta",
+            "sect":"thaiHu",
+            "realm":1,
+            "layer":1,
+            "appearance":{"gender":"nu"},
+            "partner":null,
+            "friends":["Master"],
+            "mentor":{"master":null,"seek":false,"cd":0},
+            "linhThach":1_000_000,
+            "inventory":[]
+        });
+        {
+            let mut db = state.db.write().await;
+            db.characters.insert(1, master);
+            db.characters.insert(2, beta);
+        }
+        state.save_db().await;
+        let now = 1_800_000_000_000_i64;
+        state
+            .mutate_persisted(|db| advanced_transaction(&state, db, 1, "bountyPost", &json!({"name":"Beta","tier":0}), now))
+            .await
+            .unwrap();
+        state
+            .mutate_persisted(|db| advanced_transaction(&state, db, 1, "mentorSeek", &json!({"on":true}), now))
+            .await
+            .unwrap();
+        state
+            .mutate_persisted(|db| advanced_transaction(&state, db, 1, "partnerAsk", &json!({"name":"Beta","ring":"ring-1"}), now))
+            .await
+            .unwrap();
+        state
+            .mutate_persisted(|db| advanced_transaction(&state, db, 2, "inviteReply", &json!({"kind":"partner","from":"Master","accept":true}), now))
+            .await
+            .unwrap();
+
+        let restored = AppState::load(state.base_dir.clone()).unwrap();
+        let db = restored.db.read().await;
+        assert_eq!(db.characters[&1]["svBounties"].as_array().unwrap().len(), 1);
+        assert_eq!(db.characters[&1]["svBounties"][0]["target"], 2);
+        assert_eq!(db.characters[&1]["mentor"]["seek"], true);
+        assert_eq!(db.characters[&1]["partner"], "Beta");
+        assert_eq!(db.characters[&2]["partner"], "Master");
+        assert_eq!(db.characters[&1]["inventory"].as_array().unwrap().len(), 0);
+        assert!(db.characters[&2]["svPartner"]["since"].as_i64().unwrap() > 0);
+    }
 }

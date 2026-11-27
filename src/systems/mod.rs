@@ -5,6 +5,7 @@ pub mod combat_effects;
 pub mod companion_home;
 pub mod cultivation;
 pub mod inventory_smith;
+pub mod liveops;
 pub mod phap_tuong;
 pub mod pvp;
 pub mod shop;

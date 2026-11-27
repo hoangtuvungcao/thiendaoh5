@@ -451,6 +451,9 @@ pub async fn handle_social_economy_message(
     msg_type: &str,
     data: &Value,
 ) -> bool {
+    if super::liveops::handle_message(state, account_id, tx, msg_type, data).await {
+        return true;
+    }
     if activities::handle(state, account_id, tx, msg_type, data).await { return true; }
     if world::handle(state, account_id, tx, msg_type, data).await { return true; }
     if msg_type == "ltThuongConvert" {
