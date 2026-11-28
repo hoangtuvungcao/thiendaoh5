@@ -2,6 +2,7 @@
 let localTeleportTarget = null;
 import { reuseInventory as localBagReuse } from "../plugins/bagPerformance.js";
 import { installSoulPkUi } from "../plugins/soulPkUi.js";
+import { purchaseRequestId } from "../core/shopPurchase.js";
 const __vite__mapDeps = () => [];
 import { $ as e, G as t, H as n, U as r, V as i, at as a, dt as o, it as s, q as c, rt as l, tt as u } from "../core/client.js";
 import { t as d } from "../core/dist.js";
@@ -1175,9 +1176,12 @@ var Ip = (e2) => b(`ui.topup.vnd`, { n: x(e2) }), Lp = () => nt(R.topupCurrency)
 }, Vp = (e2) => b(`ui.topup.ngoc`, { n: x(Ba(e2)) }), Hp = (e2) => b(`ui.topup.phieuN`, { n: x(Ka(e2)) }), Up = (e2) => Ra(e2, R.wallet.firstPkgs), Wp = (e2, t2) => 1 + Math.round(e2 * 4 / Math.max(1, t2 - 1)), Gp = () => [...Rp(), ...qp].reduce((e2, t2) => {
   let n2 = (e3) => (Up(e3).ngoc + Up(e3).khoa + (e3.cardDays ?? 0) * 100) / e3.phieu;
   return !e2 || n2(t2) > n2(e2) ? t2 : e2;
-}, null)?.id, Kp = () => R.topupCurrency === `USD` ? `p250` : `p100`, qp = Oe.filter((e2) => e2.cardDays || e2.life), Jp = (e2) => e2.ngoc + (e2.cardDays ?? 0) * 100, Yp = (e2) => e2 > 0 ? Lp().find((t2) => t2.phieu >= e2)?.id : void 0, Xp = new ac(), Zp = (e2, t2) => Xp.run(() => {
-  yp(``, `buy`), $(`shopBuy`, { entry: e2, qty: 1, pay: `phieu` });
-}, { until: t2 }), Qp = (e2) => mn.filter((t2) => (t2.kind === `topup` || t2.kind === `spend`) && e2 <= Aa(t2, e2).to + 864e5 && e2 >= Aa(t2, e2).from);
+}, null)?.id, Kp = () => R.topupCurrency === `USD` ? `p250` : `p100`, qp = Oe.filter((e2) => e2.cardDays || e2.life), Jp = (e2) => e2.ngoc + (e2.cardDays ?? 0) * 100, Yp = (e2) => e2 > 0 ? Lp().find((t2) => t2.phieu >= e2)?.id : void 0, Xp = new ac(), Zp = (e2, t2) => {
+  const requestId = purchaseRequestId();
+  return Xp.run(() => {
+    yp(``, `buy`), $(`shopBuy`, { entry: e2, qty: 1, pay: `phieu`, requestId });
+  }, { until: t2 });
+}, Qp = (e2) => mn.filter((t2) => (t2.kind === `topup` || t2.kind === `spend`) && e2 <= Aa(t2, e2).to + 864e5 && e2 >= Aa(t2, e2).from);
 function $p(e2, t2) {
   let n2 = Qp(e2), r2 = (e3) => [e3.id, b(e3.kind === `topup` ? `ui.topup.segEvTopup` : `ui.topup.segEvSpend`), { icon: e3.kind === `topup` ? `cut-diamond` : `shopping-bag`, badge: t2.some((t3) => t3.k === `event` && t3.ev === e3.id) }];
   return [...n2.filter((t3) => Aa(t3, e2).live).map(r2), [`week`, b(`ui.topup.totalTitle`), { icon: `receive-money`, badge: t2.some((e3) => e3.k === `payTotal`) }], [`spend`, b(`ui.topup.spendTitle`), { icon: `treasure-pavilion`, badge: t2.some((e3) => e3.k === `spendWeek`) }], ...n2.filter((t3) => !Aa(t3, e2).live).map(r2)];
@@ -1317,7 +1321,8 @@ function Bm(e2) {
 var Vm = new ac();
 function Hm(e2) {
   let t2 = (e3) => T.welfare?.offers?.find((t3) => t3.k === e3 && t3.until > Date.now())?.e, n2 = t2(e2.k), r2 = Ht(e2.k) && !wa(e2.k).some((t3) => t3.tier > e2.e.tier);
-  Vm.on || Nm(e2.k, `click`), Vm.run(() => $(`shopBuy`, { entry: e2.e.id, qty: 1, pay: km(e2.e) }), { until: () => {
+  const requestId = purchaseRequestId();
+  Vm.on || Nm(e2.k, `click`), Vm.run(() => $(`shopBuy`, { entry: e2.e.id, qty: 1, pay: km(e2.e), requestId }), { until: () => {
     let i2 = t2(e2.k) !== n2;
     return i2 && r2 && !t2(e2.k) && p(b(`ui.offer.done`), `info`), i2;
   }, key: e2.e.id });

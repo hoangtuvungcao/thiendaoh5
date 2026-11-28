@@ -1,8 +1,10 @@
 mod config;
+mod deployment;
 mod http_security;
 mod password;
 mod routes;
 mod state;
+mod storage;
 mod systems;
 mod ws;
 
@@ -33,6 +35,7 @@ use crate::routes::{
 };
 use crate::state::AppState;
 use axum::{
+    http::HeaderValue,
     routing::{get, post},
     Router,
 };
@@ -42,6 +45,16 @@ use tower_http::cors::{Any, CorsLayer};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args
+        .first()
+        .is_some_and(|arg| arg == "--import-runtime-json")
+    {
+        storage::run_legacy_import_cli(&args[1..]).await?;
+        return Ok(());
+    }
+    deployment::validate(std::env::var("APP_ENV").ok().as_deref())?;
+
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -54,6 +67,7 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
 
     let state = AppState::load(base_dir)?;
+    state.initialize_storage().await?;
     tracing::info!(
         "Loaded Thiên Kiếp Lục Standalone Server: {} maps, {} monsters, {} quests, {} items, {} skills, {} sects",
         state.maps.len(),
@@ -66,10 +80,26 @@ async fn main() -> anyhow::Result<()> {
 
     tokio::spawn(ws::run_world_loop(state.clone()));
 
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
+    let cors = if let Ok(configured_origins) = std::env::var("CORS_ALLOWED_ORIGINS") {
+        let origins = configured_origins
+            .split(',')
+            .map(str::trim)
+            .filter(|origin| !origin.is_empty())
+            .map(HeaderValue::try_from)
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        if origins.is_empty() {
+            anyhow::bail!("CORS_ALLOWED_ORIGINS must contain at least one origin");
+        }
+        CorsLayer::new()
+            .allow_origin(origins)
+            .allow_methods(Any)
+            .allow_headers(Any)
+    } else {
+        CorsLayer::new()
+            .allow_origin(Any)
+            .allow_methods(Any)
+            .allow_headers(Any)
+    };
 
     let app = Router::new()
         // Health & Readiness

@@ -1148,9 +1148,13 @@ async fn resolve_skill_cast(
     pulse: Option<SkillPulse>,
 ) {
     let now_ms = Utc::now().timestamp_millis();
-    let is_zone_pulse = pulse
-        .as_ref()
-        .is_some_and(|pulse| zones::pulse_id(pulse).is_some() || pulse.definition.as_ref().is_some_and(|d| d["_fixedImpact"]==true || d["_summonPulse"].is_string()));
+    let is_zone_pulse = pulse.as_ref().is_some_and(|pulse| {
+        zones::pulse_id(pulse).is_some()
+            || pulse
+                .definition
+                .as_ref()
+                .is_some_and(|d| d["_fixedImpact"] == true || d["_summonPulse"].is_string())
+    });
     let cfg = state.config.read().await.clone();
 
     let mut room = room_arc.write().await;
@@ -1479,7 +1483,17 @@ async fn resolve_skill_cast(
         );
         let mut payload_def = def.clone();
         payload_def["_learnedSummons"] = source_character["skills"].clone();
-        schedule_skill_payloads(&mut room,session_id,account_id,skill_id,&payload_def,skill_level,primary_x,primary_y,now_ms);
+        schedule_skill_payloads(
+            &mut room,
+            session_id,
+            account_id,
+            skill_id,
+            &payload_def,
+            skill_level,
+            primary_x,
+            primary_y,
+            now_ms,
+        );
     }
     if pulse.is_none() || is_zone_pulse {
         apply_support_skill(
@@ -1900,7 +1914,9 @@ async fn resolve_skill_cast(
     if !in_arena {
         let mut db = state.db.write().await;
         if total_dealt > 0 {
-            if let Some(ch)=db.characters.get_mut(&account_id) { super::cultivation::gain_combat_energy(ch, now_ms); }
+            if let Some(ch) = db.characters.get_mut(&account_id) {
+                super::cultivation::gain_combat_energy(ch, now_ms);
+            }
         }
         for p in room.players.values() {
             if let Some(ch) = db.characters.get_mut(&p.account_id) {

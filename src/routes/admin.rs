@@ -57,10 +57,7 @@ pub async fn api_admin_server_config_post(
             "Cấu hình không hợp lệ. Kiểm tra giới hạn thông số, tên và vật phẩm tân thủ.",
         );
     }
-    if new_cfg
-        .save(&state.data_dir.join("server_config.json"))
-        .is_err()
-    {
+    if state.persist_server_config(&new_cfg).await.is_err() {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
     {
@@ -617,18 +614,23 @@ pub async fn api_admin_rates_post(
     Json(body): Json<Value>,
 ) -> impl IntoResponse {
     let mut db = state.db.write().await;
-    if let Some(r) = body.get("tuVi").and_then(|v| v.as_f64()) {
-        db.tu_vi_rate = r.clamp(0.1, 1000.0);
+    let rate = body
+        .get("tuVi")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(db.tu_vi_rate)
+        .clamp(0.1, 1000.0);
+    let mut cfg = state.config.write().await;
+    let mut updated = cfg.clone();
+    updated.rates.tu_vi_kill_multiplier = rate;
+    if state.persist_server_config(&updated).await.is_err() {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
-    let rate = db.tu_vi_rate;
+    *cfg = updated;
+    db.tu_vi_rate = rate;
+    drop(cfg);
     drop(db);
-    {
-        let mut cfg = state.config.write().await;
-        cfg.rates.tu_vi_kill_multiplier = rate;
-        let _ = cfg.save(&state.data_dir.join("server_config.json"));
-    }
     state.save_db().await;
-    Json(json!({"tuVi": rate}))
+    Json(json!({"tuVi": rate})).into_response()
 }
 
 pub async fn api_admin_realm_opening_get(State(state): State<Arc<AppState>>) -> impl IntoResponse {
@@ -649,7 +651,7 @@ pub async fn api_admin_realm_opening_post(
         let mut config = state.config.write().await;
         let mut updated = config.clone();
         updated.world.full_realm_opening = full;
-        if let Err(error) = updated.save(&state.data_dir.join("server_config.json")) {
+        if let Err(error) = state.persist_server_config(&updated).await {
             tracing::error!(%error, "Could not persist realm opening configuration");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }

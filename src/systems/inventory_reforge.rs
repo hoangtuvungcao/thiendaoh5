@@ -135,8 +135,10 @@ pub(super) fn pick(state: &AppState, ch: &mut Value, data: &Value) -> anyhow::Re
         pending["uid"].as_str() == Some(uid),
         "Kết quả tái tạo đã cũ."
     );
-    ensure!(pending["at"].as_u64().is_some()
-        && pending["at"].as_u64()==data["at"].as_u64(), "Kết quả tái tạo đã cũ.");
+    ensure!(
+        pending["at"].as_u64().is_some() && pending["at"].as_u64() == data["at"].as_u64(),
+        "Kết quả tái tạo đã cũ."
+    );
     let mut next = ch.clone();
     if take {
         let path = owned_path(&next, uid)?;
@@ -265,14 +267,14 @@ mod tests {
         pick(
             &state,
             &mut ch,
-            &json!({"uid":"gear","take":true,"aff":["patk",99999999]}),
+            &json!({"uid":"gear","at":1,"take":true,"aff":["patk",99999999]}),
         )
         .unwrap();
         assert_eq!(gear(&ch), &expected);
         assert_eq!(ch["linhThach"], balance);
         assert!(ch["rfPend"].is_null());
         let committed = ch.clone();
-        assert!(pick(&state, &mut ch, &json!({"uid":"gear","take":true})).is_err());
+        assert!(pick(&state, &mut ch, &json!({"uid":"gear","at":1,"take":true})).is_err());
         assert_eq!(ch, committed);
     }
     #[test]
@@ -286,14 +288,40 @@ mod tests {
         ))
         .is_err());
         assert_eq!(ch, paid);
-        assert!(pick(&state, &mut ch, &json!({"uid":"different","take":true})).is_err());
+        assert!(pick(
+            &state,
+            &mut ch,
+            &json!({"uid":"different","at":1,"take":true})
+        )
+        .is_err());
         assert_eq!(ch, paid);
-        pick(&state, &mut ch, &json!({"uid":"gear","take":false})).unwrap();
+        pick(&state, &mut ch, &json!({"uid":"gear","at":1,"take":false})).unwrap();
         assert_eq!(gear(&ch)["aff"], gear(&paid)["aff"]);
         assert_eq!(ch["linhThach"], paid["linhThach"]);
         start_with_roll(&state, &mut ch, &request(), &mut || 0.3).unwrap();
         assert_eq!(gear(&ch)["rf"], 2);
         assert_eq!(ch["inventory"][0]["qty"], 90);
+    }
+    #[test]
+    fn missing_invalid_or_previous_roll_receipts_cannot_resolve_a_pending_roll() {
+        let state = crate::state::test_support::state();
+        let mut ch = character();
+        start_with_roll(&state, &mut ch, &request(), &mut || 0.2).unwrap();
+        pick(&state, &mut ch, &json!({"uid":"gear","at":1,"take":false})).unwrap();
+        start_with_roll(&state, &mut ch, &request(), &mut || 0.3).unwrap();
+        let paid = ch.clone();
+        for at in [Value::Null, json!(-1), json!(1), json!("2"), json!(2.5)] {
+            for take in [true, false] {
+                assert!(pick(&state, &mut ch, &json!({"uid":"gear","at":at,"take":take})).is_err());
+                assert_eq!(ch, paid);
+            }
+        }
+        assert!(pick(&state, &mut ch, &json!({"uid":"gear","take":true})).is_err());
+        assert_eq!(ch, paid);
+        pick(&state, &mut ch, &json!({"uid":"gear","at":2,"take":true})).unwrap();
+        assert!(ch["rfPend"].is_null());
+        assert_eq!(gear(&ch)["aff"][0], paid["rfPend"]["aff"]);
+        assert_eq!(ch["linhThach"], paid["linhThach"]);
     }
     #[test]
     fn hq_is_paid_with_one_catalyst_and_preserves_the_stat_key() {
@@ -380,9 +408,9 @@ mod tests {
         start_with_roll(&state, &mut ch, &request(), &mut || 0.5).unwrap();
         ch["inventory"][3]["aff"][1][1] = json!(101);
         let before = ch.clone();
-        assert!(pick(&state, &mut ch, &json!({"uid":"gear","take":true})).is_err());
+        assert!(pick(&state, &mut ch, &json!({"uid":"gear","at":1,"take":true})).is_err());
         assert_eq!(ch, before);
-        pick(&state, &mut ch, &json!({"uid":"gear","take":false})).unwrap();
+        pick(&state, &mut ch, &json!({"uid":"gear","at":1,"take":false})).unwrap();
         assert_eq!(gear(&ch)["aff"][1][1], 101);
     }
     #[test]
@@ -395,7 +423,7 @@ mod tests {
         let pos = gear_path(&ch, "gear").unwrap()[1].parse::<usize>().unwrap();
         let item = ch["inventory"].as_array_mut().unwrap().remove(pos);
         ch["equipment"]["weapon"] = item;
-        pick(&state, &mut ch, &json!({"uid":"gear","take":true})).unwrap();
+        pick(&state, &mut ch, &json!({"uid":"gear","at":1,"take":true})).unwrap();
         assert_eq!(ch["equipment"]["weapon"]["uid"], "gear");
         assert!(ch["rfPend"].is_null());
     }
@@ -469,7 +497,7 @@ mod persistence_tests {
                 2,
                 &tx,
                 "reforgePick",
-                &json!({"uid":"gear","take":true})
+                &json!({"uid":"gear","at":paid["rfPend"]["at"],"take":true})
             )
             .await
         );
@@ -481,7 +509,7 @@ mod persistence_tests {
                 1,
                 &tx,
                 "reforgePick",
-                &json!({"uid":"gear","take":true,"aff":["patk",999999]})
+                &json!({"uid":"gear","at":paid["rfPend"]["at"],"take":true,"aff":["patk",999999]})
             )
             .await
         );
@@ -496,7 +524,7 @@ mod persistence_tests {
                 1,
                 &tx,
                 "reforgePick",
-                &json!({"uid":"gear","take":true})
+                &json!({"uid":"gear","at":paid["rfPend"]["at"],"take":true})
             )
             .await
         );
@@ -528,7 +556,7 @@ mod persistence_tests {
                     1,
                     &tx,
                     "reforgePick",
-                    &json!({"uid":"gear","take":take})
+                    &json!({"uid":"gear","at":paid["rfPend"]["at"],"take":take})
                 )
                 .await
             );
@@ -569,9 +597,13 @@ mod persistence_tests {
         .await
         .unwrap();
         let _ = ws.next().await;
+        let mut pending_at = Value::Null;
         for take in [None, Some(true)] {
             let (kind, data) = if let Some(take) = take {
-                ("reforgePick", json!({"uid":"gear","take":take}))
+                (
+                    "reforgePick",
+                    json!({"uid":"gear","at":pending_at,"take":take}),
+                )
             } else {
                 ("reforge", start_data())
             };
@@ -584,7 +616,14 @@ mod persistence_tests {
                 loop {
                     if let Message::Text(raw) = ws.next().await.unwrap().unwrap() {
                         let v: Value = serde_json::from_str(&raw).unwrap();
-                        if v["type"] == "me" {
+                        if v["type"] == "me"
+                            && if take.is_none() {
+                                v["data"]["rfPend"]["uid"] == "gear"
+                            } else {
+                                v["data"]["rfPend"].is_null()
+                                    && v["data"]["inventory"][1]["rf"] == 1
+                            }
+                        {
                             break v["data"].clone();
                         }
                     }
@@ -595,6 +634,8 @@ mod persistence_tests {
             if take.is_none() {
                 assert_eq!(me["rfPend"]["uid"], "gear");
                 assert_eq!(me["rfPend"]["line"], 0);
+                pending_at = me["rfPend"]["at"].clone();
+                assert_eq!(pending_at, 1);
                 assert!(me["rfPend"]["aff"][1].as_f64().unwrap() != 0.);
             } else {
                 assert!(me["rfPend"].is_null());

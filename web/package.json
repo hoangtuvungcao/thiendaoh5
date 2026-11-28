@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Thiên Kiếp Lục — React 18 + Vite (Web/PWA, Desktop Electron, Android/iOS Capacitor)",
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "dev": "vite --port 5173 --host 0.0.0.0",
     "build": "vite build",
     "build:web": "vite build",
@@ -42,6 +43,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^32.0.0",
     "electron-builder": "^25.0.0",
+    "typescript": "^5.9.3",
     "vite": "^6.0.5"
   },
   "main": "electron-main.cjs",

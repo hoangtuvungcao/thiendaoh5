@@ -14,6 +14,12 @@ node_modules/
 /data/sepay_config.json
 /data/sepay_config.*.tmp
 
+# Mutable runtime/operator data is local-only (accounts, saves and secrets).
+/data/runtime_db.json
+/data/server_config.json
+/database/thiendaoh5.sqlite
+/database/seed.sql
+
 # Logs & temporary files
 *.log
 *.tmp
@@ -23,4 +29,3 @@ node_modules/
 .env
 .env.*
 !.env.example
-

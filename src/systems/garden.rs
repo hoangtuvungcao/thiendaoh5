@@ -737,31 +737,63 @@ pub(super) fn claim_visitor(
     // deterministic and limited to the server-generated daily encounter.
     match event["k"].as_str().unwrap_or("") {
         "thuongLu" => {
-            if g["ord"]["day"] != day { g["ord"] = daily_orders(aid, day, ch, &g)?; }
+            if g["ord"]["day"] != day {
+                g["ord"] = daily_orders(aid, day, ch, &g)?;
+            }
             let order = make_order(ch, &g, "tl", &mut HashMap::new(), &mut || 0.5);
-            g["ord"]["list"].as_array_mut().ok_or_else(||anyhow::anyhow!("Đơn Dược Hội không hợp lệ."))?.push(order);
-            g["day"]["visitorGift"]=json!("Thương Lữ để lại đơn Dược Hội trả gấp rưỡi.");
+            g["ord"]["list"]
+                .as_array_mut()
+                .ok_or_else(|| anyhow::anyhow!("Đơn Dược Hội không hợp lệ."))?
+                .push(order);
+            g["day"]["visitorGift"] = json!("Thương Lữ để lại đơn Dược Hội trả gấp rưỡi.");
         }
         "hac" => {
-            for plot in g["plots"].as_array_mut().unwrap().iter_mut().filter(|p|p.is_object()) {
-                plot["ripe"]=json!(plot["ripe"].as_i64().unwrap_or(now).saturating_sub(3_600_000).max(now));
+            for plot in g["plots"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .filter(|p| p.is_object())
+            {
+                plot["ripe"] = json!(plot["ripe"]
+                    .as_i64()
+                    .unwrap_or(now)
+                    .saturating_sub(3_600_000)
+                    .max(now));
             }
-            for brew in g["fur"].as_array_mut().unwrap().iter_mut().filter(|p|p.is_object()) {
-                brew["ends"]=json!(brew["ends"].as_i64().unwrap_or(now).saturating_sub(600_000).max(now));
+            for brew in g["fur"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .filter(|p| p.is_object())
+            {
+                brew["ends"] = json!(brew["ends"]
+                    .as_i64()
+                    .unwrap_or(now)
+                    .saturating_sub(600_000)
+                    .max(now));
             }
-            g["day"]["visitorGift"]=json!("Tiên Hạc ban linh vũ: cây lớn nhanh 1 giờ, lò đan nhanh 10 phút.");
+            g["day"]["visitorGift"] =
+                json!("Tiên Hạc ban linh vũ: cây lớn nhanh 1 giờ, lò đan nhanh 10 phút.");
         }
         "loc" => {
-            g["day"]["fb"]=json!(g["day"]["fb"].as_i64().unwrap_or(0)+2);
-            let gift=(hourly_linh_thach(character_level(ch))*0.05).round()as i64;
-            ch["linhThach"]=json!(ch["linhThach"].as_i64().unwrap_or(0).saturating_add(gift));
-            g["day"]["visitorGift"]=json!(format!("Linh Lộc tặng {gift} linh thạch và 2 lượt câu cá hôm nay."));
+            g["day"]["fb"] = json!(g["day"]["fb"].as_i64().unwrap_or(0) + 2);
+            let gift = (hourly_linh_thach(character_level(ch)) * 0.05).round() as i64;
+            ch["linhThach"] = json!(ch["linhThach"].as_i64().unwrap_or(0).saturating_add(gift));
+            g["day"]["visitorGift"] = json!(format!(
+                "Linh Lộc tặng {gift} linh thạch và 2 lượt câu cá hôm nay."
+            ));
         }
         "yeu" => {
-            for plot in g["plots"].as_array_mut().unwrap().iter_mut().filter(|p|p.is_object()) {
-                plot["y"]=json!(plot["y"].as_i64().unwrap_or(5).saturating_add(2));
+            for plot in g["plots"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .filter(|p| p.is_object())
+            {
+                plot["y"] = json!(plot["y"].as_i64().unwrap_or(5).saturating_add(2));
             }
-            g["day"]["visitorGift"]=json!("Tiểu Yêu chăm vườn: mỗi cây hiện tại tăng 2 sản lượng.");
+            g["day"]["visitorGift"] =
+                json!("Tiểu Yêu chăm vườn: mỗi cây hiện tại tăng 2 sản lượng.");
         }
         _ => anyhow::bail!("Vị khách không hợp lệ."),
     }
@@ -1565,8 +1597,9 @@ mod tests {
             &json!({"i":1}),
             1795772241650,
             day,
-            (spot[0].as_f64().unwrap(), spot[1].as_f64().unwrap())
-        ).unwrap();
+            (spot[0].as_f64().unwrap(), spot[1].as_f64().unwrap()),
+        )
+        .unwrap();
         assert_ne!(next["gv"]["day"]["ev"], before);
     }
     #[test]

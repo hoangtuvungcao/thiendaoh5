@@ -32,6 +32,7 @@ hex = "0.4"
 dashmap = "6.1"
 futures = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio-rustls", "postgres", "migrate", "macros", "json"] }
 
 [dev-dependencies]
 tokio-tungstenite = "0.24"

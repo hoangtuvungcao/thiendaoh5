@@ -6,10 +6,10 @@ use serde_json::{json, Value};
 use std::{collections::HashSet, sync::Arc};
 use tokio::sync::mpsc;
 
-#[path = "inventory_affixes.rs"]
-mod affixes;
 #[path = "inventory_advanced.rs"]
 mod advanced;
+#[path = "inventory_affixes.rs"]
+mod affixes;
 #[path = "inventory_forge.rs"]
 mod forge;
 #[cfg(test)]
@@ -552,7 +552,11 @@ fn craft_alchemy_at_with_roll(
     let mut quantity = batch;
     for index in 0..batch {
         // Local chronology: each completed batch immediately advances mastery.
-        let chance = if recipe.breakthrough_realm.is_none() && mastery + index >= 30 { 0.2 } else { 0.15 };
+        let chance = if recipe.breakthrough_realm.is_none() && mastery + index >= 30 {
+            0.2
+        } else {
+            0.15
+        };
         let value = roll();
         anyhow::ensure!(
             value.is_finite() && (0.0..1.0).contains(&value),
@@ -750,7 +754,14 @@ fn inventory_action(
     data: &Value,
     rate_bonus: f64,
 ) -> anyhow::Result<()> {
-    if advanced::action(state,ch,msg,data,chrono::Utc::now().timestamp_millis(),&mut rand::random::<f64>)? {
+    if advanced::action(
+        state,
+        ch,
+        msg,
+        data,
+        chrono::Utc::now().timestamp_millis(),
+        &mut rand::random::<f64>,
+    )? {
         return Ok(());
     }
     match msg {
@@ -1379,7 +1390,12 @@ pub async fn handle_inventory_smith_message(
         }
         return true;
     }
-    if msg_type == "buyUse" && (data["k"] == "arena" || data["k"].as_str().is_some_and(|k|k=="vault"||k.starts_with("vault:"))) {
+    if msg_type == "buyUse"
+        && (data["k"] == "arena"
+            || data["k"]
+                .as_str()
+                .is_some_and(|k| k == "vault" || k.starts_with("vault:")))
+    {
         return false;
     }
     if matches!(
@@ -1404,7 +1420,8 @@ pub async fn handle_inventory_smith_message(
             | "boxSalvage"
             | "reforge"
             | "reforgePick"
-    ) || advanced::handles(msg_type) {
+    ) || advanced::handles(msg_type)
+    {
         let bonus = state.config.read().await.rates.enhance_success_bonus;
         let result = state
             .mutate_persisted(|db| {
@@ -1958,16 +1975,38 @@ mod tests {
             );
             assert_eq!(ch, snapshot);
         }
-        let mut ch = basic_alchemist(25);
-        let snapshot = ch.clone();
-        assert!(craft_alchemy_with_roll(
-            &state,
-            &mut ch,
-            &json!({"id":"tuLinhDan","batch":10}),
-            || panic!("ambiguous batch rolled")
-        )
-        .is_err());
-        assert_eq!(ch, snapshot);
+    }
+
+    #[test]
+    fn alchemy_craft_crossing_mastery_threshold_advances_bonus_per_completed_batch() {
+        let state = crate::state::test_support::state();
+        for (mastery, batch, roll, expected) in [
+            (25, 10, 0.17, 15),
+            (29, 2, 0.15, 3),
+            (29, 2, 0.2, 2),
+            (29, 2, 0.149999, 4),
+        ] {
+            let mut ch = basic_alchemist(mastery);
+            let mut rolls = 0;
+            craft_alchemy_with_roll(
+                &state,
+                &mut ch,
+                &json!({"id":"tuLinhDan","batch":batch}),
+                || {
+                    rolls += 1;
+                    roll
+                },
+            )
+            .unwrap();
+            assert_eq!(rolls, batch);
+            assert_eq!(owned_qty(&ch, "tuLinhDan"), expected);
+            assert_eq!(ch["record"]["alchemyBatches"], mastery + batch);
+            assert_eq!(owned_qty(&ch, "linhThao"), 100 - 6 * batch);
+            assert_eq!(owned_qty(&ch, "langNha"), 100 - 2 * batch);
+            assert_eq!(ch["linhThach"], 100000 - 100 * batch);
+            assert_eq!(ch["record"]["untouched"], 7);
+            assert_eq!(ch["wallet"], json!({"ngoc":3,"khoa":4}));
+        }
     }
 
     #[test]

@@ -85,16 +85,13 @@ async fn live_character_maps(state: &AppState) -> HashMap<u64, String> {
     result
 }
 
-fn bounty_board(
-    db: &PersistentDb,
-    who: u64,
-    now: i64,
-    live_maps: &HashMap<u64, String>,
-) -> Value {
+fn bounty_board(db: &PersistentDb, who: u64, now: i64, live_maps: &HashMap<u64, String>) -> Value {
     let mut target_counts = HashMap::<u64, usize>::new();
-    for row in db.characters.values().flat_map(|ch| {
-        ch["svBounties"].as_array().into_iter().flatten()
-    }) {
+    for row in db
+        .characters
+        .values()
+        .flat_map(|ch| ch["svBounties"].as_array().into_iter().flatten())
+    {
         if row["endsAt"].as_i64().unwrap_or(0) > now {
             if let Some(target) = row["target"].as_u64() {
                 *target_counts.entry(target).or_default() += 1;
@@ -147,11 +144,7 @@ fn bounty_board(
     json!({"list":list})
 }
 
-fn mentor_board(
-    db: &PersistentDb,
-    now: i64,
-    live_maps: &HashMap<u64, String>,
-) -> Value {
+fn mentor_board(db: &PersistentDb, now: i64, live_maps: &HashMap<u64, String>) -> Value {
     let mut list = db
         .characters
         .iter()
@@ -193,11 +186,7 @@ fn mentor_board(
     json!({"list":list})
 }
 
-fn partner_info(
-    db: &PersistentDb,
-    actor: &Value,
-    live_maps: &HashMap<u64, String>,
-) -> Value {
+fn partner_info(db: &PersistentDb, actor: &Value, live_maps: &HashMap<u64, String>) -> Value {
     let partner = actor["partner"]
         .as_str()
         .and_then(|wanted| db.characters.values().find(|ch| ch["name"] == wanted));
@@ -1308,19 +1297,48 @@ mod advanced_lifecycle_tests {
         state.save_db().await;
         let now = 1_800_000_000_000_i64;
         state
-            .mutate_persisted(|db| advanced_transaction(&state, db, 1, "bountyPost", &json!({"name":"Beta","tier":0}), now))
+            .mutate_persisted(|db| {
+                advanced_transaction(
+                    &state,
+                    db,
+                    1,
+                    "bountyPost",
+                    &json!({"name":"Beta","tier":0}),
+                    now,
+                )
+            })
             .await
             .unwrap();
         state
-            .mutate_persisted(|db| advanced_transaction(&state, db, 1, "mentorSeek", &json!({"on":true}), now))
+            .mutate_persisted(|db| {
+                advanced_transaction(&state, db, 1, "mentorSeek", &json!({"on":true}), now)
+            })
             .await
             .unwrap();
         state
-            .mutate_persisted(|db| advanced_transaction(&state, db, 1, "partnerAsk", &json!({"name":"Beta","ring":"ring-1"}), now))
+            .mutate_persisted(|db| {
+                advanced_transaction(
+                    &state,
+                    db,
+                    1,
+                    "partnerAsk",
+                    &json!({"name":"Beta","ring":"ring-1"}),
+                    now,
+                )
+            })
             .await
             .unwrap();
         state
-            .mutate_persisted(|db| advanced_transaction(&state, db, 2, "inviteReply", &json!({"kind":"partner","from":"Master","accept":true}), now))
+            .mutate_persisted(|db| {
+                advanced_transaction(
+                    &state,
+                    db,
+                    2,
+                    "inviteReply",
+                    &json!({"kind":"partner","from":"Master","accept":true}),
+                    now,
+                )
+            })
             .await
             .unwrap();
 

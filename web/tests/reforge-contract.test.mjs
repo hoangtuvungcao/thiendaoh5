@@ -28,15 +28,15 @@ test('native reforge waits for the matching me.rfPend then takes its server prop
   assert.equal(f.sends[0].kind,'reforge');assert.equal(f.sends[0].data.npc,'luuThietThu');
   assert.equal(f.sends[0].data.uid,'gear');assert.equal(f.sends[0].data.line,0);assert.equal(f.sends[0].data.hq,true);
   assert.equal(f.waits[0].until(),false);f.character.rfPend={uid:'other',line:0,aff:['patk',14]};assert.equal(f.waits[0].until(),false);
-  f.character.rfPend={uid:'gear',line:0,aff:['patk',16]};assert.equal(f.waits[0].until(),true);
+  f.character.rfPend={uid:'gear',at:7,line:0,aff:['patk',16]};assert.equal(f.waits[0].until(),true);
   f.context.pick.call(f.model,f.item,true);assert.equal(f.sends[1].kind,'reforgePick');
-  assert.equal(f.sends[1].data.take,true);assert.equal(f.sends[1].data.aff,undefined);
+  assert.equal(f.sends[1].data.take,true);assert.equal(f.sends[1].data.at,7);assert.equal(f.sends[1].data.aff,undefined);
   assert.equal(f.waits[1].until(),false);f.character.rfPend=null;assert.equal(f.waits[1].until(),true);
 });
 test('native keep sends false, and special reforge never requests the ordinary HQ catalyst',()=>{
   const f=native(true,true);f.context.roll.call(f.model,1);assert.equal(f.sends[0].data.hq,undefined);
-  f.character.rfPend={uid:'gear',line:1,aff:['maxHp',90]};f.context.pick.call(f.model,f.item,false);
-  assert.equal(f.sends[1].data.take,false);assert.equal(f.model.taking,null);
+  f.character.rfPend={uid:'gear',at:8,line:1,aff:['maxHp',90]};f.context.pick.call(f.model,f.item,false);
+  assert.equal(f.sends[1].data.take,false);assert.equal(f.sends[1].data.at,8);assert.equal(f.model.taking,null);
 });
 test('native reforge ignores a missing line and refuses to pick another item pending result',()=>{
   const f=native();f.context.roll.call(f.model,99);assert.equal(f.sends.length,0);

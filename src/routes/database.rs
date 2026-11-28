@@ -40,11 +40,16 @@ fn editable_catalog(name: &str) -> bool {
 }
 
 pub async fn api_admin_db_tables(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    let runtime_storage = if state.storage.read().await.is_some() {
+        "postgresql"
+    } else {
+        "json"
+    };
     let db = state.db.read().await;
     let mut tables = vec![
-        json!({"id":"accounts", "label":"Tài khoản", "count":db.accounts.len(), "source":"data/runtime_db.json", "editable":false}),
-        json!({"id":"characters", "label":"Nhân vật", "count":db.characters.len(), "source":"data/runtime_db.json", "editable":false}),
-        json!({"id":"giftcodes", "label":"Mã quà tặng", "count":db.giftcodes.len(), "source":"data/runtime_db.json", "editable":false}),
+        json!({"id":"accounts", "label":"Tài khoản", "count":db.accounts.len(), "source":runtime_storage, "editable":false}),
+        json!({"id":"characters", "label":"Nhân vật", "count":db.characters.len(), "source":runtime_storage, "editable":false}),
+        json!({"id":"giftcodes", "label":"Mã quà tặng", "count":db.giftcodes.len(), "source":runtime_storage, "editable":false}),
     ];
     drop(db);
     for (id, label) in [
@@ -86,9 +91,7 @@ pub async fn api_admin_db_tables(State(state): State<Arc<AppState>>) -> impl Int
         }
     }
     Json(json!({
-        "sqlite_path": "database/thiendaoh5.sqlite",
-        "schema_path": "database/schema.sql",
-        "seed_path": "database/seed.sql",
+        "runtime_storage": runtime_storage,
         "tables_dir": "database/tables/",
         "tables": tables
     }))
@@ -337,4 +340,26 @@ pub async fn api_admin_db_table_save(
     );
     state.save_db().await;
     Json(json!({"ok": true, "saved_to": format!("database/tables/{}.json", safe_name), "restart_required": true})).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::api_admin_db_tables;
+    use axum::{body::to_bytes, extract::State, response::IntoResponse};
+    use serde_json::Value;
+
+    #[tokio::test]
+    async fn database_catalog_reports_runtime_backend_without_legacy_sqlite_paths() {
+        let state = crate::state::test_support::state();
+        let response = api_admin_db_tables(State(state)).await.into_response();
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let payload: Value = serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(payload["runtime_storage"], "json");
+        assert_eq!(payload["tables_dir"], "database/tables/");
+        assert!(payload.get("sqlite_path").is_none());
+        assert!(payload.get("schema_path").is_none());
+        assert!(payload.get("seed_path").is_none());
+        assert_eq!(payload["tables"][0]["source"], "json");
+    }
 }

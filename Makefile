@@ -1,4 +1,4 @@
-.PHONY: run build fe-build fe-dev desktop android db-check test
+.PHONY: run build fe-build fe-dev desktop android ios-open db-check test test-postgres-import
 
 CARGO_TARGET_DIR ?= $(CURDIR)/target
 PORT ?= 3000
@@ -14,7 +14,11 @@ build:
 ## Kiểm tra backend, hợp đồng UI/server, mạng và tài nguyên frontend
 test:
 	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" cargo test --all-targets
-	cd web && npm run test:admin && npm run test:sepay && npm run test:security && npm run test:network && npm run test:contracts && npm run test:assets
+	cd web && npm test
+
+## Chạy kiểm thử import/rollback PostgreSQL trong container dùng một lần (cần Docker)
+test-postgres-import:
+	bash ./scripts/test-postgres-import.sh
 
 ## Build frontend React (Vite) -> web/dist (máy chủ Rust tự phục vụ web/dist)
 fe-build:
@@ -30,7 +34,12 @@ desktop:
 
 ## Build APK Android debug (Capacitor) -> web/android/app/build/outputs/apk/
 android:
-	cd web && ( [ -d android ] || npx cap add android ) && npm run android:build
+	cd web && ( [ -d android ] || npx cap add android ) && ANDROID_HOME="$${ANDROID_HOME:-$${ANDROID_SDK_ROOT:-$$HOME/Android/Sdk}}" npm run android:build
+
+## Mở project iOS trong Xcode (cần macOS/Xcode; archive/sign release trong Xcode).
+ios-open:
+	@if [ "$$(uname -s)" != "Darwin" ]; then echo "iOS build requires macOS and Xcode." >&2; exit 2; fi
+	cd web && ( [ -d ios ] || npx cap add ios ) && npm run ios:open
 
 ## Kiểm tra thống kê Cơ sở dữ liệu SQLite (database/thiendaoh5.sqlite)
 db-check:

@@ -225,27 +225,56 @@ fn rounded(value: f64) -> f64 {
     }
 }
 pub(super) fn base_value(row: &Value, key: &str) -> anyhow::Result<f64> {
-    let tier = row["tier"].as_i64().context("Bậc trang bị không hợp lệ.")?.to_string();
-    let base = tables()["bases"][&tier].get(key)
+    let tier = row["tier"]
+        .as_i64()
+        .context("Bậc trang bị không hợp lệ.")?
+        .to_string();
+    let base = tables()["bases"][&tier]
+        .get(key)
         .or_else(|| reforge_data()["bases"][&tier].get(key))
-        .and_then(Value::as_f64).context("Thiếu trị số dòng trang bị.")?;
-    Ok(base * if ["wrist", "ring", "head", "earring"].contains(&row["slot"].as_str().unwrap_or("")) {0.25} else {1.})
+        .and_then(Value::as_f64)
+        .context("Thiếu trị số dòng trang bị.")?;
+    Ok(base
+        * if ["wrist", "ring", "head", "earring"].contains(&row["slot"].as_str().unwrap_or("")) {
+            0.25
+        } else {
+            1.
+        })
 }
-pub(super) fn new_affix(row: &Value, excluded: &[String], rng: &mut impl FnMut() -> f64) -> anyhow::Result<Value> {
-    let pool: Vec<_> = keys(row)?.into_iter().filter(|(k,_)|!excluded.contains(k)).collect();
+pub(super) fn new_affix(
+    row: &Value,
+    excluded: &[String],
+    rng: &mut impl FnMut() -> f64,
+) -> anyhow::Result<Value> {
+    let pool: Vec<_> = keys(row)?
+        .into_iter()
+        .filter(|(k, _)| !excluded.contains(k))
+        .collect();
     ensure!(!pool.is_empty(), "Không còn dòng thuộc tính phù hợp.");
-    let target = checked_roll(rng)? * pool.iter().map(|(_,w)|w).sum::<f64>();
+    let target = checked_roll(rng)? * pool.iter().map(|(_, w)| w).sum::<f64>();
     let mut sum = 0.;
-    let key = pool.iter().find(|(_,w)|{sum += w;target<sum}).unwrap_or_else(||pool.last().unwrap()).0.clone();
-    rolled_affix(row,key,rng)
+    let key = pool
+        .iter()
+        .find(|(_, w)| {
+            sum += w;
+            target < sum
+        })
+        .unwrap_or_else(|| pool.last().unwrap())
+        .0
+        .clone();
+    rolled_affix(row, key, rng)
 }
-pub(super) fn rolled_affix(row: &Value, key: String, rng: &mut impl FnMut() -> f64) -> anyhow::Result<Value> {
+pub(super) fn rolled_affix(
+    row: &Value,
+    key: String,
+    rng: &mut impl FnMut() -> f64,
+) -> anyhow::Result<Value> {
     let tier = row["tier"]
         .as_i64()
         .context("Bậc trang bị không hợp lệ.")?
         .to_string();
     let _ = tier;
-    let value = rounded(base_value(row,&key)? * (0.55 + 0.45 * checked_roll(rng)?));
+    let value = rounded(base_value(row, &key)? * (0.55 + 0.45 * checked_roll(rng)?));
     ensure!(
         value.is_finite() && value != 0.,
         "Dòng trang bị không có tác dụng."

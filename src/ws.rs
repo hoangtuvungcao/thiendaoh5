@@ -1370,7 +1370,9 @@ async fn handle_client_message(
         return;
     }
     if handle_social_economy_message(state, account_id, tx, msg_type, &data).await {
-        sync_room_character_stats(state, room_arc, session_id, account_id).await;
+        if !matches!(msg_type, "ltExchangeInfo" | "ltExchange") {
+            sync_room_character_stats(state, room_arc, session_id, account_id).await;
+        }
         return;
     }
 
@@ -1379,13 +1381,6 @@ async fn handle_client_message(
     match msg_type {
         "ping" => {
             send_room_msg(tx, "pong", data);
-        }
-
-        "ltExchangeInfo" => {
-            // The client probes this feature on every join. Advertise the
-            // disabled capability without fabricating exchange limits/rewards.
-            send_room_msg(tx, "geo", json!({"off":["ltExchange"]}));
-            send_room_msg(tx, "ltExchangeInfo", json!({"enabled":false}));
         }
 
         "soulInfo" => {
@@ -4157,18 +4152,20 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn startup_capability_queries_are_read_only_and_disabled() {
+    async fn startup_capability_queries_are_read_only_and_exchange_is_enabled() {
         let (state, room, tx, mut rx) = fixture().await;
         state.db.write().await.characters.get_mut(&1).unwrap()["pk"]["karma"] = json!(7);
         let before = state.db.read().await.characters[&1].clone();
 
         handle_client_message(&state, &room, "test", 1, &tx, "ltExchangeInfo", json!({})).await;
-        let geo: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
-        assert_eq!(geo["type"], "geo");
-        assert_eq!(geo["data"]["off"], json!(["ltExchange"]));
         let exchange: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(exchange["type"], "ltExchangeInfo");
-        assert_eq!(exchange["data"], json!({"enabled":false}));
+        assert_eq!(exchange["data"]["enabled"], true);
+        assert_eq!(exchange["data"]["aid"], 1);
+        assert_eq!(exchange["data"]["used"], 0);
+        assert_eq!(exchange["data"]["cap"], 10);
+        assert_eq!(exchange["data"]["price"], 500);
+        assert!(exchange["data"]["base"].as_i64().unwrap() > 0);
 
         for _ in 0..2 {
             let started = Utc::now().timestamp_millis();
@@ -4182,6 +4179,55 @@ mod tests {
         }
         assert!(rx.try_recv().is_err());
         assert_eq!(state.db.read().await.characters[&1], before);
+    }
+
+    #[tokio::test]
+    async fn websocket_lt_exchange_transaction_returns_public_result_and_wallet() {
+        let (state, room, tx, mut rx) = fixture().await;
+        {
+            let mut db = state.db.write().await;
+            let ch = db.characters.get_mut(&1).unwrap();
+            ch["wallet"]["ngoc"] = json!(500);
+            ch["wallet"]["khoa"] = json!(500);
+            ch["wallet"]["topupVnd"] = json!(0);
+            ch["linhThach"] = json!(0);
+        }
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "ltExchange",
+            json!({
+                "requestId":"550e8400-e29b-41d4-a716-446655440000",
+                "pay":"khoa"
+            }),
+        )
+        .await;
+        let packets: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|packet| serde_json::from_str(&packet).unwrap())
+            .collect();
+        let wallet = packets
+            .iter()
+            .find(|packet| packet["type"] == "wallet")
+            .unwrap();
+        let response = packets
+            .iter()
+            .find(|packet| packet["type"] == "ltExchange")
+            .unwrap();
+        assert_eq!(wallet["data"]["khoa"], 0);
+        assert_eq!(response["data"]["status"], "ok");
+        assert_eq!(
+            response["data"]["requestId"],
+            "550e8400-e29b-41d4-a716-446655440000"
+        );
+        assert_eq!(response["data"]["state"]["used"], 1);
+        assert_eq!(response["data"]["result"]["base"], 25_000);
+        assert_eq!(
+            state.db.read().await.characters[&1]["linhThach"],
+            response["data"]["result"]["total"]
+        );
     }
 
     #[tokio::test]
@@ -4200,7 +4246,6 @@ mod tests {
             "claim",
             "kdDraw",
             "wheelSpin",
-            "ltExchange",
             "soulCapture",
             "soulRescue",
             "soulShare",
@@ -4228,6 +4273,38 @@ mod tests {
             .await;
             assert_eq!(state.db.read().await.characters[&1], before, "{command}");
         }
+    }
+
+    #[tokio::test]
+    async fn claim_all_settles_ready_welfare_once() {
+        let (state, room, tx, mut rx) = fixture().await;
+        let before = state.db.read().await.characters[&1]["linhThach"]
+            .as_i64()
+            .unwrap_or(0);
+        handle_client_message(&state, &room, "test", 1, &tx, "claimAll", json!({})).await;
+
+        let claimed = state.db.read().await.characters[&1].clone();
+        assert!(claimed["linhThach"].as_i64().unwrap_or(0) > before);
+        assert!(claimed["welfare"]["sign"]["last"]
+            .as_str()
+            .is_some_and(|day| !day.is_empty()));
+        let packets = std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|packet| serde_json::from_str::<Value>(&packet).unwrap())
+            .collect::<Vec<_>>();
+        assert!(packets.iter().any(|packet| packet["type"] == "wallet"));
+        assert!(packets.iter().any(|packet| packet["type"] == "me"));
+        assert!(packets.iter().any(|packet| {
+            packet["type"] == "toast"
+                && packet["data"]["text"]
+                    .as_str()
+                    .is_some_and(|text| text.contains("Đã nhận"))
+        }));
+
+        handle_client_message(&state, &room, "test", 1, &tx, "claimAll", json!({})).await;
+        assert_eq!(state.db.read().await.characters[&1], claimed);
+        let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(packet["type"], "toast");
+        assert_eq!(packet["data"]["kind"], "error");
     }
 
     #[tokio::test]

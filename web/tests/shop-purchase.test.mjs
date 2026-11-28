@@ -6,6 +6,7 @@ import { purchaseRequestId, shopEntryAvailable, shopAvailabilityMessage } from "
 
 const items = readFileSync(new URL("../src/game/data/itemsAndEquipmentCatalog.js", import.meta.url), "utf8");
 const kd = readFileSync(new URL("../src/game/core/kd.kd.js", import.meta.url), "utf8");
+const net = readFileSync(new URL("../src/game/network/net.js", import.meta.url), "utf8");
 
 function method(source, marker) {
   const start = source.indexOf(marker);
@@ -102,4 +103,49 @@ test("native Kỳ Duyên token purchases reuse an ID across retry callbacks", ()
   assert.notEqual(sends[0].data.requestId, sends[2].data.requestId);
   assert.equal(sends[0].data.pay, "khoa");
   assert.equal(sends[0].data.qty, 2);
+});
+
+test("topup ticket purchases preserve an ID for a repeated send callback", () => {
+  const sends = [], retries = [];
+  let nextId = 0;
+  const context = {
+    purchaseRequestId: () => `topup-ticket-${++nextId}`,
+    Xp: { run: (send) => { retries.push(send); send(); return true; } },
+    yp() {},
+    $: (kind, data) => sends.push({ kind, data }),
+  };
+  vm.runInNewContext(`${method(net, "Zp = (e2, t2) =>")}\nglobalThis.buy = Zp;`, context);
+  assert.equal(context.buy("p100", () => false), true);
+  retries[0]();
+  context.buy("p100", () => false);
+  assert.equal(sends[0].kind, "shopBuy");
+  assert.equal(sends[0].data.requestId, sends[1].data.requestId);
+  assert.notEqual(sends[0].data.requestId, sends[2].data.requestId);
+  assert.equal(sends[0].data.entry, "p100");
+  assert.equal(sends[0].data.pay, "phieu");
+  assert.equal(sends[0].data.qty, 1);
+});
+
+test("limited offers preserve an ID for a repeated send callback", () => {
+  const sends = [], retries = [];
+  let nextId = 0;
+  const context = {
+    T: { welfare: { offers: [] } },
+    Ht: () => false,
+    purchaseRequestId: () => `limited-offer-${++nextId}`,
+    Vm: { on: false, run: (send) => { retries.push(send); send(); } },
+    Nm() {}, km: (entry) => entry.pay[0],
+    $: (kind, data) => sends.push({ kind, data }),
+  };
+  vm.runInNewContext(`${method(net, "function Hm(e2)")}\nglobalThis.buy = Hm;`, context);
+  const offer = { k: "starter", e: { id: "starter-1", pay: ["ngoc"] } };
+  context.buy(offer);
+  retries[0]();
+  context.buy(offer);
+  assert.equal(sends[0].kind, "shopBuy");
+  assert.equal(sends[0].data.requestId, sends[1].data.requestId);
+  assert.notEqual(sends[0].data.requestId, sends[2].data.requestId);
+  assert.equal(sends[0].data.entry, "starter-1");
+  assert.equal(sends[0].data.pay, "ngoc");
+  assert.equal(sends[0].data.qty, 1);
 });

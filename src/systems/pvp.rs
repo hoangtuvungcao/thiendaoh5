@@ -103,7 +103,9 @@ pub(crate) fn valid_player(
 fn offensive(def: &Value) -> bool {
     number(def, "power") > 0.0
         || def["zone"].is_object()
-        || def["summon"].is_object() || def["raise"].is_object() || def["meteors"].is_object()
+        || def["summon"].is_object()
+        || def["raise"].is_object()
+        || def["meteors"].is_object()
         || def["effects"]
             .as_array()
             .is_some_and(|a| a.iter().any(|s| s["to"] == "target"))
@@ -323,7 +325,17 @@ pub async fn execute_pvp_skill(
     );
     let mut payload_def = def.clone();
     payload_def["_learnedSummons"] = source_ch["skills"].clone();
-    combat::schedule_skill_payloads(&mut room,sid,account_id,skill_id,&payload_def,skill_lv,cx,cy,now);
+    combat::schedule_skill_payloads(
+        &mut room,
+        sid,
+        account_id,
+        skill_id,
+        &payload_def,
+        skill_lv,
+        cx,
+        cy,
+        now,
+    );
     let hits = def["hits"].as_u64().unwrap_or(1).clamp(1, 20);
     let delay = def["hitDelayMs"].as_i64().unwrap_or(160).max(80);
     for n in 1..hits {
@@ -773,9 +785,18 @@ pub async fn apply_pvp_hits(
     let mut patches = serde_json::Map::new();
     let mut db = state.db.write().await;
     if room.map_id != super::arena::MAP && total_lost > 0 {
-        if let Some(ch) = db.characters.get_mut(&account_id) { super::cultivation::gain_combat_energy(ch, now); }
-        let victims: Vec<_> = room.players.iter().filter(|(id,p)| id.as_str()!=sid && p.dead_at==now && changed.contains(id)).map(|(_,p)|p.account_id).collect();
-        for victim in victims { super::social_economy::record_pvp_kill(state, &mut db, account_id, victim, now); }
+        if let Some(ch) = db.characters.get_mut(&account_id) {
+            super::cultivation::gain_combat_energy(ch, now);
+        }
+        let victims: Vec<_> = room
+            .players
+            .iter()
+            .filter(|(id, p)| id.as_str() != sid && p.dead_at == now && changed.contains(id))
+            .map(|(_, p)| p.account_id)
+            .collect();
+        for victim in victims {
+            super::social_economy::record_pvp_kill(state, &mut db, account_id, victim, now);
+        }
     }
     for id in changed {
         let Some(p) = room.players.get(&id) else {

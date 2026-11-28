@@ -72,6 +72,24 @@ fn daily_points(state: &AppState, ch: &Value, now: i64) -> i64 {
         .sum()
 }
 
+/// Record the server-observed daily login before sending the character snapshot.
+/// The client increments this on session start; keeping the transition here
+/// makes its seven-day reward count durable and non-forgeable.
+pub(crate) fn record_daily_login(ch: &mut Value, now: i64) -> bool {
+    let today = day(now);
+    object(&mut ch["welfare"]);
+    object(&mut ch["welfare"]["login"]);
+    let login = &mut ch["welfare"]["login"];
+    if login["last"].as_str() == Some(today.as_str())
+        || number(&login["n"]) >= PUBLIC["login7"].as_array().map(Vec::len).unwrap_or(0) as i64
+    {
+        return false;
+    }
+    login["n"] = json!(number(&login["n"]).saturating_add(1));
+    login["last"] = json!(today);
+    true
+}
+
 fn event_can_claim(event: &Value, now: i64) -> bool {
     if let Some((_, end)) = super::shop::event_window(event, now) {
         return now <= end.saturating_add(86_400_000);
@@ -154,6 +172,9 @@ fn set_claim(ch: &mut Value, data: &Value, now: i64) -> Result<Value> {
         .unwrap_or("kim")
         .to_owned();
     object(&mut ch["welfare"]);
+    if k == "login7" {
+        record_daily_login(ch, now);
+    }
     let welfare = &mut ch["welfare"];
     match k {
         "sign" => {
@@ -188,12 +209,6 @@ fn set_claim(ch: &mut Value, data: &Value, now: i64) -> Result<Value> {
             Ok(row["reward"].clone())
         }
         "login7" => {
-            let mut login = welfare["login"].clone();
-            if login["last"].as_str() != Some(&d) && number(&login["n"]) < 7 {
-                login["n"] = json!(number(&login["n"]) + 1);
-                login["last"] = json!(d);
-                welfare["login"] = login;
-            }
             let row = PUBLIC["login7"]
                 .get(i)
                 .ok_or_else(|| anyhow!("Mốc đăng nhập không hợp lệ."))?;
@@ -271,6 +286,12 @@ fn set_event_claim(
     );
     let i = index(data)?;
     let premium = data["p"].as_bool().unwrap_or(false) || data["p"].as_i64().unwrap_or(0) != 0;
+    if premium {
+        ensure!(
+            ch["welfare"]["ev"][id]["pass"].as_bool() == Some(true),
+            "Chưa mua Lệnh Bài Tôn Quý của sự kiện này."
+        );
+    }
     let rows = if premium {
         event["premium"].as_array()
     } else {
@@ -417,30 +438,9 @@ fn claim_many(state: &AppState, ch: &mut Value, win: &str, now: i64) -> Result<V
     let mut rewards = Vec::new();
     for req in candidates(win, state) {
         let before = ch.clone();
-        let reward = if req["k"] == "event" {
-            let wallet = ch["wallet"].clone();
-            set_event_claim(state, ch, &wallet, &req, now)
-        } else if req["k"] == "act" {
-            // Skip the ordinary handler's fallback; activity definitions are
-            // in AppState and therefore can be validated with their live data.
-            let i = index(&req)?;
-            let row = PUBLIC["activity"].get(i).unwrap();
-            ensure!(
-                daily_points(state, ch, now) >= number(&row["need"]),
-                "Not ready"
-            );
-            let d = day(now);
-            object(&mut ch["welfare"]);
-            if ch["welfare"]["act"]["day"].as_str() != Some(&d) {
-                ch["welfare"]["act"] = json!({"day":d,"n":{},"got":0});
-            }
-            ensure!(!mask(&ch["welfare"]["act"]["got"], i), "Already claimed");
-            set_mask(&mut ch["welfare"]["act"]["got"], i);
-            Ok(row["reward"].clone())
-        } else {
-            apply_claim(state, ch, &req, now)
-        };
-        match reward {
+        // Keep a failed candidate local to that tier. In particular, an
+        // unready activity tier must not discard earlier earned rewards.
+        match apply_claim(state, ch, &req, now) {
             Ok(reward) => rewards.push(reward),
             Err(_) => *ch = before,
         }
@@ -541,6 +541,93 @@ pub async fn handle_message(
 mod tests {
     use super::*;
 
+    fn activity_state() -> Arc<AppState> {
+        let mut state = crate::state::test_support::state();
+        let raw = &mut Arc::get_mut(&mut state).unwrap().mechanics_raw;
+        raw["dailyTasks"] = json!({
+            "first":{"key":"first","need":1,"points":20},
+            "second":{"key":"second","need":1,"points":20}
+        });
+        raw["liveopsEvents"] = json!([]);
+        state
+    }
+
+    #[tokio::test]
+    async fn claim_all_activity_skips_unready_tiers_and_persists_each_reward_once() {
+        let state = activity_state();
+        let now = Utc
+            .with_ymd_and_hms(2026, 11, 27, 5, 0, 0)
+            .unwrap()
+            .timestamp_millis();
+        state.db.write().await.characters.insert(
+            1,
+            json!({
+                "realm":0,"layer":1,"linhThach":1000,"inventory":[],"wallet":{},
+                "welfare":{"act":{"day":day(now),"n":{"first":1},"got":0}}
+            }),
+        );
+        let request = json!({"kind":"all","win":"activity"});
+        let (first, rewards) = transact(&state, 1, &request, now).await.unwrap();
+        assert_eq!(rewards, vec![json!({"linhThach":1000})]);
+        assert_eq!(first["linhThach"], 2000);
+        assert_eq!(first["welfare"]["act"]["got"], 1);
+        let (replayed, rewards) = transact(&state, 1, &request, now).await.unwrap();
+        assert!(rewards.is_empty());
+        assert_eq!(replayed, first);
+
+        state.db.write().await.characters.get_mut(&1).unwrap()["welfare"]["act"]["n"]["second"] =
+            json!(1);
+        let (second, rewards) = transact(&state, 1, &request, now).await.unwrap();
+        assert_eq!(rewards.len(), 1);
+        assert_eq!(rewards[0], PUBLIC["activity"][1]["reward"]);
+        assert_eq!(second["linhThach"], 4000);
+        assert_eq!(second["welfare"]["act"]["got"], 3);
+        for (id, qty) in [("linhThao", 6), ("langNha", 2)] {
+            let item = second["inventory"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == id)
+                .unwrap();
+            assert_eq!(item["qty"], qty);
+        }
+        let restored = AppState::load(state.base_dir.clone()).unwrap();
+        assert_eq!(restored.db.read().await.characters[&1], second);
+        let (replayed, rewards) = transact(&restored, 1, &request, now).await.unwrap();
+        assert!(rewards.is_empty());
+        assert_eq!(replayed, second);
+    }
+
+    #[tokio::test]
+    async fn claim_all_activity_failed_save_keeps_claim_flags_and_balances_unchanged() {
+        let state = activity_state();
+        let now = Utc
+            .with_ymd_and_hms(2026, 11, 27, 5, 0, 0)
+            .unwrap()
+            .timestamp_millis();
+        let original = json!({"realm":0,"layer":1,"linhThach":1000,"inventory":[],"wallet":{},
+            "welfare":{"act":{"day":day(now),"n":{"first":1},"got":0}}});
+        state
+            .mutate_persisted(|db| {
+                db.characters.insert(1, original.clone());
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let path = state.data_dir.join("runtime_db.json");
+        let bytes = tokio::fs::read(&path).await.unwrap();
+        tokio::fs::create_dir(state.data_dir.join("runtime_db.json.tmp"))
+            .await
+            .unwrap();
+        assert!(
+            transact(&state, 1, &json!({"kind":"all","win":"activity"}), now)
+                .await
+                .is_err()
+        );
+        assert_eq!(state.db.read().await.characters[&1], original);
+        assert_eq!(tokio::fs::read(&path).await.unwrap(), bytes);
+    }
+
     #[test]
     fn daily_claim_bits_and_sign_in_are_single_use() {
         let now = Utc
@@ -579,5 +666,67 @@ mod tests {
         assert!(set_claim(&mut ch, &json!({"k":"online","i":99}), now).is_err());
         assert!(set_claim(&mut ch, &json!({"k":"online","i":0}), now).is_err());
         assert!(set_claim(&mut ch, &json!({"k":"login7","i":-1}), now).is_err());
+    }
+
+    #[test]
+    fn daily_login_progress_is_server_counted_once_per_day_and_caps_at_seven() {
+        let day_one = Utc
+            .with_ymd_and_hms(2026, 11, 27, 5, 0, 0)
+            .unwrap()
+            .timestamp_millis();
+        let day_two = day_one + 86_400_000;
+        let mut ch = json!({"welfare":{"login":{"n":1,"last":day(day_one),"got":1}}});
+        assert!(!record_daily_login(&mut ch, day_one));
+        assert_eq!(ch["welfare"]["login"]["n"], 1);
+        assert!(record_daily_login(&mut ch, day_two));
+        assert_eq!(ch["welfare"]["login"]["n"], 2);
+        assert_eq!(ch["welfare"]["login"]["got"], 1);
+        assert!(!record_daily_login(&mut ch, day_two));
+
+        ch["welfare"]["login"]["n"] = json!(7);
+        ch["welfare"]["login"]["last"] = json!(day(day_two));
+        assert!(!record_daily_login(&mut ch, day_two + 86_400_000));
+        assert_eq!(ch["welfare"]["login"]["n"], 7);
+    }
+
+    #[test]
+    fn premium_event_tiers_require_the_persisted_pass_entitlement() {
+        let state = crate::state::test_support::state();
+        let now = Utc
+            .with_ymd_and_hms(2026, 11, 27, 5, 0, 0)
+            .unwrap()
+            .timestamp_millis();
+        let mut ch = json!({"welfare":{"ev":{"lenhBai1":{"n":100,"got":0}}}});
+        let before = ch.clone();
+
+        assert!(set_event_claim(
+            &state,
+            &mut ch,
+            &json!({}),
+            &json!({"ev":"lenhBai1","i":0,"p":1}),
+            now
+        )
+        .is_err());
+        assert_eq!(ch, before, "a rejected paid claim must not mutate state");
+
+        ch["welfare"]["ev"]["lenhBai1"]["pass"] = json!(true);
+        let reward = set_event_claim(
+            &state,
+            &mut ch,
+            &json!({}),
+            &json!({"ev":"lenhBai1","i":0,"p":1}),
+            now,
+        )
+        .unwrap();
+        assert_eq!(
+            reward,
+            state.mechanics_raw["liveopsEvents"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|event| event["id"] == "lenhBai1")
+                .unwrap()["premium"][0]["reward"]
+        );
+        assert_eq!(ch["welfare"]["ev"]["lenhBai1"]["pg"], 1);
     }
 }

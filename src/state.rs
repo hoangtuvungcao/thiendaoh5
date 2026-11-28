@@ -1,11 +1,11 @@
 use crate::config::ServerConfig;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use chrono::Utc;
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::{mpsc, Mutex, RwLock};
@@ -353,6 +353,17 @@ pub(crate) mod test_support {
     }
 
     #[test]
+    fn postgres_authority_does_not_read_local_runtime_json() {
+        let state = state();
+        std::fs::write(state.data_dir.join("runtime_db.json"), b"{broken-json").unwrap();
+        assert!(load_runtime_db(&state.data_dir, false).is_err());
+        assert_eq!(
+            serde_json::to_value(load_runtime_db(&state.data_dir, true).unwrap()).unwrap(),
+            serde_json::to_value(PersistentDb::default()).unwrap()
+        );
+    }
+
+    #[test]
     fn admin_catalog_table_override_is_used_after_restart() {
         let state = state();
         let tables = state.base_dir.join("database/tables");
@@ -399,6 +410,7 @@ pub struct AppState {
     pub initial_char_template: Value,
     pub db: RwLock<PersistentDb>,
     pub save_lock: Mutex<()>,
+    pub storage: RwLock<Option<std::sync::Arc<crate::storage::PgRepository>>>,
     pub sepay_config: RwLock<crate::routes::payment::SepayConfig>,
     pub token_to_account: DashMap<String, u64>,
     pub active_sessions: DashMap<u64, String>,
@@ -413,7 +425,14 @@ impl AppState {
         let web_dir = base_dir.join("web");
         let data_dir = base_dir.join("data");
         let tables_dir = base_dir.join("database").join("tables");
-        let server_cfg = ServerConfig::load_or_default(&data_dir.join("server_config.json"))?;
+        let postgres_configured = std::env::var_os("DATABASE_URL").is_some();
+        // PostgreSQL is authoritative when configured. Do not make a valid SQL
+        // deployment depend on stale or malformed local runtime/config JSON.
+        let server_cfg = if postgres_configured {
+            ServerConfig::default()
+        } else {
+            ServerConfig::load_or_default(&data_dir.join("server_config.json"))?
+        };
         let sepay_config = crate::routes::payment::SepayConfig::load(&data_dir)?;
 
         let mut mm_raw: Value = serde_json::from_str(&std::fs::read_to_string(
@@ -533,18 +552,15 @@ impl AppState {
             }
         }
 
-        let shop_public: Value = serde_json::from_str(include_str!("systems/shop_public_data.json"))?;
+        let shop_public: Value =
+            serde_json::from_str(include_str!("systems/shop_public_data.json"))?;
         if let Some(overrides) = shop_public["itemOverrides"].as_object() {
-            for (id, item) in overrides { items_catalog.insert(id.clone(), item.clone()); }
+            for (id, item) in overrides {
+                items_catalog.insert(id.clone(), item.clone());
+            }
         }
 
-        let db_path = data_dir.join("runtime_db.json");
-        let mut db: PersistentDb = if db_path.exists() {
-            // Never replace a damaged database with an empty one on the next save.
-            serde_json::from_str(&std::fs::read_to_string(&db_path)?)?
-        } else {
-            PersistentDb::default()
-        };
+        let mut db = load_runtime_db(&data_dir, postgres_configured)?;
         if db.next_account_id == 0 {
             db.next_account_id = 1;
         }
@@ -594,7 +610,9 @@ impl AppState {
             base_dir,
             web_dir,
             data_dir,
-            quest_reward_rate_bits: AtomicU64::new(server_cfg.rates.tu_vi_quest_multiplier.to_bits()),
+            quest_reward_rate_bits: AtomicU64::new(
+                server_cfg.rates.tu_vi_quest_multiplier.to_bits(),
+            ),
             config: RwLock::new(server_cfg),
             maps,
             monsters_catalog,
@@ -609,6 +627,7 @@ impl AppState {
             initial_char_template,
             db: RwLock::new(db),
             save_lock: Mutex::new(()),
+            storage: RwLock::new(None),
             sepay_config: RwLock::new(sepay_config),
             token_to_account,
             active_sessions: DashMap::new(),
@@ -625,7 +644,71 @@ impl AppState {
 
     pub(crate) fn set_quest_reward_multiplier(&self, multiplier: f64) {
         debug_assert!(multiplier.is_finite() && (0.0..=1000.0).contains(&multiplier));
-        self.quest_reward_rate_bits.store(multiplier.to_bits(), Ordering::Relaxed);
+        self.quest_reward_rate_bits
+            .store(multiplier.to_bits(), Ordering::Relaxed);
+    }
+
+    /// Connect PostgreSQL when DATABASE_URL is configured. Existing JSON
+    /// runtime data is never imported implicitly: an empty SQL database plus
+    /// a populated JSON database is an error that requires an explicit import.
+    pub async fn initialize_storage(&self) -> Result<()> {
+        let Ok(database_url) = std::env::var("DATABASE_URL") else {
+            return Ok(());
+        };
+        if database_url.trim().is_empty() {
+            anyhow::bail!("DATABASE_URL is set but empty");
+        }
+
+        let repository =
+            std::sync::Arc::new(crate::storage::PgRepository::connect(&database_url).await?);
+        match repository.load().await? {
+            Some(persisted) => *self.db.write().await = persisted,
+            None => {
+                // A blank destination must never silently start a fresh world
+                // while an old local save exists. Existing SQL state, however,
+                // is deliberately independent of stale local JSON files.
+                let legacy = load_runtime_db(&self.data_dir, false).context(
+                    "PostgreSQL is empty and the local runtime save cannot be safely inspected",
+                )?;
+                if has_player_data(&legacy) {
+                    anyhow::bail!("PostgreSQL is empty while data/runtime_db.json has player data; export and explicitly import/verify it before switching storage");
+                }
+                let snapshot = self.db.read().await.clone();
+                repository.store(&snapshot).await?;
+            }
+        }
+        let cfg = match repository.load_server_config().await? {
+            Some(database_config) => database_config,
+            None => {
+                let config_path = self.data_dir.join("server_config.json");
+                let local_config = if config_path.exists() {
+                    serde_json::from_slice::<ServerConfig>(&std::fs::read(&config_path)?)?
+                } else {
+                    ServerConfig::default()
+                };
+                local_config.validate()?;
+                repository.store_server_config(&local_config).await?;
+                local_config
+            }
+        };
+        cfg.validate()?;
+        self.set_quest_reward_multiplier(cfg.rates.tu_vi_quest_multiplier);
+        *self.config.write().await = cfg;
+        self.token_to_account.clear();
+        for account in self.db.read().await.accounts.values() {
+            self.token_to_account
+                .insert(account.token.clone(), account.id);
+        }
+        *self.storage.write().await = Some(repository);
+        Ok(())
+    }
+
+    pub async fn persist_server_config(&self, config: &ServerConfig) -> Result<()> {
+        if let Some(repository) = self.storage.read().await.clone() {
+            repository.store_server_config(config).await
+        } else {
+            config.save(&self.data_dir.join("server_config.json"))
+        }
     }
 
     pub async fn save_db(&self) {
@@ -641,7 +724,7 @@ impl AppState {
 
     /// Persist a state change before reporting it as successful. The save lock
     /// serializes transactions with legacy saves; the database write lock stays
-    /// held until the atomic file replacement succeeds or the old value is restored.
+    /// held until the durable backend commit succeeds or the old value is restored.
     pub async fn mutate_persisted<T, F>(&self, change: F) -> Result<T>
     where
         F: FnOnce(&mut PersistentDb) -> Result<T>,
@@ -665,6 +748,9 @@ impl AppState {
     }
 
     async fn persist_db_snapshot(&self, snapshot: &PersistentDb) -> Result<()> {
+        if let Some(repository) = self.storage.read().await.clone() {
+            return repository.store(snapshot).await;
+        }
         use tokio::io::AsyncWriteExt;
         let json_bytes = serde_json::to_vec_pretty(snapshot)?;
         let tmp_path = self.data_dir.join("runtime_db.json.tmp");
@@ -1348,4 +1434,30 @@ impl AppState {
         // Two concurrent first joins must share the same room/monster instances.
         self.rooms.entry(key).or_insert(room).clone()
     }
+}
+
+fn has_player_data(db: &PersistentDb) -> bool {
+    !db.accounts.is_empty()
+        || !db.characters.is_empty()
+        || !db.orders.is_empty()
+        || !db.market_listings.is_empty()
+        || !db.market_sales.is_empty()
+        || !db.shop_stock.is_empty()
+        || !db.guilds.is_empty()
+        || !db.admin_history.is_empty()
+        || !db.sepay_transactions.is_empty()
+}
+
+fn load_runtime_db(data_dir: &Path, ignore_local: bool) -> Result<PersistentDb> {
+    if ignore_local {
+        return Ok(PersistentDb::default());
+    }
+    let path = data_dir.join("runtime_db.json");
+    if !path.exists() {
+        return Ok(PersistentDb::default());
+    }
+    let bytes =
+        std::fs::read(&path).with_context(|| format!("Could not read {}", path.display()))?;
+    serde_json::from_slice(&bytes)
+        .with_context(|| format!("Invalid runtime database {}", path.display()))
 }

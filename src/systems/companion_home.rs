@@ -11,16 +11,29 @@ mod lifecycle;
 
 pub fn garden_modifiers(ch: &Value) -> std::collections::HashMap<String, f64> {
     let mut sum = garden::modifiers(ch);
-    for (key,value) in lifecycle::modifiers(ch) { *sum.entry(key).or_default() += value; }
+    for (key, value) in lifecycle::modifiers(ch) {
+        *sum.entry(key).or_default() += value;
+    }
     sum
 }
 
-pub(crate) fn use_companion_item(state: &AppState, ch: &mut Value, id: &str, n: i64, now: i64) -> anyhow::Result<bool> {
-    lifecycle::use_item(state,ch,id,n,now)
+pub(crate) fn use_companion_item(
+    state: &AppState,
+    ch: &mut Value,
+    id: &str,
+    n: i64,
+    now: i64,
+) -> anyhow::Result<bool> {
+    lifecycle::use_item(state, ch, id, n, now)
 }
 
-pub(crate) fn tick_companions(state: &AppState, room: &mut MapRoom, characters: &mut std::collections::HashMap<u64,Value>, now: i64) {
-    lifecycle::tick(state,room,characters,now);
+pub(crate) fn tick_companions(
+    state: &AppState,
+    room: &mut MapRoom,
+    characters: &mut std::collections::HashMap<u64, Value>,
+    now: i64,
+) {
+    lifecycle::tick(state, room, characters, now);
 }
 
 /// Extra meditation rate from personal Linh Uẩn, the garden's Tĩnh Thất
@@ -354,15 +367,14 @@ async fn handle_garden(
     }).await;
     match result {
         Ok((snapshot, envelope, travel)) => {
-            let visitor_gift=snapshot["gv"]["day"]["visitorGift"].as_str().unwrap_or("Đã nhận quà khách ghé thăm.").to_owned();
+            let visitor_gift = snapshot["gv"]["day"]["visitorGift"]
+                .as_str()
+                .unwrap_or("Đã nhận quà khách ghé thăm.")
+                .to_owned();
             send_room_msg(tx, "me", snapshot);
             send_room_msg(tx, "garden", envelope);
             if msg == "gvEvent" {
-                send_room_msg(
-                    tx,
-                    "toast",
-                    json!({"kind":"success","text":visitor_gift}),
-                );
+                send_room_msg(tx, "toast", json!({"kind":"success","text":visitor_gift}));
             }
             if let Some(travel) = travel {
                 send_room_msg(tx, "travel", travel);
@@ -397,7 +409,9 @@ pub async fn handle_companion_home_message(
     msg_type: &str,
     data: &Value,
 ) -> bool {
-    if lifecycle::handle(state, room_arc, session_id, account_id, tx, msg_type, data).await { return true; }
+    if lifecycle::handle(state, room_arc, session_id, account_id, tx, msg_type, data).await {
+        return true;
+    }
     if garden::handles(msg_type) {
         handle_garden(state, room_arc, session_id, account_id, tx, msg_type, data).await;
         return true;
@@ -651,6 +665,85 @@ mod tests {
         std::iter::from_fn(|| rx.try_recv().ok())
             .map(|raw| serde_json::from_str(&raw).unwrap())
             .collect()
+    }
+
+    #[tokio::test]
+    async fn garden_foreign_care_commits_both_characters_and_rolls_back_failed_save() {
+        let state = crate::state::test_support::state();
+        let now = chrono::Utc::now().timestamp_millis();
+        let day = (chrono::Utc::now() + chrono::Duration::hours(7))
+            .format("%Y-%m-%d")
+            .to_string();
+        let mut actor = state.initial_char_template.clone();
+        actor["id"] = json!("r-1");
+        actor["name"] = json!("Guest");
+        actor["realm"] = json!(3);
+        actor["map"] = json!("dongPhu");
+        actor["instance"] = json!("g2");
+        actor["inventory"] = json!([]);
+        actor["friends"] = json!([{"name":"Host","intimacy":20}]);
+        garden::normalize(&mut actor, now, &day).unwrap();
+        let mut owner = actor.clone();
+        owner["id"] = json!("r-2");
+        owner["name"] = json!("Host");
+        owner["friends"] = json!([]);
+        owner["gv"]["plots"][0] =
+            json!({"herb":"huyetLinhChi","ripe":now+3_600_000,"y":5,"seed":1,"mc":0.});
+        {
+            let mut db = state.db.write().await;
+            db.characters.insert(1, actor);
+            db.characters.insert(2, owner);
+        }
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let room = state.get_or_create_room("dongPhu", 1).await;
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../data/tkl_garden_public.json")).unwrap();
+        let spot = &catalog["layouts"]["dongPhu"]["spots"]["plots"][0];
+        let mut player = crate::state::test_support::player(1, tx.clone());
+        player.x = spot[0].as_f64().unwrap();
+        player.y = spot[1].as_f64().unwrap();
+        {
+            let mut room = room.write().await;
+            room.room_id = "room_dongPhu_g2_1".into();
+            room.players.insert("test".into(), player);
+        }
+
+        let file = state.data_dir.join("runtime_db.json");
+        std::fs::create_dir(&file).unwrap();
+        let before = state.db.read().await.characters.clone();
+        handle_garden(&state, &room, "test", 1, &tx, "gvCare", &json!({"plot":0})).await;
+        assert_eq!(state.db.read().await.characters, before);
+        assert!(drain(&mut rx)
+            .iter()
+            .all(|packet| packet["type"] != "me" && packet["type"] != "garden"));
+        std::fs::remove_dir(&file).unwrap();
+
+        handle_garden(&state, &room, "test", 1, &tx, "gvCare", &json!({"plot":0})).await;
+        let committed = state.db.read().await.characters.clone();
+        assert_eq!(committed[&1]["gv"]["day"]["care"], 1);
+        assert_eq!(committed[&1]["inventory"][0]["id"], "huyetLinhChi");
+        assert_eq!(committed[&1]["inventory"][0]["qty"], 1);
+        assert_eq!(committed[&2]["gv"]["plots"][0]["helped"], 1);
+        assert_eq!(committed[&2]["gv"]["recv"]["n"], 1);
+        let bytes = std::fs::read(&file).unwrap();
+        let persisted: crate::state::PersistentDb = serde_json::from_slice(&bytes).unwrap();
+        for aid in [1, 2] {
+            assert_eq!(persisted.characters[&aid]["gv"], committed[&aid]["gv"]);
+            assert_eq!(
+                persisted.characters[&aid]["inventory"],
+                committed[&aid]["inventory"]
+            );
+        }
+        let packets = drain(&mut rx);
+        assert!(packets.iter().any(|packet| packet["type"] == "me"));
+        assert!(packets.iter().any(|packet| packet["type"] == "garden"));
+
+        handle_garden(&state, &room, "test", 1, &tx, "gvCare", &json!({"plot":0})).await;
+        assert_eq!(state.db.read().await.characters, committed);
+        assert_eq!(std::fs::read(&file).unwrap(), bytes);
+        assert!(drain(&mut rx)
+            .iter()
+            .all(|packet| packet["type"] != "me" && packet["type"] != "garden"));
     }
 
     #[tokio::test]

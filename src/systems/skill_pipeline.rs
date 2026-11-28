@@ -487,27 +487,53 @@ pub async fn handle_bien_thuc(
     cmd: &str,
     data: &Value,
 ) -> bool {
-    if cmd != "bienThuc" { return false; }
-    let result = state.mutate_persisted(|db| {
-        let id = data["id"].as_str().ok_or_else(|| anyhow::anyhow!("Võ công không hợp lệ."))?;
-        let variant = data["v"].as_i64().filter(|v| (-1..=1).contains(v))
-            .ok_or_else(|| anyhow::anyhow!("Biến Thức không hợp lệ."))?;
-        let ch = db.characters.get_mut(&account_id).ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
-        let def = state.skills_catalog.get(id).ok_or_else(|| anyhow::anyhow!("Võ công không tồn tại."))?;
-        anyhow::ensure!(def["sect"] == ch["sect"] && ch["skills"][id].as_i64().unwrap_or(0) > 0
-            && def["type"] != "passive" && !def["basic"].is_object()
-            && ["power", "zone", "summon", "raise", "meteors"].iter().any(|k| def.get(*k).is_some_and(truthy)),
-            "Võ công này chưa thể chọn Biến Thức.");
-        if !ch["bienThuc"].is_object() { ch["bienThuc"] = json!({}); }
-        let slots = bien_thuc_slots(super::inventory_smith::character_level(ch));
-        let choices = ch["bienThuc"].as_object_mut().unwrap();
-        if variant < 0 { choices.remove(id); }
-        else {
-            anyhow::ensure!(choices.contains_key(id) || choices.len() < slots, "Đã dùng hết ô Biến Thức.");
-            choices.insert(id.into(), json!(variant));
-        }
-        Ok(ch["bienThuc"].clone())
-    }).await;
+    if cmd != "bienThuc" {
+        return false;
+    }
+    let result = state
+        .mutate_persisted(|db| {
+            let id = data["id"]
+                .as_str()
+                .ok_or_else(|| anyhow::anyhow!("Võ công không hợp lệ."))?;
+            let variant = data["v"]
+                .as_i64()
+                .filter(|v| (-1..=1).contains(v))
+                .ok_or_else(|| anyhow::anyhow!("Biến Thức không hợp lệ."))?;
+            let ch = db
+                .characters
+                .get_mut(&account_id)
+                .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+            let def = state
+                .skills_catalog
+                .get(id)
+                .ok_or_else(|| anyhow::anyhow!("Võ công không tồn tại."))?;
+            anyhow::ensure!(
+                def["sect"] == ch["sect"]
+                    && ch["skills"][id].as_i64().unwrap_or(0) > 0
+                    && def["type"] != "passive"
+                    && !def["basic"].is_object()
+                    && ["power", "zone", "summon", "raise", "meteors"]
+                        .iter()
+                        .any(|k| def.get(*k).is_some_and(truthy)),
+                "Võ công này chưa thể chọn Biến Thức."
+            );
+            if !ch["bienThuc"].is_object() {
+                ch["bienThuc"] = json!({});
+            }
+            let slots = bien_thuc_slots(super::inventory_smith::character_level(ch));
+            let choices = ch["bienThuc"].as_object_mut().unwrap();
+            if variant < 0 {
+                choices.remove(id);
+            } else {
+                anyhow::ensure!(
+                    choices.contains_key(id) || choices.len() < slots,
+                    "Đã dùng hết ô Biến Thức."
+                );
+                choices.insert(id.into(), json!(variant));
+            }
+            Ok(ch["bienThuc"].clone())
+        })
+        .await;
     match result {
         Ok(choices) => crate::ws::send_room_msg(tx, "me", json!({"bienThuc":choices})),
         Err(e) => crate::ws::reject_action(tx, &e.to_string()),

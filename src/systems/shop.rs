@@ -14,8 +14,8 @@ const RAMP: [i64; 4] = [2, 3, 4, 6]; // Public liveops.js: [1, 1.5, 2, 3].
 #[path = "shop_extras.rs"]
 mod extras;
 
-pub(crate) fn event_window(event:&Value, now:i64)->Option<(i64,i64)> {
-    extras::event_window(event,now)
+pub(crate) fn event_window(event: &Value, now: i64) -> Option<(i64, i64)> {
+    extras::event_window(event, now)
 }
 
 fn number(value: &Value) -> Result<i64> {
@@ -56,8 +56,21 @@ fn validate(state: &AppState, entry: &Value) -> Result<()> {
                 "gender",
                 "afterOf",
                 "firstOf",
-                "fund", "ltHour", "bt", "offer", "seg", "tier", "gv", "back",
-                "event", "root", "npc", "stock", "pass", "passLv", "chest",
+                "fund",
+                "ltHour",
+                "bt",
+                "offer",
+                "seg",
+                "tier",
+                "gv",
+                "back",
+                "event",
+                "root",
+                "npc",
+                "stock",
+                "pass",
+                "passLv",
+                "chest",
             ]
             .contains(&key.as_str()),
             "Mặt hàng này chưa mở đầy đủ quyền lợi."
@@ -249,7 +262,9 @@ fn base_limit(state: &AppState, ch: &Value, entry: &Value) -> Result<i64> {
     let adjusted = if entry["limit"]["per"] == "ever"
         || entry.get("vip").is_some()
         || entry["unlimited"] == true
-        || ["stock", "event", "gv", "offer"].iter().any(|key|entry.get(*key).is_some())
+        || ["stock", "event", "gv", "offer"]
+            .iter()
+            .any(|key| entry.get(*key).is_some())
     {
         base as f64
     } else {
@@ -306,10 +321,26 @@ pub(crate) fn view(state: &AppState, ch: &Value, now: i64) -> Result<Value> {
         let id = entry["id"].as_str().unwrap();
         buys.insert(id.into(), json!(bought(ch, entry, now)?));
         if entry.get("chest").is_some() {
-            let round=entry["event"].as_str().and_then(|id|state.mechanics_raw["liveopsEvents"].as_array()?.iter().find(|e|e["id"]==id))
-                .and_then(|event|event_window(event,now)).map(|r|r.0).unwrap_or(0);
-            let chest=&ch["shop"]["chests"][id];
-            buys.insert(format!("{id}@dip"),json!(if chest["round"].as_i64()==Some(round){chest["n"].as_i64().unwrap_or(0)}else{0}));
+            let round = entry["event"]
+                .as_str()
+                .and_then(|id| {
+                    state.mechanics_raw["liveopsEvents"]
+                        .as_array()?
+                        .iter()
+                        .find(|e| e["id"] == id)
+                })
+                .and_then(|event| event_window(event, now))
+                .map(|r| r.0)
+                .unwrap_or(0);
+            let chest = &ch["shop"]["chests"][id];
+            buys.insert(
+                format!("{id}@dip"),
+                json!(if chest["round"].as_i64() == Some(round) {
+                    chest["n"].as_i64().unwrap_or(0)
+                } else {
+                    0
+                }),
+            );
         }
         available.push(id);
     }
@@ -319,16 +350,28 @@ pub(crate) fn view(state: &AppState, ch: &Value, now: i64) -> Result<Value> {
     )
 }
 
-fn stock_key(entry:&Value,now:i64)->Result<Option<String>> {
-    let Some(stock)=entry.get("stock") else {return Ok(None);};
-    Ok(Some(format!("{}:{}",entry["id"].as_str().unwrap_or(""),period(&json!({"limit":stock}),now)?)))
+fn stock_key(entry: &Value, now: i64) -> Result<Option<String>> {
+    let Some(stock) = entry.get("stock") else {
+        return Ok(None);
+    };
+    Ok(Some(format!(
+        "{}:{}",
+        entry["id"].as_str().unwrap_or(""),
+        period(&json!({"limit":stock}), now)?
+    )))
 }
 
-pub(crate) fn view_with_stock(state:&AppState,ch:&Value,stock:&std::collections::HashMap<String,Value>,now:i64)->Result<Value> {
-    let mut result=view(state,ch,now)?;
-    for entry in catalog(state)?.iter().filter(|e|e.get("stock").is_some()) {
-        if let Some(key)=stock_key(entry,now)? {
-            result["sold"][entry["id"].as_str().unwrap_or("")]=json!(stock.get(&key).and_then(|v|v["n"].as_i64()).unwrap_or(0));
+pub(crate) fn view_with_stock(
+    state: &AppState,
+    ch: &Value,
+    stock: &std::collections::HashMap<String, Value>,
+    now: i64,
+) -> Result<Value> {
+    let mut result = view(state, ch, now)?;
+    for entry in catalog(state)?.iter().filter(|e| e.get("stock").is_some()) {
+        if let Some(key) = stock_key(entry, now)? {
+            result["sold"][entry["id"].as_str().unwrap_or("")] =
+                json!(stock.get(&key).and_then(|v| v["n"].as_i64()).unwrap_or(0));
         }
     }
     Ok(result)
@@ -391,7 +434,7 @@ fn purchase(state: &AppState, ch: &mut Value, data: &Value, now: i64) -> Result<
         character_level(ch) >= minimum_level(entry),
         "Chưa đủ cấp nhân vật để mua."
     );
-    extras::eligible(state,ch,entry,qty,now)?;
+    extras::eligible(state, ch, entry, qty, now)?;
     if let Some(gender) = entry["gender"].as_str() {
         ensure!(
             gender == ch["appearance"]["gender"].as_str().unwrap_or("nam"),
@@ -479,7 +522,7 @@ fn purchase(state: &AppState, ch: &mut Value, data: &Value, now: i64) -> Result<
             .filter(|n| *n <= SAFE)
             .ok_or_else(|| anyhow!("Linh thạch đã đầy."))?);
     }
-    extras::grant(state,&mut next,entry,qty,cost,now)?;
+    extras::grant(state, &mut next, entry, qty, cost, now)?;
     next["wallet"][pay] = json!(balance - cost);
     next["shop"]["purchases"][entry_id] = json!({"period":period(entry, now)?,"count":next_used});
     let receipt =
@@ -515,27 +558,47 @@ pub(crate) async fn buy(
     let now = Utc::now().timestamp_millis();
     let result = state
         .mutate_persisted(|db| {
-            let id=data["entry"].as_str().ok_or_else(||anyhow!("Mã hàng không hợp lệ."))?;
-            let entry=find(state,id)?;
-            let request_id=data["requestId"].as_str().unwrap_or("");
-            let replay=db.characters.get(&account_id).is_some_and(|ch|ch["shop"]["receipts"].get(request_id).is_some());
-            let stock_key=stock_key(entry,now)?;
-            let used=stock_key.as_ref().and_then(|key|db.shop_stock.get(key)).and_then(|v|v["n"].as_i64()).unwrap_or(0);
+            let id = data["entry"]
+                .as_str()
+                .ok_or_else(|| anyhow!("Mã hàng không hợp lệ."))?;
+            let entry = find(state, id)?;
+            let request_id = data["requestId"].as_str().unwrap_or("");
+            let replay = db
+                .characters
+                .get(&account_id)
+                .is_some_and(|ch| ch["shop"]["receipts"].get(request_id).is_some());
+            let stock_key = stock_key(entry, now)?;
+            let used = stock_key
+                .as_ref()
+                .and_then(|key| db.shop_stock.get(key))
+                .and_then(|v| v["n"].as_i64())
+                .unwrap_or(0);
             if !replay && entry.get("stock").is_some() {
-                ensure!(used.checked_add(data["qty"].as_i64().unwrap_or(SAFE)).is_some_and(|n|n<=entry["stock"]["n"].as_i64().unwrap_or(0)),"Mặt hàng đã hết tồn kho chung.");
+                ensure!(
+                    used.checked_add(data["qty"].as_i64().unwrap_or(SAFE))
+                        .is_some_and(|n| n <= entry["stock"]["n"].as_i64().unwrap_or(0)),
+                    "Mặt hàng đã hết tồn kho chung."
+                );
             }
             let ch = db
                 .characters
                 .get_mut(&account_id)
                 .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
             let receipt = purchase(state, ch, data, now)?;
-            let snapshot=ch.clone();
+            let snapshot = ch.clone();
             if !replay {
-                if let Some(key)=stock_key {
-                    db.shop_stock.insert(key,json!({"n":used+data["qty"].as_i64().unwrap_or(0),"at":now}));
+                if let Some(key) = stock_key {
+                    db.shop_stock.insert(
+                        key,
+                        json!({"n":used+data["qty"].as_i64().unwrap_or(0),"at":now}),
+                    );
                 }
             }
-            Ok((snapshot.clone(), view_with_stock(state, &snapshot, &db.shop_stock, now)?, receipt))
+            Ok((
+                snapshot.clone(),
+                view_with_stock(state, &snapshot, &db.shop_stock, now)?,
+                receipt,
+            ))
         })
         .await;
     match result {
@@ -578,56 +641,143 @@ mod tests {
 
     #[test]
     fn funds_passes_hourly_currency_and_holding_caps_grant_real_entitlements() {
-        let state=crate::state::test_support::state();
-        let now=chrono::NaiveDateTime::parse_from_str("2026-11-27 12:00","%Y-%m-%d %H:%M").unwrap().and_utc().timestamp_millis()-25_200_000;
-        let mut ch=character();
-        purchase(&state,&mut ch,&request("quyTruongThanh",1,"phieu","fund-once"),now).unwrap();
-        assert_eq!(ch["welfare"]["fund"],true);
-        let before=ch.clone();
-        assert!(purchase(&state,&mut ch,&request("quyTruongThanh",1,"phieu","fund-twice"),now).is_err());
-        assert_eq!(ch,before);
-        purchase(&state,&mut ch,&request("quyPhiKiem",1,"phieu","fund-sword"),now).unwrap();
-        assert_eq!(ch["welfare"]["funds"]["quyPhiKiem"],0);
-        purchase(&state,&mut ch,&request("passS1",1,"ngoc","pass-once"),now).unwrap();
-        assert_eq!(ch["welfare"]["ev"]["lenhBai1"]["pass"],true);
-        purchase(&state,&mut ch,&request("passLv",2,"ngoc","pass-levels"),now).unwrap();
-        assert_eq!(ch["welfare"]["ev"]["lenhBai1"]["n"],200);
-        let before=ch.clone();
-        assert!(purchase(&state,&mut ch,&request("passDx1",1,"ngoc","pass-duplicate"),now).is_err());
-        assert_eq!(ch,before);
-        let before=ch["linhThach"].as_i64().unwrap();
-        purchase(&state,&mut ch,&request("doiLt1k",2,"khoa","hourly-lt"),now).unwrap();
-        let expected=(0.5*super::super::inventory_smith::hourly_linh_thach(character_level(&ch))/100.).round() as i64*100*2;
-        assert_eq!(ch["linhThach"],before+expected);
-        ch["dv"]=json!({"br":3});
-        ch["bank"]=json!({"items":[{"id":"daoVucChau","qty":4}]});
-        let before=ch.clone();
-        assert!(purchase(&state,&mut ch,&request("dvChau1",1,"ngoc","holding-cap"),now).is_err());
-        assert_eq!(ch,before);
+        let state = crate::state::test_support::state();
+        let now = chrono::NaiveDateTime::parse_from_str("2026-11-27 12:00", "%Y-%m-%d %H:%M")
+            .unwrap()
+            .and_utc()
+            .timestamp_millis()
+            - 25_200_000;
+        let mut ch = character();
+        purchase(
+            &state,
+            &mut ch,
+            &request("quyTruongThanh", 1, "phieu", "fund-once"),
+            now,
+        )
+        .unwrap();
+        assert_eq!(ch["welfare"]["fund"], true);
+        let before = ch.clone();
+        assert!(purchase(
+            &state,
+            &mut ch,
+            &request("quyTruongThanh", 1, "phieu", "fund-twice"),
+            now
+        )
+        .is_err());
+        assert_eq!(ch, before);
+        purchase(
+            &state,
+            &mut ch,
+            &request("quyPhiKiem", 1, "phieu", "fund-sword"),
+            now,
+        )
+        .unwrap();
+        assert_eq!(ch["welfare"]["funds"]["quyPhiKiem"], 0);
+        purchase(
+            &state,
+            &mut ch,
+            &request("passS1", 1, "ngoc", "pass-once"),
+            now,
+        )
+        .unwrap();
+        assert_eq!(ch["welfare"]["ev"]["lenhBai1"]["pass"], true);
+        purchase(
+            &state,
+            &mut ch,
+            &request("passLv", 2, "ngoc", "pass-levels"),
+            now,
+        )
+        .unwrap();
+        assert_eq!(ch["welfare"]["ev"]["lenhBai1"]["n"], 200);
+        let before = ch.clone();
+        assert!(purchase(
+            &state,
+            &mut ch,
+            &request("passDx1", 1, "ngoc", "pass-duplicate"),
+            now
+        )
+        .is_err());
+        assert_eq!(ch, before);
+        let before = ch["linhThach"].as_i64().unwrap();
+        purchase(
+            &state,
+            &mut ch,
+            &request("doiLt1k", 2, "khoa", "hourly-lt"),
+            now,
+        )
+        .unwrap();
+        let expected =
+            (0.5 * super::super::inventory_smith::hourly_linh_thach(character_level(&ch)) / 100.)
+                .round() as i64
+                * 100
+                * 2;
+        assert_eq!(ch["linhThach"], before + expected);
+        ch["dv"] = json!({"br":3});
+        ch["bank"] = json!({"items":[{"id":"daoVucChau","qty":4}]});
+        let before = ch.clone();
+        assert!(purchase(
+            &state,
+            &mut ch,
+            &request("dvChau1", 1, "ngoc", "holding-cap"),
+            now
+        )
+        .is_err());
+        assert_eq!(ch, before);
     }
 
     #[tokio::test]
     async fn shared_stock_is_atomic_between_accounts_survives_reload_and_ignores_receipt_retries() {
-        let state=crate::state::test_support::state();
-        let now=Utc::now().timestamp_millis();
-        let entry=find(&state,"lmHoPhu").unwrap();
-        let key=stock_key(entry,now).unwrap().unwrap();
-        state.db.write().await.characters.extend([(1,character()),(2,character())]);
-        state.db.write().await.shop_stock.insert(key.clone(),json!({"n":99}));
-        let (tx,mut rx)=mpsc::unbounded_channel();
-        let request=request("lmHoPhu",1,"ngoc","last-stock");
-        buy(&state,1,&tx,&request).await;
-        assert_eq!(state.db.read().await.shop_stock[&key]["n"],100);
-        buy(&state,1,&tx,&request).await;
-        assert_eq!(state.db.read().await.shop_stock[&key]["n"],100);
-        let before=state.db.read().await.characters[&2].clone();
-        buy(&state,2,&tx,&request).await;
-        assert_eq!(state.db.read().await.characters[&2],before);
-        assert_eq!(quantity(&state.db.read().await.characters[&1],"hoPhuThach"),5);
-        assert_eq!(AppState::load(state.base_dir.clone()).unwrap().db.read().await.shop_stock[&key]["n"],100);
-        let packets:Vec<Value>=std::iter::from_fn(||rx.try_recv().ok()).map(|p|serde_json::from_str(&p).unwrap()).collect();
-        assert_eq!(packets.iter().filter(|p|p["type"]=="shopReceipt").count(),2);
-        assert!(packets.iter().any(|p|p["type"]=="shop"&&p["data"]["sold"]["lmHoPhu"]==100));
+        let state = crate::state::test_support::state();
+        let now = Utc::now().timestamp_millis();
+        let entry = find(&state, "lmHoPhu").unwrap();
+        let key = stock_key(entry, now).unwrap().unwrap();
+        state
+            .db
+            .write()
+            .await
+            .characters
+            .extend([(1, character()), (2, character())]);
+        state
+            .db
+            .write()
+            .await
+            .shop_stock
+            .insert(key.clone(), json!({"n":99}));
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let request = request("lmHoPhu", 1, "ngoc", "last-stock");
+        buy(&state, 1, &tx, &request).await;
+        assert_eq!(state.db.read().await.shop_stock[&key]["n"], 100);
+        buy(&state, 1, &tx, &request).await;
+        assert_eq!(state.db.read().await.shop_stock[&key]["n"], 100);
+        let before = state.db.read().await.characters[&2].clone();
+        buy(&state, 2, &tx, &request).await;
+        assert_eq!(state.db.read().await.characters[&2], before);
+        assert_eq!(
+            quantity(&state.db.read().await.characters[&1], "hoPhuThach"),
+            5
+        );
+        assert_eq!(
+            AppState::load(state.base_dir.clone())
+                .unwrap()
+                .db
+                .read()
+                .await
+                .shop_stock[&key]["n"],
+            100
+        );
+        let packets: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|p| serde_json::from_str(&p).unwrap())
+            .collect();
+        assert_eq!(
+            packets
+                .iter()
+                .filter(|p| p["type"] == "shopReceipt")
+                .count(),
+            2
+        );
+        assert!(packets
+            .iter()
+            .any(|p| p["type"] == "shop" && p["data"]["sold"]["lmHoPhu"] == 100));
     }
 
     #[test]
@@ -1148,7 +1298,10 @@ mod tests {
             .await
             .unwrap();
         let info = packet(&mut socket, "shop").await;
-        assert_eq!(info["availableIds"].as_array().unwrap().len(), catalog(&state).unwrap().len());
+        assert_eq!(
+            info["availableIds"].as_array().unwrap().len(),
+            catalog(&state).unwrap().len()
+        );
         assert_eq!(info["buys"]["hoPhu"], 1);
         let data = request("hoPhu", 2, "ngoc", "socket-shop-1");
         for _ in 0..2 {

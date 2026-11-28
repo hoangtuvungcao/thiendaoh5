@@ -1,21 +1,204 @@
 use super::inventory_smith::insert_owned_item;
+use super::inventory_smith::{character_level, hourly_linh_thach};
 use crate::state::{AppState, PersistentDb};
 use crate::ws::{reject_action, send_room_msg};
+use rand::Rng;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
+const LT_EXCHANGE_PRICE: i64 = 500;
+const LT_EXCHANGE_MAX_LINH_THACH: i64 = 1_000_000_000_000;
+
+fn lt_exchange_multiplier(roll: u32) -> i64 {
+    match roll {
+        0..=69 => 110,
+        70..=96 => 120,
+        97..=98 => 150,
+        _ => 200,
+    }
+}
+
+fn lt_exchange_cap(state: &AppState, ch: &Value) -> i64 {
+    let paid = ch["wallet"]["topupVnd"].as_i64().unwrap_or(0).max(0);
+    let vip = state.mechanics_raw["vipLevels"]
+        .as_array()
+        .map(|levels| {
+            levels
+                .iter()
+                .enumerate()
+                .rev()
+                .find(|(_, level)| level["need"].as_i64().is_some_and(|need| need <= paid))
+                .map(|(index, _)| index as i64)
+                .unwrap_or(0)
+        })
+        .unwrap_or(0);
+    10 + vip
+}
+
+fn lt_exchange_base(ch: &Value) -> anyhow::Result<i64> {
+    let gain = (LT_EXCHANGE_PRICE as f64 / 100.0 * hourly_linh_thach(character_level(ch)) / 100.0)
+        .round() as i64
+        * 100;
+    anyhow::ensure!(gain > 0, "Phần thưởng không hợp lệ.");
+    Ok(gain)
+}
+
+fn lt_exchange_view(
+    state: &AppState,
+    account_id: u64,
+    ch: &Value,
+    now: i64,
+) -> anyhow::Result<Value> {
+    let day = activity_day(now);
+    let saved_day = ch["ltExchange"]["day"].as_str().unwrap_or("");
+    let used = if saved_day == day {
+        ch["ltExchange"]["used"]
+            .as_i64()
+            .unwrap_or(0)
+            .clamp(0, i64::MAX)
+    } else {
+        0
+    };
+    Ok(json!({
+        "aid": account_id,
+        "day": day,
+        "used": used,
+        "cap": lt_exchange_cap(state, ch),
+        "base": lt_exchange_base(ch)?,
+        "price": LT_EXCHANGE_PRICE
+    }))
+}
+
+fn lt_exchange_transaction(
+    state: &AppState,
+    db: &mut PersistentDb,
+    account_id: u64,
+    data: &Value,
+    now: i64,
+) -> anyhow::Result<Value> {
+    let request_id = data["requestId"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("Mã yêu cầu không hợp lệ."))?;
+    let request_uuid = uuid::Uuid::parse_str(request_id)
+        .map_err(|_| anyhow::anyhow!("Mã yêu cầu không hợp lệ."))?;
+    anyhow::ensure!(
+        request_uuid.get_version_num() == 4,
+        "Mã yêu cầu không hợp lệ."
+    );
+    anyhow::ensure!(request_id.len() <= 64, "Mã yêu cầu không hợp lệ.");
+    let pay = data["pay"]
+        .as_str()
+        .filter(|pay| matches!(*pay, "ngoc" | "khoa"))
+        .ok_or_else(|| anyhow::anyhow!("Loại tiền không hợp lệ."))?;
+    let ch = db
+        .characters
+        .get_mut(&account_id)
+        .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+    let day = activity_day(now);
+    let cap = lt_exchange_cap(state, ch);
+    let base = lt_exchange_base(ch)?;
+    let saved_day = ch["ltExchange"]["day"].as_str().unwrap_or("").to_string();
+    let used = if saved_day == day {
+        ch["ltExchange"]["used"].as_i64().unwrap_or(0).clamp(0, cap)
+    } else {
+        0
+    };
+    if let Some(receipt) = ch["ltExchange"]["receipts"].get(request_id) {
+        anyhow::ensure!(receipt["pay"] == pay, "Mã yêu cầu đã được sử dụng.");
+        let state_view = json!({
+            "aid": account_id,
+            "day": day,
+            "used": used,
+            "cap": cap,
+            "base": base,
+            "price": LT_EXCHANGE_PRICE
+        });
+        return Ok(json!({
+            "requestId": request_id,
+            "result": receipt["result"].clone(),
+            "state": state_view,
+            "wallet": ch["wallet"].clone(),
+            "linhThach": ch["linhThach"].as_i64().unwrap_or(0)
+        }));
+    }
+    anyhow::ensure!(used < cap, "Đã hết lượt đổi hôm nay.");
+    let balance = ch["wallet"][pay]
+        .as_i64()
+        .filter(|value| *value >= 0)
+        .ok_or_else(|| anyhow::anyhow!("Số dư không hợp lệ."))?;
+    anyhow::ensure!(balance >= LT_EXCHANGE_PRICE, "Không đủ tiền.");
+    let ordinary = ch["linhThach"]
+        .as_i64()
+        .filter(|value| *value >= 0)
+        .ok_or_else(|| anyhow::anyhow!("Số dư linh thạch không hợp lệ."))?;
+    let mult = lt_exchange_multiplier(rand::thread_rng().gen_range(0..100));
+    let total = base
+        .checked_mul(mult)
+        .and_then(|value| value.checked_div(100))
+        .ok_or_else(|| anyhow::anyhow!("Phần thưởng quá lớn."))?;
+    let next_lt = ordinary
+        .checked_add(total)
+        .filter(|value| *value <= LT_EXCHANGE_MAX_LINH_THACH)
+        .ok_or_else(|| anyhow::anyhow!("Linh thạch đã đầy."))?;
+    if !ch["wallet"].is_object() {
+        ch["wallet"] = json!({});
+    }
+    ch["wallet"][pay] = json!(balance - LT_EXCHANGE_PRICE);
+    ch["linhThach"] = json!(next_lt);
+    if !ch["ltExchange"].is_object() {
+        ch["ltExchange"] = json!({});
+    }
+    ch["ltExchange"]["day"] = json!(day);
+    ch["ltExchange"]["used"] = json!(used + 1);
+    if !ch["ltExchange"]["receipts"].is_object() {
+        ch["ltExchange"]["receipts"] = json!({});
+    }
+    let result = json!({"base":base,"mult":mult,"total":total});
+    ch["ltExchange"]["receipts"][request_id] = json!({"pay":pay,"result":result});
+    let state_view = json!({
+        "aid": account_id,
+        "day": day,
+        "used": used + 1,
+        "cap": cap,
+        "base": base,
+        "price": LT_EXCHANGE_PRICE
+    });
+    Ok(json!({
+        "requestId": request_id,
+        "result": result,
+        "state": state_view,
+        "wallet": ch["wallet"].clone(),
+        "linhThach": next_lt
+    }))
+}
+
+#[path = "social_activities.rs"]
+mod activities;
 #[path = "social_market_history.rs"]
 mod market_history;
 #[path = "social_world.rs"]
 mod world;
-#[path = "social_activities.rs"]
-mod activities;
 
 pub(crate) use activities::{activity_instance, tick_activities};
-pub(crate) fn activity_day(now: i64) -> String { world::day(now) }
-pub(crate) fn finish_tournament_round(state:&AppState,ch:&mut Value,win:bool,now:i64)->anyhow::Result<Value> { activities::finish_tournament_round(state,ch,win,now) }
-pub(crate) fn record_pvp_kill(state: &AppState, db: &mut PersistentDb, killer: u64, victim: u64, now: i64) {
+pub(crate) fn activity_day(now: i64) -> String {
+    world::day(now)
+}
+pub(crate) fn finish_tournament_round(
+    state: &AppState,
+    ch: &mut Value,
+    win: bool,
+    now: i64,
+) -> anyhow::Result<Value> {
+    activities::finish_tournament_round(state, ch, win, now)
+}
+pub(crate) fn record_pvp_kill(
+    state: &AppState,
+    db: &mut PersistentDb,
+    killer: u64,
+    victim: u64,
+    now: i64,
+) {
     if let Err(error) = world::bounty_kill(state, db, killer, victim, now) {
         tracing::warn!("Cannot settle bounty: {error}");
     }
@@ -451,11 +634,70 @@ pub async fn handle_social_economy_message(
     msg_type: &str,
     data: &Value,
 ) -> bool {
+    if msg_type == "ltExchangeInfo" {
+        let db = state.db.read().await;
+        let Some(ch) = db.characters.get(&account_id) else {
+            reject_action(tx, "Không tìm thấy nhân vật.");
+            return true;
+        };
+        match lt_exchange_view(state, account_id, ch, chrono::Utc::now().timestamp_millis()) {
+            Ok(view) => {
+                let mut info = view;
+                info["enabled"] = json!(true);
+                send_room_msg(tx, "ltExchangeInfo", info);
+            }
+            Err(error) => reject_action(tx, &error.to_string()),
+        }
+        return true;
+    }
+    if msg_type == "ltExchange" {
+        let request_id = data["requestId"].as_str().unwrap_or("");
+        let outcome = state
+            .mutate_persisted(|db| {
+                lt_exchange_transaction(
+                    state,
+                    db,
+                    account_id,
+                    data,
+                    chrono::Utc::now().timestamp_millis(),
+                )
+            })
+            .await;
+        match outcome {
+            Ok(snapshot) => {
+                send_room_msg(tx, "wallet", snapshot["wallet"].clone());
+                send_room_msg(tx, "me", json!({"linhThach":snapshot["linhThach"]}));
+                send_room_msg(
+                    tx,
+                    "ltExchange",
+                    json!({
+                        "requestId":snapshot["requestId"],
+                        "status":"ok",
+                        "state":snapshot["state"],
+                        "result":snapshot["result"]
+                    }),
+                );
+            }
+            Err(error) => {
+                send_room_msg(
+                    tx,
+                    "ltExchange",
+                    json!({"requestId":request_id,"status":"error"}),
+                );
+                reject_action(tx, &error.to_string());
+            }
+        }
+        return true;
+    }
     if super::liveops::handle_message(state, account_id, tx, msg_type, data).await {
         return true;
     }
-    if activities::handle(state, account_id, tx, msg_type, data).await { return true; }
-    if world::handle(state, account_id, tx, msg_type, data).await { return true; }
+    if activities::handle(state, account_id, tx, msg_type, data).await {
+        return true;
+    }
+    if world::handle(state, account_id, tx, msg_type, data).await {
+        return true;
+    }
     if msg_type == "ltThuongConvert" {
         match convert_lt_thuong_persisted(state, account_id, tx, data).await {
             Ok(snapshot) => {
@@ -624,12 +866,242 @@ mod tests {
         }
     }
 
+    async fn exchange_fixture() -> ConversionFixture {
+        let f = conversion_fixture().await;
+        let mut db = f.state.db.write().await;
+        let ch = db.characters.get_mut(&1).unwrap();
+        ch["realm"] = json!(0);
+        ch["layer"] = json!(1);
+        ch["linhThach"] = json!(0);
+        ch["wallet"]["ngoc"] = json!(1500);
+        ch["wallet"]["khoa"] = json!(1500);
+        ch["wallet"]["topupVnd"] = json!(0);
+        drop(db);
+        f
+    }
+
+    const EXCHANGE_REQUEST_ID: &str = "550e8400-e29b-41d4-a716-446655440000";
+
+    async fn exchange_transact(
+        state: &Arc<AppState>,
+        account_id: u64,
+        data: &Value,
+        now: i64,
+    ) -> anyhow::Result<Value> {
+        state
+            .mutate_persisted(|db| lt_exchange_transaction(state, db, account_id, data, now))
+            .await
+    }
+
     fn conversion_packets(rx: &mut mpsc::UnboundedReceiver<String>) -> Vec<Value> {
         let mut packets = Vec::new();
         while let Ok(packet) = rx.try_recv() {
             packets.push(serde_json::from_str(&packet).unwrap());
         }
         packets
+    }
+
+    #[test]
+    fn lt_exchange_public_multiplier_weights_are_exact() {
+        assert_eq!(lt_exchange_multiplier(0), 110);
+        assert_eq!(lt_exchange_multiplier(69), 110);
+        assert_eq!(lt_exchange_multiplier(70), 120);
+        assert_eq!(lt_exchange_multiplier(96), 120);
+        assert_eq!(lt_exchange_multiplier(97), 150);
+        assert_eq!(lt_exchange_multiplier(98), 150);
+        assert_eq!(lt_exchange_multiplier(99), 200);
+    }
+
+    #[tokio::test]
+    async fn lt_exchange_info_matches_public_view_without_mutation() {
+        let mut f = exchange_fixture().await;
+        let before = f.state.db.read().await.characters[&1].clone();
+        assert!(
+            handle_social_economy_message(&f.state, 1, &f.tx, "ltExchangeInfo", &json!({}),).await
+        );
+        let packets = conversion_packets(&mut f.rx);
+        assert_eq!(packets.len(), 1);
+        assert_eq!(packets[0]["type"], "ltExchangeInfo");
+        let info = &packets[0]["data"];
+        assert_eq!(info["enabled"], true);
+        assert_eq!(info["aid"], 1);
+        assert_eq!(info["used"], 0);
+        assert_eq!(info["cap"], 10);
+        assert_eq!(info["base"], 25_000);
+        assert_eq!(info["price"], 500);
+        assert!(info["day"].as_str().is_some());
+        assert_eq!(f.state.db.read().await.characters[&1], before);
+    }
+
+    #[tokio::test]
+    async fn lt_exchange_charges_and_rewards_once_with_durable_receipt() {
+        let f = exchange_fixture().await;
+        let data = json!({"requestId":EXCHANGE_REQUEST_ID,"pay":"ngoc"});
+        let now = 1_800_000_000_000;
+        let first = exchange_transact(&f.state, 1, &data, now).await.unwrap();
+        let result = first["result"].clone();
+        assert_eq!(result["base"], 25_000);
+        assert!(matches!(
+            result["mult"].as_i64(),
+            Some(110 | 120 | 150 | 200)
+        ));
+        assert_eq!(
+            result["total"],
+            25_000 * result["mult"].as_i64().unwrap() / 100
+        );
+        assert_eq!(first["state"]["aid"], 1);
+        assert_eq!(first["state"]["used"], 1);
+        let after = f.state.db.read().await.characters[&1].clone();
+        assert_eq!(after["wallet"]["ngoc"], 1000);
+        assert_eq!(after["wallet"]["khoa"], 1500);
+        assert_eq!(after["linhThach"], result["total"]);
+
+        let replay = exchange_transact(&f.state, 1, &data, now).await.unwrap();
+        assert_eq!(replay["result"], result);
+        assert_eq!(replay["state"]["used"], 1);
+        assert_eq!(f.state.db.read().await.characters[&1], after);
+
+        let reopened = AppState::load(f.state.base_dir.clone()).unwrap();
+        let durable = reopened.db.read().await.characters[&1].clone();
+        assert_eq!(durable, after);
+        let replay_after_restart = exchange_transact(&reopened, 1, &data, now).await.unwrap();
+        assert_eq!(replay_after_restart["result"], result);
+        assert_eq!(reopened.db.read().await.characters[&1], durable);
+    }
+
+    #[tokio::test]
+    async fn lt_exchange_shares_vip_daily_cap_across_jade_balances() {
+        let f = exchange_fixture().await;
+        let now = 1_800_000_000_000;
+        let day = activity_day(now);
+        {
+            let mut db = f.state.db.write().await;
+            let ch = db.characters.get_mut(&1).unwrap();
+            ch["wallet"]["topupVnd"] = json!(20_000);
+            ch["ltExchange"] = json!({"day":day,"used":10});
+        }
+        let ch = f.state.db.read().await.characters[&1].clone();
+        assert_eq!(lt_exchange_view(&f.state, 1, &ch, now).unwrap()["cap"], 11);
+        let data = json!({"requestId":EXCHANGE_REQUEST_ID,"pay":"ngoc"});
+        let completed = exchange_transact(&f.state, 1, &data, now).await.unwrap();
+        assert_eq!(completed["state"]["used"], 11);
+        assert_eq!(
+            f.state.db.read().await.characters[&1]["wallet"]["ngoc"],
+            1000
+        );
+        let before = f.state.db.read().await.characters[&1].clone();
+        assert!(exchange_transact(
+            &f.state,
+            1,
+            &json!({"requestId":"550e8400-e29b-41d4-a716-446655440001","pay":"khoa"}),
+            now,
+        )
+        .await
+        .is_err());
+        assert_eq!(f.state.db.read().await.characters[&1], before);
+    }
+
+    #[tokio::test]
+    async fn lt_exchange_rejects_invalid_requests_balances_and_full_linh_thach() {
+        let f = exchange_fixture().await;
+        let now = 1_800_000_000_000;
+        let before = f.state.db.read().await.characters[&1].clone();
+        for data in [
+            json!({}),
+            json!({"requestId":"not-a-uuid","pay":"ngoc"}),
+            json!({"requestId":"550e8400-e29b-31d4-a716-446655440000","pay":"ngoc"}),
+            json!({"requestId":EXCHANGE_REQUEST_ID,"pay":"phieu"}),
+            json!({"requestId":EXCHANGE_REQUEST_ID,"pay":false}),
+        ] {
+            assert!(
+                exchange_transact(&f.state, 1, &data, now).await.is_err(),
+                "{data}"
+            );
+            assert_eq!(f.state.db.read().await.characters[&1], before, "{data}");
+        }
+        f.state.db.write().await.characters.get_mut(&1).unwrap()["wallet"]["ngoc"] = json!(499);
+        let low_balance = f.state.db.read().await.characters[&1].clone();
+        assert!(exchange_transact(
+            &f.state,
+            1,
+            &json!({"requestId":EXCHANGE_REQUEST_ID,"pay":"ngoc"}),
+            now,
+        )
+        .await
+        .is_err());
+        assert_eq!(f.state.db.read().await.characters[&1], low_balance);
+
+        {
+            let mut db = f.state.db.write().await;
+            let ch = db.characters.get_mut(&1).unwrap();
+            ch["wallet"]["ngoc"] = json!(1500);
+            ch["linhThach"] = json!(LT_EXCHANGE_MAX_LINH_THACH - 1);
+        }
+        let full = f.state.db.read().await.characters[&1].clone();
+        assert!(exchange_transact(
+            &f.state,
+            1,
+            &json!({"requestId":EXCHANGE_REQUEST_ID,"pay":"khoa"}),
+            now,
+        )
+        .await
+        .is_err());
+        assert_eq!(f.state.db.read().await.characters[&1], full);
+    }
+
+    #[tokio::test]
+    async fn lt_exchange_handler_publishes_wallet_me_and_protocol_result() {
+        let mut f = exchange_fixture().await;
+        let data = json!({"requestId":EXCHANGE_REQUEST_ID,"pay":"khoa"});
+        assert!(handle_social_economy_message(&f.state, 1, &f.tx, "ltExchange", &data).await);
+        let packets = conversion_packets(&mut f.rx);
+        assert_eq!(packets.len(), 3);
+        assert_eq!(packets[0]["type"], "wallet");
+        assert_eq!(packets[0]["data"]["khoa"], 1000);
+        assert_eq!(packets[1]["type"], "me");
+        assert_eq!(packets[2]["type"], "ltExchange");
+        assert_eq!(packets[2]["data"]["requestId"], EXCHANGE_REQUEST_ID);
+        assert_eq!(packets[2]["data"]["status"], "ok");
+        assert_eq!(packets[2]["data"]["state"]["used"], 1);
+        assert_eq!(packets[2]["data"]["result"]["base"], 25_000);
+        let durable = f.state.db.read().await.characters[&1].clone();
+        assert_eq!(durable["wallet"]["khoa"], 1000);
+        assert_eq!(durable["linhThach"], packets[2]["data"]["result"]["total"]);
+
+        handle_social_economy_message(&f.state, 1, &f.tx, "ltExchange", &data).await;
+        let replay = conversion_packets(&mut f.rx);
+        assert_eq!(replay[2]["data"]["result"], packets[2]["data"]["result"]);
+        assert_eq!(f.state.db.read().await.characters[&1], durable);
+    }
+
+    #[tokio::test]
+    async fn lt_exchange_storage_failure_rolls_back_and_can_retry() {
+        let mut f = exchange_fixture().await;
+        f.state.save_db().await;
+        let before = f.state.db.read().await.characters[&1].clone();
+        let path = f.state.data_dir.join("runtime_db.json");
+        let disk_before = tokio::fs::read(&path).await.unwrap();
+        let obstruction = f.state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&obstruction).await.unwrap();
+        let data = json!({"requestId":EXCHANGE_REQUEST_ID,"pay":"ngoc"});
+        assert!(handle_social_economy_message(&f.state, 1, &f.tx, "ltExchange", &data).await);
+        assert_eq!(f.state.db.read().await.characters[&1], before);
+        assert_eq!(tokio::fs::read(&path).await.unwrap(), disk_before);
+        let failed = conversion_packets(&mut f.rx);
+        assert_eq!(failed.len(), 2);
+        assert_eq!(failed[0]["type"], "ltExchange");
+        assert_eq!(failed[0]["data"]["status"], "error");
+        assert_eq!(failed[1]["type"], "toast");
+        tokio::fs::remove_dir(&obstruction).await.unwrap();
+
+        assert!(handle_social_economy_message(&f.state, 1, &f.tx, "ltExchange", &data).await);
+        let succeeded = conversion_packets(&mut f.rx);
+        assert_eq!(succeeded.len(), 3);
+        assert_eq!(succeeded[2]["data"]["status"], "ok");
+        assert_eq!(
+            f.state.db.read().await.characters[&1]["wallet"]["ngoc"],
+            1000
+        );
     }
 
     #[tokio::test]

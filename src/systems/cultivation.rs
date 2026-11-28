@@ -6,10 +6,10 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::{mpsc, RwLock};
 
-#[path = "progression.rs"]
-mod progression;
 #[path = "progression_late.rs"]
 mod late;
+#[path = "progression.rs"]
+mod progression;
 
 pub(crate) use late::{gain_combat_energy, tick as tick_progression};
 
@@ -49,7 +49,15 @@ fn cultivation_action(
     if !ch["tuLuyen"].is_object() {
         ch["tuLuyen"] = json!({});
     }
-    if late::action(state, ch, msg, data, day, chrono::Utc::now().timestamp_millis(), &mut rand::random::<f64>)? {
+    if late::action(
+        state,
+        ch,
+        msg,
+        data,
+        day,
+        chrono::Utc::now().timestamp_millis(),
+        &mut rand::random::<f64>,
+    )? {
         return Ok(());
     }
     if progression::action(state, ch, msg, data, day, &mut rand::random::<f64>)? {
@@ -550,7 +558,8 @@ pub async fn handle_cultivation_message(
             | "kmOpen"
             | "kmRefine"
             | "kmTalent"
-    ) || progression::handles(msg_type) || late::handles(msg_type)
+    ) || progression::handles(msg_type)
+        || late::handles(msg_type)
     {
         let alive = room_arc
             .read()
