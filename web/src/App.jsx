@@ -21,10 +21,12 @@ export function ThienKiepLucReactApp() {
     };
     const handleOpenReactAdmin = () => setIsReactAdminOpen(true);
 
-    window.addEventListener("keydown", handleKeyDown);
+    // Native game inputs stop keydown propagation, including function keys.
+    // Capture the global shortcut before it reaches those focused controls.
+    window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("tkl-react-admin-open", handleOpenReactAdmin);
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("tkl-react-admin-open", handleOpenReactAdmin);
     };
   }, []);

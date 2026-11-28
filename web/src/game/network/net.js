@@ -91,7 +91,8 @@ var gc = (e2, t2 = ``) => {
 }, Tc = (e2) => {
   R.mine = Object.fromEntries(e2.b.map((e3) => [e3.ev, e3])), R.mineAt = e2.at;
 }, Ec = (e2) => {
-  R.ranks[e2.ev] = { at: e2.at, rows: e2.rows, cuts: e2.cuts, n: e2.n, me: e2.me };
+  R.ranks[e2.ev] = { at: e2.at, rows: e2.rows, cuts: e2.cuts, n: e2.n, me: e2.me,
+    scope: e2.scope, recorded: e2.recorded, r: e2.r, settled: e2.settled };
 }, Dc = (e2) => {
   R.wheel = { i: e2.i, seq: R.wheel.seq + 1 };
 }, Oc = (e2) => {
@@ -2501,6 +2502,7 @@ function _b(e2) {
 var vb = (e2) => {
   hb.daoHoa = e2;
 }, yb = (e2) => {
+  e2 && (!hb.quiz || hb.quiz.endsAt !== e2.endsAt || hb.quiz.round !== e2.round) && (hb.quizHidden = -1);
   hb.quiz = e2;
 }, bb = (e2) => {
   hb.auction = e2;

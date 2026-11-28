@@ -1,0 +1,33 @@
+{
+  "provenance": {
+    "module": "web/src/game/data/activityDrops.js",
+    "expectedResolver": "gl, lines 734-741",
+    "runtimeResolver": "f export / xl, lines 752-778",
+    "extraction": "Node vm.SourceTextModule exports the original gl in memory; original dependency namespaces supplied by vm.SyntheticModule. Active source files were not modified.",
+    "at": 0,
+    "note": "Exact base expected quantities before stochastic rounding. Timed liveops exchange additions are excluded by the source timestamp zero. Do not use preview export p / Sl."
+  },
+  "activity": "tongVan",
+  "baseKills": 420,
+  "verifiedLevels": [0, 250],
+  "roots": ["kim", "moc", "thuy", "hoa", "tho"],
+  "rootIndependent": true,
+  "alsoVerifiedRootInputs": [null, "invalid"],
+  "ranges": [
+    {"from":0,"to":11,"denominator":0,"want":[],"m":1,"own":[]},
+    {"from":12,"to":250,"denominator":420,"want":[["thuHonThach",0.53],["boiLinhDan",3]],"m":1,"own":["thuHonThach","boiLinhDan"]}
+  ],
+  "wildcardPools": {},
+  "binding": {
+    "sourceRule": "For an original expected item with m > 1, the source stochastically rounds qty/m and marks only the uplift remainder bound.",
+    "baseSnapshotHasBoundUplift": false
+  },
+  "verification": {
+    "expectedRows": 1757,
+    "runtimeCases": 70280,
+    "killBudgets": [0, 20, 40, 60, 110, 220, 300, 380, 420, 570],
+    "rngValues": [0, 0.18, 0.49999999999999994, 0.9999999999999999],
+    "rngStartOffsets": [0, 1, 2, 3],
+    "matchedOriginalRuntimeItemsAndDrawCounts": true
+  }
+}

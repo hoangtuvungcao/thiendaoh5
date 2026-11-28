@@ -4,6 +4,10 @@ use super::super::inventory_smith::hourly_linh_thach;
 use super::*;
 use std::sync::LazyLock;
 
+#[cfg(test)]
+#[path = "shop_chest_progress_tests.rs"]
+mod chest_progress_tests;
+
 static PUBLIC: LazyLock<Value> =
     LazyLock::new(|| crate::catalog::document("shop_public_data").clone());
 const DAY: i64 = 86_400_000;
@@ -276,12 +280,79 @@ fn object(value: &mut Value) -> Result<()> {
     Ok(())
 }
 
+fn add_chest_event_progress(
+    ch: &mut Value,
+    event: &Value,
+    round: i64,
+    cost: i64,
+    now: i64,
+) -> Result<()> {
+    let id = event["id"]
+        .as_str()
+        .ok_or_else(|| anyhow!("Mã sự kiện không hợp lệ."))?;
+    object(&mut ch["welfare"])?;
+    object(&mut ch["welfare"]["ev"])?;
+    let saved = &mut ch["welfare"]["ev"][id];
+    object(saved)?;
+    if (event["weekly"].is_array() || event["rotate"].is_object())
+        && saved["r"].as_i64() != Some(round)
+    {
+        *saved = json!({"r":round,"n":0,"got":0});
+    }
+    let progress = saved.get("n").map(number).transpose()?.unwrap_or(0);
+    saved["n"] = json!(progress
+        .checked_add(cost)
+        .filter(|n| *n <= SAFE)
+        .ok_or_else(|| anyhow!("Điểm sự kiện đã đầy."))?);
+    saved["at"] = json!(now);
+    Ok(())
+}
+
+fn chest_progress(
+    state: &AppState,
+    ch: &mut Value,
+    task: &Value,
+    cost: i64,
+    now: i64,
+) -> Result<()> {
+    let Some(window) = event_window(task, now) else {
+        return Ok(());
+    };
+    // A chest belongs to one occasion. Never credit a different overlapping
+    // Vạn Bảo task/board if the catalog is misconfigured.
+    if task["kind"] != "task" || task["count"] != "evChest" {
+        return Ok(());
+    }
+    add_chest_event_progress(ch, task, window.0, cost, now)?;
+    let board_id = format!("{}Top", task["id"].as_str().unwrap_or(""));
+    if let Ok(board) = event(state, &board_id) {
+        if board["kind"] == "rank"
+            && board["count"] == "evChest"
+            && event_window(board, now) == Some(window)
+        {
+            add_chest_event_progress(ch, board, window.0, cost, now)?;
+        }
+    }
+    for board in state.mechanics_raw["liveopsEvents"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|board| board["kind"] == "rank" && board["count"] == "festSpend")
+    {
+        if let Some((round, _)) = event_window(board, now) {
+            add_chest_event_progress(ch, board, round, cost, now)?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn grant(
     state: &AppState,
     ch: &mut Value,
     entry: &Value,
     qty: i64,
     cost: i64,
+    pay: &str,
     now: i64,
 ) -> Result<()> {
     if entry["ltHour"] == true {
@@ -372,19 +443,12 @@ pub(super) fn grant(
             0
         };
         *saved = json!({"round":round,"n":used+qty});
-        if let Some(ev) = ev {
-            let id = ev["id"].as_str().unwrap();
-            object(&mut ch["welfare"])?;
-            object(&mut ch["welfare"]["ev"])?;
-            let saved = &mut ch["welfare"]["ev"][id];
-            object(saved)?;
-            saved["n"] = json!(saved["n"]
-                .as_i64()
-                .unwrap_or(0)
-                .checked_add(cost)
-                .filter(|n| *n <= SAFE)
-                .ok_or_else(|| anyhow!("Điểm sự kiện đã đầy."))?);
-            saved["at"] = json!(now);
+        // Only ordinary Tiên Ngọc buys award Vạn Bảo/Lễ Hội points.
+        // The caller commits this alongside the debit and replay receipt.
+        if pay == "ngoc" && cost > 0 {
+            if let Some(ev) = ev {
+                chest_progress(state, ch, ev, cost, now)?;
+            }
         }
     }
     Ok(())

@@ -1,3 +1,4 @@
+mod authority;
 mod catalog;
 mod config;
 mod deployment;
@@ -7,6 +8,7 @@ mod routes;
 mod state;
 mod storage;
 mod systems;
+mod voice_cache;
 mod ws;
 
 use crate::routes::{
@@ -43,10 +45,12 @@ use axum::{
 };
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::{future::IntoFuture, time::Duration};
 use tower_http::cors::{Any, CorsLayer};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    ws::validate_connection_limit()?;
     deployment::validate(std::env::var("APP_ENV").ok().as_deref())?;
 
     tracing_subscriber::fmt()
@@ -68,7 +72,7 @@ async fn main() -> anyhow::Result<()> {
         !database_url.trim().is_empty(),
         "DATABASE_URL is set but empty"
     );
-    let repository = std::sync::Arc::new(storage::PgRepository::connect(&database_url).await?);
+    let (mut authority, repository) = authority::AuthorityLease::initialize(&database_url).await?;
     let catalogs = repository.load_all_catalogs().await?;
     catalog::initialize(catalogs.clone())?;
     let state = AppState::load_with_catalog_overrides(base_dir, catalogs)?;
@@ -84,7 +88,7 @@ async fn main() -> anyhow::Result<()> {
         state.sects_catalog.len()
     );
 
-    tokio::spawn(ws::run_world_loop(state.clone()));
+    let mut world = tokio::spawn(ws::run_world_loop(state.clone()));
 
     let cors = if let Ok(configured_origins) = std::env::var("CORS_ALLOWED_ORIGINS") {
         let origins = configured_origins
@@ -107,6 +111,7 @@ async fn main() -> anyhow::Result<()> {
             .allow_headers(Any)
     };
 
+    let admission = authority.health();
     let app = Router::new()
         // Health & Readiness
         .route("/readyz", get(readyz_handler))
@@ -223,6 +228,10 @@ async fn main() -> anyhow::Result<()> {
         .fallback(standalone_static_handler)
         .layer(axum::middleware::from_fn(http_security::protect_api))
         .layer(cors)
+        .layer(axum::middleware::from_fn(move |request, next| {
+            let admission = admission.clone();
+            async move { admission.admit(request, next).await }
+        }))
         .with_state(state.clone());
 
     let port: u16 = std::env::var("PORT")
@@ -239,11 +248,35 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
-    state.save_db().await?;
-    Ok(())
+    let (stop_tx, stop_rx) = tokio::sync::oneshot::channel();
+    let server = axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = stop_rx.await;
+        })
+        .into_future();
+    tokio::pin!(server);
+    let mut server_finished = false;
+    let outcome = tokio::select! {
+        _ = shutdown_signal() => Ok(()),
+        error = authority.wait_lost() => Err(error),
+        result = &mut world => Err(anyhow::anyhow!("World simulation stopped unexpectedly: {result:?}")),
+        result = &mut server => {
+            server_finished = true;
+            result.context("HTTP server stopped")
+        }
+    };
+    authority.begin_shutdown();
+    world.abort();
+    let _ = stop_tx.send(());
+    if !server_finished {
+        match tokio::time::timeout(Duration::from_secs(5), &mut server).await {
+            Ok(result) => result.context("HTTP server shutdown failed")?,
+            Err(_) => tracing::warn!("Closing remaining connections after shutdown drain deadline"),
+        }
+    }
+    // Every accepted mutation was committed before publication. Shutdown never
+    // writes an old process snapshot after the authority fence has been revoked.
+    outcome
 }
 
 async fn shutdown_signal() {

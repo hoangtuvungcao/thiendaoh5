@@ -1,0 +1,84 @@
+name: thiendaoh5
+
+services:
+  postgres:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${H5_POSTGRES_DB:-thiendaoh5}
+      POSTGRES_USER: ${H5_POSTGRES_USER:-thiendaoh5}
+      POSTGRES_PASSWORD_FILE: /run/secrets/h5_postgres_password
+      PGDATA: /var/lib/postgresql/data/pgdata
+    secrets:
+      - h5_postgres_password
+    volumes:
+      - h5-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    stop_grace_period: 60s
+    networks:
+      - h5-internal
+
+  game:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${H5_IMAGE:-thiendaoh5:local}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      BIND_ADDR: 0.0.0.0
+      PORT: 3000
+      GAME_BASE_DIR: /app
+      RUST_LOG: ${RUST_LOG:-info}
+      WS_MAX_CONNECTIONS: ${WS_MAX_CONNECTIONS:?Set an explicit admission ceiling measured for this deployment}
+      ADMIN_TOKEN_FILE: /run/secrets/h5_admin_token
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${H5_POSTGRES_DB:-thiendaoh5}
+      POSTGRES_USER: ${H5_POSTGRES_USER:-thiendaoh5}
+      POSTGRES_PASSWORD_FILE: /run/secrets/h5_postgres_password
+      PUBLIC_ORIGIN: ${H5_PUBLIC_ORIGIN:?Set the public HTTPS origin in .env}
+      CORS_ALLOWED_ORIGINS: ${H5_CORS_ALLOWED_ORIGINS:?Set explicit HTTPS origins in .env}
+    secrets:
+      - h5_admin_token
+      - h5_postgres_password
+    ports:
+      - "${H5_BIND_ADDRESS:-127.0.0.1}:${H5_PUBLISHED_PORT:-3000}:3000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, --show-error, 'http://127.0.0.1:3000/readyz']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    stop_grace_period: 30s
+    networks:
+      - h5-internal
+
+networks:
+  h5-internal:
+    driver: bridge
+
+volumes:
+  h5-postgres-data:
+
+secrets:
+  h5_postgres_password:
+    file: ${H5_POSTGRES_PASSWORD_FILE:-.secrets/h5_postgres_password}
+  h5_admin_token:
+    file: ${H5_ADMIN_TOKEN_FILE:-.secrets/h5_admin_token}

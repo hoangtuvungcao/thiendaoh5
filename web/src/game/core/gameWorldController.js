@@ -62,6 +62,8 @@ import { r as ea } from "../ui/window.js";
 import { d as ta, f as na, l as ra, p as ia, u as aa } from "../ui/itemAndSkillTooltipBuilder.js";
 import { n as oa, t as sa } from "../hud/SkillShortcutBarHud.js";
 import { d as ca, u as la } from "../hud/compose.js";
+import { P as localTide } from "../network/net.js";
+import { TideFieldView } from "./tideView.js";
 var q = e(Jr(), 1), ua = { fireLotus: { tint: [16760928, 16738858], tex: `p:petal`, floor: `fireLotusFloor` }, holyLight: { tint: [16773824, 16765802], tex: `p:sparkle`, floor: `holyLotusFloor`, floorAlpha: 0.6 }, poisonCloud: { tint: [10154090, 4885034], tex: `p:fog`, floor: `poisonFloor` }, swarm: { tint: [12644480, 6982186], tex: `p:px`, floor: `guSwarmFloor`, floorAlpha: 0.75 }, poisonPool: { tint: [6996042, 2775578], tex: `p:dot`, floor: `poisonFloor` }, ghostFire: { tint: [12630271, 8022752], tex: `p:wisp`, floor: `ghostFireFloor`, floorAlpha: 0.75 }, blizzard: { tint: [15267583, 10146047], tex: `p:fog` }, galeField: { tint: [14745584, 10152128], tex: `p:wisp` }, thunderField: { tint: [16774320, 13148415], tex: `p:spark` }, voidPit: { tint: [15129855, 10124008], tex: `p:sparkle`, floor: `voidPitFloor`, floorAlpha: 0.95 }, yvVuc: { tint: [16761040, 13650554], tex: `p:wisp`, floor: `yvVucFloor`, floorAlpha: 0.8 }, yvNhan: { tint: [16773296, 16758062], tex: `p:sparkle`, floor: `yvNhanFloor`, floorAlpha: 0.95 }, threadNet: { tint: [16770720, 15249482], tex: `p:spark`, floor: `threadFloor`, floorAlpha: 0.75 }, btFrostField: { tint: [15400191, 10479871], tex: `p:sparkle`, floor: `frostFloor`, floorAlpha: 0.7 }, btLotus: { tint: [16777215, 12579583], tex: `p:petal`, floor: `iceLotusFloor`, floorAlpha: 0.7 }, bnSea: { tint: [16765562, 13777454], tex: `p:petal`, floor: `lilySeaFloor`, floorAlpha: 0.5 }, ...Object.fromEntries([1, 2, 3].map((e5) => [`bnAltar${e5}`, { tint: [13777454, 16765562, 15909466], tex: `p:petal`, floor: `bnAltarFloor`, floorAlpha: 0.85 }])), ntDeathField: { tint: [14221296, 6279344], tex: `p:fog`, floor: `ntDeathFloor`, floorAlpha: 0.6 }, mdPaperFloor: { tint: [16774872, 16770976], tex: `p:sparkle`, floor: `mdPaperFloor`, floorAlpha: 0.6 }, tmMoonFloor: { tint: [16774084, 15913594], tex: `p:sparkle`, floor: `tmMoonFloor`, floorAlpha: 0.65 } }, da = { tint: [6996042, 2775578], tex: `p:dot` }, fa = { kim: [16774848, 16767050], moc: [14221248, 1482842], thuy: [14743295, 2005984], hoa: [16769184, 16734746], tho: [15785136, 11565626] }, pa = { kim: `p:spark`, moc: `p:petal`, thuy: `p:sparkle`, hoa: `p:spark`, tho: `p:dot` }, ma = /^dv:(kim|moc|thuy|hoa|tho):([1-5])(?::(kim|moc|thuy|hoa|tho))?$/, ha = /* @__PURE__ */ new Map();
 function ga(e5) {
   let t2 = ua[e5] ?? ha.get(e5);
@@ -83,7 +85,19 @@ var _a = class {
     r2.clear();
     for (let [o2, s2] of e5) {
       r2.add(o2);
-      let e6 = this.zones.get(o2), c2 = ga(s2.fx), l2 = c2.floor ? `vfx/${c2.floor}` : ``;
+      let e6 = this.zones.get(o2);
+      // Include the whole danger/floor radius, not just its centre: a large
+      // boss telegraph can overlap the viewport while its origin is offscreen.
+      let view = this.s.cameras.main.worldView, radius = Math.max(0, s2.r || 0) * 32 * 1.08 + 96;
+      let visible = !view || !(view.width > 0 && view.height > 0) || s2.x * 32 + radius > view.x && s2.x * 32 - radius < view.right && s2.y * 32 + radius > view.y && s2.y * 32 - radius < view.bottom;
+      if (!visible) {
+        if (e6 && !e6.hidden) {
+          e6.hidden = true, e6.floor?.setVisible(false), e6.danger?.setVisible(false), e6.e.setVisible(false), e6.e.pause();
+        }
+        continue;
+      }
+      if (e6?.hidden) e6.hidden = false, e6.e.setVisible(true), e6.e.resume();
+      let c2 = ga(s2.fx), l2 = c2.floor ? `vfx/${c2.floor}` : ``;
       if (e6) !e6.floor && c2.lazy && l2 && Lr(this.s, l2) && this.bloom(e6, s2, c2, l2, t2);
       else {
         let n3 = !!l2 && (c2.lazy ? Lr(this.s, l2) : this.s.textures.exists(l2));
@@ -1891,6 +1905,7 @@ var zc = 420, Bc = class extends q.Scene {
   markEnds = /* @__PURE__ */ new WeakMap();
   ring;
   eliteRing;
+  tideField = null;
   overlay;
   lastLive = 0;
   seenScratch = /* @__PURE__ */ new Set();
@@ -2025,6 +2040,7 @@ var zc = 420, Bc = class extends q.Scene {
       return [{ o: t3, on: true, x0: n3.x, y0: n3.y, x1: n3.right, y1: n3.bottom }];
     }), this.cullKey = ``, this.statue = ws.of(this, this.def, (...e6) => this.need(...e6)), this.honors = Ts.of(this, this.def, (...e6) => this.need(...e6)), this.garden = Vs.of(this, this.def, (...e6) => this.need(...e6), (e6, t3, n3, r3, i3) => this.fx.ring(e6, t3, n3, r3, i3)), this.play = this.garden ? new Xs(this, (...e6) => this.need(...e6), this.lay) : null, i2.setRoundPixels(false).setBackgroundColor(`#cfe0fa`), this.ring = this.add.graphics().setDepth(-6), this.eliteRing = this.add.graphics().setDepth(-6), this.fx = new gi(this, () => this.views, () => this.ctrl ? this.ctrl.pos : null, () => this.npcs.values()), this.fx.petSkin = (e6) => ct(this.state()?.players.get(e6)?.pet);
     let a2 = (e6, t3, n3) => this.fx.gain(this.selfId, e6, t3, n3);
+    this.tideField = new TideFieldView(this, (tran) => `${I(`ui.tide.variant.tran`)} · ${Math.round(tran.prog * 100)}% · ${I(`ui.span.seconds`, { n: tran.left })}`);
     o.fn = a2, this.syncPostFx(), this.buildNpcs(), this.buildPortals(), this.buildBossPads(), this.buildAmbient();
     let s2 = this.state()?.players.get(this.selfId);
     this.ctrl = new sc(this.mapId, s2 ? { x: s2.x, y: s2.y } : { x: this.def.spawn[0], y: this.def.spawn[1] }, { monsterPos: (e6) => {
@@ -2077,6 +2093,7 @@ var zc = 420, Bc = class extends q.Scene {
       this.play?.up(), this.plotRelease();
     });
     let c2 = () => {
+      this.tideField?.destroy(), this.tideField = null;
       this.disposeGround(), this.disposeGround = () => {
       }, this.statue?.destroy(), this.statue = null, this.honors?.destroy(), this.honors = null, this.garden?.destroy(), this.garden = null, _r.sel = -1, _r.edit = null, z.gvAt = null, this.play?.destroy(), this.play = null, this.goDo = null, this.gvPress?.timer.remove(), this.gvPress = null;
       for (let e7 of this.statics) e7.on || e7.o.destroy();
@@ -2579,6 +2596,7 @@ ${o2 > 0 ? I(a2.event ? `ui.boss.upSoon` : `ui.boss.respawnIn`, { time: Cn(o2 / 
     let n2 = this.state();
     if (!n2 || !this.ctrl) return;
     let r2 = performance.now();
+    this.tideField?.sync(R.instance ? null : localTide.msg, Pt(), this.mapId, Zt.line);
     this.cullStatics();
     try {
       this.statue?.sync(xn.hold, r2, t2);

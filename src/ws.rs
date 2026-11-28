@@ -12,32 +12,167 @@ use axum::{
         ws::{Message, WebSocket, WebSocketUpgrade},
         Path, State,
     },
+    http::StatusCode,
     response::IntoResponse,
 };
 use chrono::Utc;
 use futures::{SinkExt, StreamExt};
 use rand::Rng;
 use serde_json::{json, Value};
-use std::sync::Arc;
-use tokio::sync::{mpsc, RwLock};
+use std::collections::VecDeque;
+use std::sync::{Arc, OnceLock};
+use tokio::sync::{mpsc, RwLock, Semaphore};
 use uuid::Uuid;
+
+#[path = "ws_sect_stage.rs"]
+pub(crate) mod sect_stage;
+use sect_stage::handle as handle_sect_stage;
+
+#[path = "ws_guild_events.rs"]
+pub(crate) mod guild_events;
+
+#[path = "ws_travel.rs"]
+mod travel;
+
+#[cfg(test)]
+#[path = "ws_quiz_reward_tests.rs"]
+mod quiz_reward_tests;
+
+#[cfg(test)]
+#[path = "ws_timed_event_tests.rs"]
+mod timed_event_tests;
+
+#[cfg(test)]
+#[path = "ws_consumables_tests.rs"]
+mod consumables_tests;
+
+const MAX_SOCKET_PENDING_MESSAGES: usize = 256;
+const MAX_SOCKET_PENDING_BYTES: usize = 1024 * 1024;
+
+fn parse_connection_limit(raw: Option<&str>) -> anyhow::Result<usize> {
+    match raw {
+        None => Ok(512),
+        Some(raw) => raw
+            .parse::<usize>()
+            .ok()
+            .filter(|limit| (1..=10_000).contains(limit))
+            .ok_or_else(|| {
+                anyhow::anyhow!("WS_MAX_CONNECTIONS must be an integer from 1 to 10000")
+            }),
+    }
+}
+
+fn connection_limit_for(app_env: Option<&str>, raw: Option<&str>) -> anyhow::Result<usize> {
+    if matches!(app_env, Some("staging" | "production")) && raw.is_none() {
+        anyhow::bail!("APP_ENV=production requires an explicit WS_MAX_CONNECTIONS admission ceiling measured for this deployment");
+    }
+    parse_connection_limit(raw)
+}
+
+pub(crate) fn validate_connection_limit() -> anyhow::Result<()> {
+    let app_env = std::env::var("APP_ENV").ok();
+    let raw = std::env::var("WS_MAX_CONNECTIONS").ok();
+    connection_limit_for(app_env.as_deref(), raw.as_deref())?;
+    Ok(())
+}
+
+fn socket_admission() -> &'static Arc<Semaphore> {
+    static ADMISSION: OnceLock<Arc<Semaphore>> = OnceLock::new();
+    ADMISSION.get_or_init(|| {
+        // This is an admission safety ceiling, not a capacity claim. Operators
+        // should set it from the measured gameplay limit of their own VPS.
+        let limit = parse_connection_limit(std::env::var("WS_MAX_CONNECTIONS").ok().as_deref())
+            .expect("WS_MAX_CONNECTIONS was validated at startup");
+        Arc::new(Semaphore::new(limit))
+    })
+}
+
+/// Keep watching the outbox even while a network write is stalled. Merely
+/// checking its length before `send().await` lets a slow peer retain seconds
+/// of room broadcasts before the next check can run.
+async fn write_socket_messages<S>(mut sink: S, mut rx: mpsc::UnboundedReceiver<String>)
+where
+    S: futures::Sink<Message> + Unpin,
+{
+    let mut pending = VecDeque::new();
+    let mut pending_bytes = 0_usize;
+    let mut closed = false;
+    loop {
+        let msg = match pending.pop_front() {
+            Some(msg) => {
+                pending_bytes -= String::len(&msg);
+                msg
+            }
+            None if closed => return,
+            None => match rx.recv().await {
+                Some(msg) => msg,
+                None => return,
+            },
+        };
+        if msg.len() > MAX_SOCKET_PENDING_BYTES {
+            return;
+        }
+        let sending = sink.send(Message::Text(msg));
+        tokio::pin!(sending);
+        let deadline = tokio::time::sleep(std::time::Duration::from_secs(5));
+        tokio::pin!(deadline);
+        loop {
+            tokio::select! {
+                result = &mut sending => {
+                    if result.is_err() { return; }
+                    break;
+                }
+                incoming = rx.recv(), if !closed => {
+                    let Some(incoming) = incoming else {
+                        closed = true;
+                        continue;
+                    };
+                    pending_bytes = pending_bytes.saturating_add(incoming.len());
+                    if pending.len() >= MAX_SOCKET_PENDING_MESSAGES
+                        || pending_bytes > MAX_SOCKET_PENDING_BYTES
+                    {
+                        return;
+                    }
+                    pending.push_back(incoming);
+                }
+                _ = &mut deadline => return,
+            }
+        }
+    }
+}
 
 pub async fn ws_handler(
     ws: WebSocketUpgrade,
     Path(room_name): Path<String>,
     State(state): State<Arc<AppState>>,
 ) -> impl IntoResponse {
+    let permit = match socket_admission().clone().try_acquire_owned() {
+        Ok(permit) => permit,
+        Err(_) => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Máy chủ đã đủ kết nối. Vui lòng thử lại sau.",
+            )
+                .into_response()
+        }
+    };
     ws.max_message_size(16 * 1024)
         .max_frame_size(16 * 1024)
-        .on_upgrade(move |socket| handle_socket(socket, room_name, state))
+        .on_upgrade(move |socket| async move {
+            let _permit = permit;
+            handle_socket(socket, room_name, state).await;
+        })
+        .into_response()
 }
 
 pub fn serialize_player_entity(p: &PlayerRoomEntity) -> Value {
     json!({
-        "ws": 0,
+        "ws": p.war_side.unwrap_or(0),
         "gem": "",
         "grk": 0,
         "vip": p.vip,
+        "side": p.war_side,
+        "wr": p.war_rank,
         "n": p.short_n,
         "name": p.name,
         "x": p.x,
@@ -71,6 +206,115 @@ pub fn serialize_player_entity(p: &PlayerRoomEntity) -> Value {
         "guildRank": 0,
         "effects": crate::systems::combat_effects::serialize(&p.effects, Utc::now().timestamp_millis())
     })
+}
+
+/// Auto-walk changes only coordinates. Merge into an existing combat patch so
+/// a same-tick hit/effect/respawn is retained, without resending appearance and
+/// identity fields to every observer at the authoritative tick frequency.
+fn patch_player_position(
+    patches: &mut serde_json::Map<String, Value>,
+    session_id: &str,
+    player: &PlayerRoomEntity,
+) {
+    let patch = patches
+        .entry(session_id.to_owned())
+        .or_insert_with(|| json!({}));
+    patch["x"] = json!(player.x);
+    patch["y"] = json!(player.y);
+}
+
+/// Keep only the target the auto-combat loop can actually use. Previously
+/// every player cloned every eligible opponent at 12.5 Hz, including peaceful
+/// PvE players who never consume that list. Manual targets still take priority
+/// over nearest-player hunting, and arena eligibility remains authoritative.
+fn select_auto_player_targets(
+    state: &AppState,
+    db: &crate::state::PersistentDb,
+    room: &MapRoom,
+    characters: &std::collections::HashMap<u64, Value>,
+    arena_characters: &std::collections::HashMap<String, Value>,
+    pvp_enabled: bool,
+    now: i64,
+) -> std::collections::HashMap<String, (String, f64, f64)> {
+    let in_arena = room.map_id == crate::systems::arena::MAP;
+    let public_pvp = pvp_enabled && !crate::systems::pvp::protected_map(state, room);
+    let has_caravan = room
+        .monsters
+        .values()
+        .any(|monster| monster.hp > 0 && crate::systems::tong_van::is_cart(&monster.kind));
+    let has_spar = room.players.values().any(|p| {
+        characters
+            .get(&p.account_id)
+            .is_some_and(|ch| crate::systems::ui_spar::active(ch, now))
+    });
+    if !in_arena
+        && !public_pvp
+        && !guild_events::is_event_map(&room.map_id)
+        && !has_caravan
+        && !has_spar
+    {
+        return std::collections::HashMap::new();
+    }
+    let mut selected = std::collections::HashMap::new();
+    for (sid, player) in &room.players {
+        if player.hp <= 0 || player.dead_at != 0 || player.meditate {
+            continue;
+        }
+        let Some(source) = arena_characters
+            .get(sid)
+            .or_else(|| characters.get(&player.account_id))
+        else {
+            continue;
+        };
+        let eligible = |tid: &str, target: &PlayerRoomEntity| {
+            tid != sid
+                && target.hp > 0
+                && target.dead_at == 0
+                && crate::systems::arena::can_attack(room, sid, tid, now)
+                    .or_else(|| {
+                        guild_events::event_player_attack(
+                            state,
+                            db,
+                            room,
+                            player.account_id,
+                            target.account_id,
+                            now,
+                        )
+                    })
+                    .unwrap_or_else(|| {
+                        public_pvp
+                            && characters.get(&target.account_id).is_some_and(|target_ch| {
+                                crate::systems::pvp::can_attack(
+                                    source, target_ch, false, false, false,
+                                )
+                            })
+                    })
+        };
+        let manual = player.target_id.as_ref().and_then(|tid| {
+            let target = room.players.get(tid)?;
+            eligible(tid, target).then_some((tid, target))
+        });
+        let hunt_players = in_arena
+            || crate::systems::ui_spar::active(source, now)
+            || source["autoCfg"]["hunt"] == "player";
+        let target = manual.or_else(|| {
+            if !player.auto_combat || !hunt_players {
+                return None;
+            }
+            room.players
+                .iter()
+                .filter(|(tid, target)| eligible(tid, target))
+                .min_by(|(_, a), (_, b)| {
+                    (a.x - player.x)
+                        .hypot(a.y - player.y)
+                        .total_cmp(&(b.x - player.x).hypot(b.y - player.y))
+                })
+        });
+        if let Some((tid, target)) = target {
+            selected.insert(sid.clone(), (tid.clone(), target.x, target.y));
+        }
+    }
+    selected
 }
 
 pub fn serialize_monster(m: &MonsterInstance) -> Value {
@@ -107,7 +351,23 @@ pub fn serialize_room_state(room: &MapRoom) -> Value {
     })
 }
 
+/// Public save projection must never expose hidden event boards or RNG state.
+/// Keep the durable original intact for replay and restart recovery.
+pub(crate) fn character_for_client(mut character: Value) -> Value {
+    if let Some(object) = character.as_object_mut() {
+        for key in ["svFestival", "svFestivalReceipts", "svFestivalLastInput"] {
+            object.remove(key);
+        }
+    }
+    character
+}
+
 pub fn send_room_msg(tx: &mpsc::UnboundedSender<String>, msg_type: &str, data: Value) {
+    let data = if msg_type == "me" {
+        character_for_client(data)
+    } else {
+        data
+    };
     let packet = json!({
         "_op": "msg",
         "type": msg_type,
@@ -147,6 +407,52 @@ where
     }
 }
 
+pub(crate) async fn commit_character_state<F>(
+    state: &AppState,
+    account_id: u64,
+    tx: &mpsc::UnboundedSender<String>,
+    change: F,
+) -> Option<Value>
+where
+    F: FnOnce(&mut Value) -> anyhow::Result<()>,
+{
+    commit_character_state_with(state, account_id, tx, change)
+        .await
+        .map(|(character, ())| character)
+}
+
+/// Include state added by automatic quest and liveops hooks in the same
+/// committed reply, retaining any action-specific result alongside it.
+async fn commit_character_state_with<T, F>(
+    state: &AppState,
+    account_id: u64,
+    tx: &mpsc::UnboundedSender<String>,
+    change: F,
+) -> Option<(Value, T)>
+where
+    F: FnOnce(&mut Value) -> anyhow::Result<T>,
+{
+    match state
+        .mutate_persisted_finalized(
+            |db| {
+                let ch = db
+                    .characters
+                    .get_mut(&account_id)
+                    .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+                Ok((Value::Null, change(ch)?))
+            },
+            |db, (character, _)| *character = db.characters[&account_id].clone(),
+        )
+        .await
+    {
+        Ok(character) => Some(character),
+        Err(error) => {
+            reject_action(tx, &error.to_string());
+            None
+        }
+    }
+}
+
 /// Run a synchronous room tick against a private copy, buffering its socket
 /// packets until the matching character/economy state is durable.
 pub(crate) async fn commit_room_change<T, F>(
@@ -168,13 +474,93 @@ where
         skill_pulses: room.skill_pulses.clone(),
         arena: room.arena.clone(),
     };
-    let mut deliveries = Vec::new();
+    let mut deliveries = Vec::with_capacity(next.players.len());
     for (sid, player) in &mut next.players {
         let (staged, packets) = mpsc::unbounded_channel();
         deliveries.push((sid.clone(), player.tx.clone(), packets));
         player.tx = staged;
     }
-    let result = state.mutate_persisted(|db| change(db, &mut next)).await?;
+    let (result, mut next, _) = state
+        .mutate_persisted_finalized(
+            |db| {
+                let previous_progress: std::collections::HashMap<_, _> = next
+                    .players
+                    .values()
+                    .filter_map(|player| {
+                        db.characters.get(&player.account_id).map(|ch| {
+                            (
+                                player.account_id,
+                                (ch["quests"].clone(), ch["thuongHoi"].clone()),
+                            )
+                        })
+                    })
+                    .collect();
+                let result = change(db, &mut next)?;
+                Ok((result, next, previous_progress))
+            },
+            |db, (_, next, previous_progress)| {
+                let now = Utc::now().timestamp_millis();
+                let mut progression_patches = serde_json::Map::new();
+                let eligible_sessions: Vec<_> = next
+                    .players
+                    .iter()
+                    .filter_map(|(sid, player)| {
+                        let ch = db.characters.get(&player.account_id)?;
+                        crate::systems::pvp::valid_player(state, next, player, ch)
+                            .then(|| sid.clone())
+                    })
+                    .collect();
+                for sid in eligible_sessions {
+                    let Some(player) = next.players.get_mut(&sid) else {
+                        continue;
+                    };
+                    let Some(ch) = db.characters.get(&player.account_id) else {
+                        continue;
+                    };
+                    let unchanged = previous_progress.get(&player.account_id).is_some_and(
+                        |(quests, thuong_hoi)| {
+                            quests == &ch["quests"] && thuong_hoi == &ch["thuongHoi"]
+                        },
+                    );
+                    if unchanged {
+                        continue;
+                    }
+                    // State-level derived objectives, daily/weekly rollover,
+                    // and trade-order progress follow the action. Append the
+                    // committed result so staged snapshots cannot hide progress.
+                    let old = (player.realm, player.layer, player.max_hp, player.max_mp);
+                    player.realm = ch["realm"].as_i64().unwrap_or(player.realm);
+                    player.layer = ch["layer"].as_i64().unwrap_or(player.layer);
+                    player.max_hp = crate::systems::combat_effects::effective_max_hp(
+                        state,
+                        ch["stats"]["maxHp"].as_i64().unwrap_or(player.max_hp),
+                        &player.effects,
+                        now,
+                    );
+                    player.max_mp = ch["stats"]["maxMp"]
+                        .as_i64()
+                        .unwrap_or(player.max_mp)
+                        .max(0);
+                    player.hp = player.hp.clamp(0, player.max_hp);
+                    player.mp = player.mp.clamp(0, player.max_mp);
+                    let mut me = ch.clone();
+                    me["hp"] = json!(player.hp);
+                    me["mp"] = json!(player.mp);
+                    send_room_msg(&player.tx, "me", me);
+                    if old != (player.realm, player.layer, player.max_hp, player.max_mp) {
+                        progression_patches
+                            .insert(player.session_id.clone(), serialize_player_entity(player));
+                    }
+                }
+                if !progression_patches.is_empty() {
+                    broadcast_room_packet(
+                        next,
+                        &json!({"_op":"patch","players":progression_patches}),
+                    );
+                }
+            },
+        )
+        .await?;
     for (sid, original, _) in &deliveries {
         if let Some(player) = next.players.get_mut(sid) {
             player.tx = original.clone();
@@ -196,179 +582,185 @@ pub fn broadcast_room_packet(room: &MapRoom, packet: &Value) {
     }
 }
 
+/// Coalesce movement notifications until the next authoritative tick. The
+/// durable character write happens before this helper is called, so dropping a
+/// queued notification cannot roll back or acknowledge gameplay state. A
+/// single latest patch per session is sufficient: observers only need the
+/// newest authoritative position.
+fn queue_motion_patch(state: &AppState, room_id: &str, session_id: &str, patch: Value) {
+    let Ok(mut pending) = state.pending_motion.lock() else {
+        tracing::error!(
+            room_id,
+            session_id,
+            "Movement notification queue is poisoned"
+        );
+        return;
+    };
+    pending
+        .entry(room_id.to_owned())
+        .or_default()
+        .insert(session_id.to_owned(), patch);
+}
+
+fn take_motion_patches(state: &AppState, room_id: &str) -> serde_json::Map<String, Value> {
+    state
+        .pending_motion
+        .lock()
+        .ok()
+        .and_then(|mut pending| pending.remove(room_id))
+        .unwrap_or_default()
+}
+
+fn restore_motion_patches(
+    state: &AppState,
+    room_id: &str,
+    patches: serde_json::Map<String, Value>,
+) {
+    if patches.is_empty() {
+        return;
+    }
+    let Ok(mut pending) = state.pending_motion.lock() else {
+        tracing::error!(
+            room_id,
+            "Movement notification queue is poisoned during restore"
+        );
+        return;
+    };
+    let queued = pending.entry(room_id.to_owned()).or_default();
+    for (session_id, patch) in patches {
+        queued.insert(session_id, patch);
+    }
+}
+
 pub fn add_item_to_inventory(
     state: &AppState,
     ch: &mut Value,
     item_id: &str,
     qty: i64,
     bound: bool,
-) {
-    if qty <= 0 || qty > 10_000 || !state.items_catalog.contains_key(item_id) {
-        return;
+) -> Result<(), &'static str> {
+    if ch.get("inventory").is_none() {
+        ch["inventory"] = json!([]);
     }
     let is_gear = state
         .items_catalog
         .get(item_id)
-        .and_then(|it| it.get("kind"))
-        .and_then(|v| v.as_str())
-        == Some("gear");
-    let max_stack = state
-        .items_catalog
-        .get(item_id)
-        .and_then(|it| it.get("stack"))
-        .and_then(|v| v.as_i64())
-        .unwrap_or(if is_gear { 1 } else { 999 })
-        .max(1);
-
-    if !ch.get("inventory").map(|v| v.is_array()).unwrap_or(false) {
-        ch["inventory"] = json!([]);
+        .is_some_and(|item| item["kind"].as_str() == Some("gear"));
+    let mut item = json!({"id":item_id,"qty":qty,"bound":bound});
+    if is_gear {
+        item["q"] = json!(0);
+        item["plus"] = json!(0);
     }
-    let inv = ch["inventory"].as_array_mut().unwrap();
+    crate::systems::inventory_smith::insert_owned_item(state, ch, item)
+}
 
-    if max_stack > 1 && !is_gear {
-        let mut remaining = qty;
-        for slot in inv.iter_mut() {
-            if slot.get("id").and_then(|v| v.as_str()) == Some(item_id)
-                && slot.get("bound").and_then(Value::as_bool).unwrap_or(false) == bound
-            {
-                let cur = slot.get("qty").and_then(|v| v.as_i64()).unwrap_or(1);
-                let added = remaining.min(max_stack.saturating_sub(cur.max(0)));
-                if added <= 0 {
-                    continue;
+/// Deliver a non-purchasable reward to the bag, or preserve it in durable mail
+/// if the bag has no free slot. Purchases and mail claims fail their transaction
+/// when the bag is full instead of creating another unclaimed mail.
+pub(crate) fn add_item_to_inventory_or_mail(
+    state: &AppState,
+    ch: &mut Value,
+    item_id: &str,
+    qty: i64,
+    bound: bool,
+    now: i64,
+) -> Result<(), &'static str> {
+    let mut candidate = ch.clone();
+    match add_item_to_inventory(state, &mut candidate, item_id, qty, bound) {
+        Ok(()) => {
+            *ch = candidate;
+            Ok(())
+        }
+        Err("Túi đồ đã đầy.") => {
+            let mail = ch.get_mut("mail");
+            let mail = match mail {
+                Some(value) if value.is_array() => value.as_array_mut().unwrap(),
+                Some(_) => return Err("Hộp thư không hợp lệ."),
+                None => {
+                    ch["mail"] = json!([]);
+                    ch["mail"].as_array_mut().unwrap()
                 }
-                slot["qty"] = json!(cur.max(0) + added);
-                remaining -= added;
-                if remaining == 0 {
-                    return;
-                }
-            }
-        }
-        while remaining > 0 {
-            let added = remaining.min(max_stack);
-            let mut entry = json!({
-                "id": item_id,
-                "qty": added,
-                "uid": Uuid::new_v4().to_string()
-            });
+            };
+            let id = format!("overflow:{}", Uuid::new_v4());
+            let mut item = json!({"id":item_id,"qty":qty});
             if bound {
-                entry["bound"] = json!(true);
+                item["bound"] = json!(true);
+            } else {
+                item["bound"] = json!(false);
             }
-            inv.push(entry);
-            remaining -= added;
+            mail.push(json!({
+                "id":id,
+                "from":"Hệ thống",
+                "subject":"Vật phẩm gửi qua thư",
+                "body":"Túi đồ đã đầy nên vật phẩm được gửi qua hộp thư.",
+                "at":now,
+                "items":[item],
+                "claimed":false,
+                "read":false
+            }));
+            Ok(())
         }
-    } else {
-        for _ in 0..qty {
-            let mut entry = json!({
-                "id": item_id,
-                "qty": 1,
-                "uid": Uuid::new_v4().to_string()
-            });
-            if bound {
-                entry["bound"] = json!(true);
-            }
-            if is_gear {
-                entry["q"] = json!(0);
-                entry["plus"] = json!(0);
-            }
-            inv.push(entry);
-        }
+        Err(error) => Err(error),
     }
 }
 
 pub fn auto_accept_unlocked_quests(state: &AppState, ch: &mut Value) {
-    let done: Vec<String> = ch
-        .get("quests")
-        .and_then(|q| q.get("done"))
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-
-    let active_keys: Vec<String> = ch
-        .get("quests")
-        .and_then(|q| q.get("active"))
-        .and_then(|v| v.as_object())
-        .map(|obj| obj.keys().cloned().collect())
-        .unwrap_or_default();
-
-    for q in &state.quests_catalog {
-        let qid = match q.get("id").and_then(|v| v.as_str()) {
-            Some(id) => id,
-            None => continue,
-        };
-        if done.contains(&qid.to_string()) || active_keys.contains(&qid.to_string()) {
-            continue;
-        }
-        let auto_acc = q
-            .get("autoAccept")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
-        if !auto_acc {
-            continue;
-        }
-        let reqs = q
-            .get("requires")
-            .and_then(|v| v.as_array())
-            .cloned()
-            .unwrap_or_default();
-        if reqs.is_empty() {
-            continue;
-        }
-        let all_met = reqs.iter().all(|r| {
-            r.as_str()
-                .map(|s| done.contains(&s.to_string()))
-                .unwrap_or(false)
-        });
-        if all_met {
-            let obj_len = q
-                .get("objectives")
-                .and_then(|v| v.as_array())
-                .map(|a| a.len())
-                .unwrap_or(1)
-                .max(1);
-            let zeros: Vec<Value> = (0..obj_len).map(|_| json!(0)).collect();
-            if let Some(active_obj) = ch
-                .get_mut("quests")
-                .and_then(|q| q.get_mut("active"))
-                .and_then(|v| v.as_object_mut())
-            {
-                active_obj.insert(qid.to_string(), Value::Array(zeros));
-            }
-        }
-    }
+    crate::systems::quest_progress::accept_unlocked(state, ch);
 }
 
-pub fn grant_quest_rewards(state: &AppState, ch: &mut Value, q: &Value) {
+pub fn grant_quest_rewards(
+    state: &AppState,
+    ch: &mut Value,
+    q: &Value,
+) -> Result<(), &'static str> {
+    let mut candidate = ch.clone();
     let multiplier = state.quest_reward_multiplier();
     let scaled_exp = |amount: i64| ((amount.max(0) as f64 * multiplier).round() as i64).max(0);
-    let sect = ch
+    let sect = candidate
         .get("sect")
         .and_then(|v| v.as_str())
         .unwrap_or("thaiHu")
         .to_string();
     if let Some(rewards) = q.get("rewards").and_then(|v| v.as_object()) {
+        crate::systems::quest_progress::apply_extra_rewards(
+            state,
+            &mut candidate,
+            &json!(rewards),
+            q,
+            multiplier,
+        )?;
         if let Some(lt) = rewards.get("linhThach").and_then(|v| v.as_i64()) {
-            let cur = ch.get("linhThach").and_then(|v| v.as_i64()).unwrap_or(0);
-            ch["linhThach"] = json!(cur + lt);
+            let cur = candidate
+                .get("linhThach")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0);
+            candidate["linhThach"] = json!(cur + lt);
         }
         if let Some(tv) = rewards.get("tuVi").and_then(|v| v.as_i64()) {
-            let cur = ch.get("tuVi").and_then(|v| v.as_i64()).unwrap_or(0);
-            ch["tuVi"] = json!(cur.saturating_add(scaled_exp(tv)));
+            let cur = candidate.get("tuVi").and_then(|v| v.as_i64()).unwrap_or(0);
+            candidate["tuVi"] = json!(cur.saturating_add(scaled_exp(tv)));
         }
         if let Some(tv_pct) = rewards.get("tuViPct").and_then(|v| v.as_f64()) {
-            let req = ch.get("tuViReq").and_then(|v| v.as_i64()).unwrap_or(18600) as f64;
+            let req = candidate
+                .get("tuViReq")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(18600) as f64;
             let add = (req * tv_pct * 0.1).round() as i64;
-            let cur = ch.get("tuVi").and_then(|v| v.as_i64()).unwrap_or(0);
-            ch["tuVi"] = json!(cur.saturating_add(scaled_exp(add.max(500))));
+            let cur = candidate.get("tuVi").and_then(|v| v.as_i64()).unwrap_or(0);
+            candidate["tuVi"] = json!(cur.saturating_add(scaled_exp(add.max(500))));
         }
         if let Some(items) = rewards.get("items").and_then(|v| v.as_array()) {
             for it in items {
                 if let Some(id) = it.get("id").and_then(|v| v.as_str()) {
                     let qty = it.get("qty").and_then(|v| v.as_i64()).unwrap_or(1);
-                    add_item_to_inventory(state, ch, id, qty, false);
+                    add_item_to_inventory_or_mail(
+                        state,
+                        &mut candidate,
+                        id,
+                        qty,
+                        false,
+                        Utc::now().timestamp_millis(),
+                    )?;
                 }
             }
         }
@@ -391,11 +783,20 @@ pub fn grant_quest_rewards(state: &AppState, ch: &mut Value, q: &Value) {
                         .unwrap_or("wp_thaiHu_1")
                         .to_string()
                 };
-                add_item_to_inventory(state, ch, &gear_id, 1, false);
+                add_item_to_inventory_or_mail(
+                    state,
+                    &mut candidate,
+                    &gear_id,
+                    1,
+                    false,
+                    Utc::now().timestamp_millis(),
+                )?;
             }
         }
     }
-    check_auto_layer_up(state, ch);
+    check_auto_layer_up(state, &mut candidate);
+    *ch = candidate;
+    Ok(())
 }
 
 pub fn check_auto_layer_up(state: &AppState, ch: &mut Value) {
@@ -419,11 +820,25 @@ pub fn check_auto_layer_up(state: &AppState, ch: &mut Value) {
 }
 
 pub fn complete_quest_by_id(state: &AppState, ch: &mut Value, quest_id: &str) -> Option<Value> {
+    complete_quest_by_id_at(state, ch, quest_id, Utc::now().timestamp_millis())
+}
+
+pub(crate) fn complete_quest_by_id_at(
+    state: &AppState,
+    ch: &mut Value,
+    quest_id: &str,
+    now: i64,
+) -> Option<Value> {
     let q_def = state.quests_by_id.get(quest_id)?.clone();
-    if !quest_is_complete(ch, &q_def) {
+    let mut candidate = ch.clone();
+    crate::systems::quest_progress::reset_periods(state, &mut candidate, now);
+    if !quest_is_complete_at(&candidate, &q_def, now) {
         return None;
     }
-    let was_active = ch
+    if crate::systems::quest_progress::consume_collections(state, &mut candidate, &q_def).is_err() {
+        return None;
+    }
+    let was_active = candidate
         .get_mut("quests")
         .and_then(|q| q.get_mut("active"))
         .and_then(|v| v.as_object_mut())
@@ -434,7 +849,16 @@ pub fn complete_quest_by_id(state: &AppState, ch: &mut Value, quest_id: &str) ->
         return None;
     }
 
-    if let Some(done_arr) = ch
+    if q_def["type"] == "daily" || q_def["type"] == "weekly" {
+        // The browser reads the same ledger for both daily and weekly quests.
+        let day = candidate["quests"]["_periods"][if q_def["type"] == "daily" {
+            "day"
+        } else {
+            "week"
+        }]
+        .clone();
+        candidate["quests"]["daily"][quest_id] = day;
+    } else if let Some(done_arr) = candidate
         .get_mut("quests")
         .and_then(|q| q.get_mut("done"))
         .and_then(|v| v.as_array_mut())
@@ -444,36 +868,30 @@ pub fn complete_quest_by_id(state: &AppState, ch: &mut Value, quest_id: &str) ->
         }
     }
 
-    grant_quest_rewards(state, ch, &q_def);
-    if q_def["type"] == "daily" {
-        crate::systems::liveops::record_progress(
-            state,
-            ch,
-            "daily",
-            1,
-            Utc::now().timestamp_millis(),
-        );
+    if grant_quest_rewards(state, &mut candidate, &q_def).is_err() {
+        return None;
     }
-    auto_accept_unlocked_quests(state, ch);
+    if q_def["type"] == "weekly" && q_def["rotate"] == true {
+        crate::systems::quest_progress::record_weekly_set(state, &mut candidate, now);
+    }
+    if q_def["type"] == "daily" {
+        crate::systems::liveops::record_progress(state, &mut candidate, "daily", 1, now);
+    }
+    crate::systems::quest_progress::accept_unlocked_at(state, &mut candidate, now);
+    *ch = candidate;
     q_def.get("teleport").cloned()
 }
 
 fn quest_requirements_met(ch: &Value, q: &Value) -> bool {
-    let done = ch["quests"]["done"].as_array();
-    !done
-        .map(|a| a.iter().any(|id| id.as_str() == q["id"].as_str()))
-        .unwrap_or(false)
-        && q.get("requires")
-            .and_then(Value::as_array)
-            .map(|reqs| {
-                reqs.iter()
-                    .all(|id| done.map(|a| a.contains(id)).unwrap_or(false))
-            })
-            .unwrap_or(true)
+    crate::systems::quest_progress::requirements_met_at(ch, q, Utc::now().timestamp_millis())
 }
 
 fn quest_is_complete(ch: &Value, q: &Value) -> bool {
-    if !quest_requirements_met(ch, q) {
+    quest_is_complete_at(ch, q, Utc::now().timestamp_millis())
+}
+
+fn quest_is_complete_at(ch: &Value, q: &Value, now: i64) -> bool {
+    if !crate::systems::quest_progress::requirements_met_at(ch, q, now) {
         return false;
     }
     let Some(id) = q.get("id").and_then(Value::as_str) else {
@@ -496,27 +914,7 @@ fn quest_is_complete(ch: &Value, q: &Value) -> bool {
 }
 
 pub fn record_quest_event(state: &AppState, ch: &mut Value, kind: &str) {
-    let ids: Vec<String> = ch["quests"]["active"]
-        .as_object()
-        .map(|a| a.keys().cloned().collect())
-        .unwrap_or_default();
-    for id in ids {
-        let Some(objectives) = state
-            .quests_by_id
-            .get(&id)
-            .and_then(|q| q["objectives"].as_array())
-        else {
-            continue;
-        };
-        for (index, objective) in objectives.iter().enumerate() {
-            if objective["kind"].as_str() != Some(kind) {
-                continue;
-            }
-            let n = ch["quests"]["active"][&id][index].as_i64().unwrap_or(0);
-            let required = objective["count"].as_i64().unwrap_or(1).max(1);
-            ch["quests"]["active"][&id][index] = json!(n.saturating_add(1).min(required));
-        }
-    }
+    crate::systems::quest_progress::record_amount(state, ch, kind, None, 1);
 }
 
 pub fn reject_action(tx: &mpsc::UnboundedSender<String>, text: &str) {
@@ -576,14 +974,18 @@ fn is_garden_map(map: &str) -> bool {
     )
 }
 
-fn room_garden_instance(room: &MapRoom) -> Option<&str> {
+pub(crate) fn room_garden_instance(room: &MapRoom) -> Option<&str> {
+    if let Some(instance) = guild_events::room_instance(room) {
+        return Some(instance);
+    }
     let suffix = room
         .room_id
         .strip_prefix(&format!("room_{}_", room.map_id))?;
     let instance = suffix.split('_').next()?;
     (instance.starts_with('w')
         || garden_owner_id(instance).is_some()
-        || (room.map_id == "luanKiemDai" && instance.starts_with('a')))
+        || (room.map_id == "luanKiemDai" && instance.starts_with('a'))
+        || (room.map_id == "chuyenMonDai" && instance.starts_with("sect-")))
     .then_some(instance)
 }
 
@@ -603,7 +1005,9 @@ async fn get_character_room(
 ) -> Arc<RwLock<MapRoom>> {
     let private = (is_garden_map(map) && garden_owner_id(instance).is_some())
         || (map == "luanKiemDai" && instance.starts_with('a'))
-        || instance.starts_with('w');
+        || (map == "chuyenMonDai" && instance.starts_with("sect-"))
+        || instance.starts_with('w')
+        || guild_events::private_instance(map, instance);
     if !private {
         return state.get_or_create_room(map, line).await;
     }
@@ -617,7 +1021,11 @@ async fn get_character_room(
                 map_id: map.into(),
                 line: 1,
                 players: Default::default(),
-                monsters: Default::default(),
+                monsters: if map == "chuyenMonDai" {
+                    sect_stage::seed_room(state)
+                } else {
+                    Default::default()
+                },
                 zones: Default::default(),
                 next_short_n: 1,
                 skill_pulses: Vec::new(),
@@ -718,8 +1126,10 @@ fn purchase_npc_item(
     if balance < cost {
         return Err("Không đủ linh thạch.");
     }
-    ch["linhThach"] = json!(balance - cost);
-    add_item_to_inventory(state, ch, item, qty, false);
+    let mut candidate = ch.clone();
+    add_item_to_inventory(state, &mut candidate, item, qty, false)?;
+    candidate["linhThach"] = json!(balance - cost);
+    *ch = candidate;
     Ok(())
 }
 
@@ -739,24 +1149,45 @@ fn learn_skill(state: &AppState, ch: &mut Value, id: &str, n: i64) -> Result<(),
         return Err("Chưa thể học võ công này.");
     }
     let current = ch["skills"][id].as_i64().unwrap_or(0).max(0);
-    let cap = def["maxLevel"].as_i64().unwrap_or(20).clamp(1, 100);
+    let ultimate = def["type"] == "ultimate";
+    let ordinary_cap: i64 = if ultimate { 5 } else { 10 };
+    let realm_steps = realm.saturating_sub(3).max(0);
+    let realm_cap =
+        ordinary_cap.saturating_add(realm_steps.saturating_mul(if ultimate { 1 } else { 2 }));
+    let cap = def["maxLevel"]
+        .as_i64()
+        .unwrap_or(20)
+        .clamp(1, 100)
+        .min(realm_cap);
     if n <= 0 || n > cap - current {
         return Err("Số cấp võ công không hợp lệ.");
     }
     let free = ch["skillFree"].as_i64().unwrap_or(0).max(0);
     let points = ch["skillPoints"].as_i64().unwrap_or(0).max(0);
-    if free.saturating_add(points) < n {
+    let cost: i64 = (current + 1..=current + n)
+        .map(|next| {
+            if def["basic"].is_object() && next == 1 {
+                0
+            } else if next > ordinary_cap {
+                2
+            } else {
+                1
+            }
+        })
+        .sum();
+    if free.saturating_add(points) < cost {
         return Err("Không đủ điểm võ công.");
     }
-    let used_free = n.min(free);
+    let used_free = cost.min(free);
     ch["skillFree"] = json!(free - used_free);
-    ch["skillPoints"] = json!(points - (n - used_free));
+    ch["skillPoints"] = json!(points - (cost - used_free));
     ch["skills"][id] = json!(current + n);
     Ok(())
 }
 
 pub fn record_monster_kill_for_quests(state: &AppState, ch: &mut Value, monster_kind: &str) {
     let now = Utc::now().timestamp_millis();
+    crate::systems::consumables::record_bestiary(state, ch, monster_kind, now);
     crate::systems::liveops::record_progress(state, ch, "kill", 1, now);
     if let Some(monster) = state.monsters_catalog.get(monster_kind) {
         if monster["boss"].is_object() {
@@ -772,95 +1203,42 @@ pub fn record_monster_kill_for_quests(state: &AppState, ch: &mut Value, monster_
         ll.insert("n".to_string(), json!((cur_n + 1).min(need)));
     }
 
-    let active_ids: Vec<String> = ch
-        .get("quests")
-        .and_then(|q| q.get("active"))
-        .and_then(|v| v.as_object())
-        .map(|o| o.keys().cloned().collect())
-        .unwrap_or_default();
-
-    let mut to_autocomplete = Vec::new();
-
-    for qid in active_ids {
-        if let Some(q_def) = state.quests_by_id.get(&qid) {
-            if let Some(objs) = q_def.get("objectives").and_then(|v| v.as_array()) {
-                let mut all_done = true;
-                for (idx, obj) in objs.iter().enumerate() {
-                    let kind = obj.get("kind").and_then(|v| v.as_str()).unwrap_or("");
-                    let target_mon = obj.get("monster").and_then(|v| v.as_str()).unwrap_or("");
-                    let req_count = obj.get("count").and_then(|v| v.as_i64()).unwrap_or(1);
-
-                    let cur_prog = ch
-                        .get("quests")
-                        .and_then(|q| q.get("active"))
-                        .and_then(|a| a.get(&qid))
-                        .and_then(|arr| arr.get(idx))
-                        .and_then(|v| v.as_i64())
-                        .unwrap_or(0);
-
-                    let mut next_prog = cur_prog;
-                    if kind == "kill" && (target_mon == monster_kind || target_mon == "any") {
-                        next_prog = (cur_prog + 1).min(req_count);
-                        if let Some(arr) = ch
-                            .get_mut("quests")
-                            .and_then(|q| q.get_mut("active"))
-                            .and_then(|a| a.get_mut(&qid))
-                            .and_then(|v| v.as_array_mut())
-                        {
-                            if idx < arr.len() {
-                                arr[idx] = json!(next_prog);
-                            }
-                        }
-                    }
-                    if next_prog < req_count {
-                        all_done = false;
-                    }
-                }
-                let auto_comp = q_def
-                    .get("autoComplete")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false);
-                if all_done && auto_comp {
-                    to_autocomplete.push(qid);
-                }
-            }
-        }
-    }
-
-    for qid in to_autocomplete {
-        complete_quest_by_id(state, ch, &qid);
+    crate::systems::quest_progress::record_kill(state, ch, monster_kind);
+    crate::systems::tide::record_kill(state, ch, monster_kind, now);
+    if let Err(error) = crate::systems::thuong_hoi::record_kill(state, ch, monster_kind, now) {
+        tracing::warn!(%error, monster_kind, "Could not advance the trade order after a committed kill");
     }
 }
 
 async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState>) {
-    let (mut ws_sender, mut ws_receiver) = socket.split();
-    let (tx, mut rx) = mpsc::unbounded_channel::<String>();
+    let (ws_sender, mut ws_receiver) = socket.split();
+    let (tx, rx) = mpsc::unbounded_channel::<String>();
 
-    let mut writer_task = tokio::spawn(async move {
-        while let Some(msg) = rx.recv().await {
-            if rx.len() > 256
-                || !matches!(
-                    tokio::time::timeout(
-                        std::time::Duration::from_secs(5),
-                        ws_sender.send(Message::Text(msg))
-                    )
-                    .await,
-                    Ok(Ok(()))
-                )
-            {
-                break;
-            }
-        }
-    });
+    let mut writer_task = tokio::spawn(write_socket_messages(ws_sender, rx));
+    let mut writer_finished = false;
+    let join_deadline = tokio::time::sleep(std::time::Duration::from_secs(10));
+    tokio::pin!(join_deadline);
 
     let mut joined_room: Option<Arc<RwLock<MapRoom>>> = None;
     let mut session_id = String::new();
     let mut account_id: u64 = 0;
     let mut session_token = String::new();
+    let mut account_username = String::new();
     let mut rate_window = std::time::Instant::now();
     let mut packet_count = 0_u32;
 
-    while let Some(Ok(msg)) = ws_receiver.next().await {
+    loop {
+        let msg = tokio::select! {
+            _ = &mut writer_task => {
+                writer_finished = true;
+                break;
+            }
+            _ = &mut join_deadline, if joined_room.is_none() => break,
+            incoming = ws_receiver.next() => match incoming {
+                Some(Ok(msg)) => msg,
+                _ => break,
+            },
+        };
         let text = match msg {
             Message::Text(t) => t,
             Message::Binary(b) => String::from_utf8_lossy(&b).to_string(),
@@ -923,109 +1301,183 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                 break;
             }
             session_token = token.to_string();
+            if let Err(error) = crate::systems::consumables_offline::reclaim(
+                &state,
+                account_id,
+                token,
+                Utc::now().timestamp_millis(),
+            )
+            .await
+            {
+                reject_action(&tx, &error.to_string());
+                break;
+            }
             if state.active_sessions.contains_key(&account_id) {
                 reject_action(&tx, "Tài khoản đang đăng nhập ở phiên khác.");
                 break;
             }
 
             let arrival = state
-                .mutate_persisted(|db| {
-                    anyhow::ensure!(
-                        db.accounts
-                            .values()
-                            .any(|a| a.id == account_id && !a.banned && a.token == token),
-                        "Phiên đăng nhập không hợp lệ hoặc tài khoản bị khóa."
-                    );
-                    let ch = db
-                        .characters
-                        .get(&account_id)
-                        .ok_or_else(|| anyhow::anyhow!("Chưa tạo nhân vật."))?;
+                .mutate_persisted_finalized(
+                    |db| {
+                        let username = db
+                            .accounts
+                            .iter()
+                            .find(|(_, a)| a.id == account_id && !a.banned && a.token == token)
+                            .map(|(username, _)| username.clone())
+                            .ok_or_else(|| {
+                                anyhow::anyhow!(
+                                    "Phiên đăng nhập không hợp lệ hoặc tài khoản bị khóa."
+                                )
+                            })?;
+                        let ch = db
+                            .characters
+                            .get_mut(&account_id)
+                            .ok_or_else(|| anyhow::anyhow!("Chưa tạo nhân vật."))?;
+                        crate::systems::consumables_offline::prepare_join(ch);
+                        crate::systems::consumables_identity::expire_titles(
+                            ch,
+                            Utc::now().timestamp_millis(),
+                        );
+                        crate::systems::ui_actions::prepare_character(
+                            ch,
+                            Utc::now().timestamp_millis(),
+                        )?;
+                        crate::systems::soul::prepare_join(
+                            &state,
+                            ch,
+                            Utc::now().timestamp_millis(),
+                        );
+                        crate::systems::sect_trial::resume(&state, ch)?;
+                        crate::systems::vault::restore_character(
+                            &state,
+                            db,
+                            account_id,
+                            Utc::now().timestamp_millis(),
+                        )?;
+                        crate::systems::ui_spar::restore_character(
+                            &state,
+                            db,
+                            account_id,
+                            Utc::now().timestamp_millis(),
+                        )?;
+                        guild_events::prepare_join(
+                            &state,
+                            db,
+                            account_id,
+                            Utc::now().timestamp_millis(),
+                        )?;
+                        let ch = db.characters.get(&account_id).unwrap();
 
-                    let prev_map = ch
-                        .get("map")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("vanKhe")
-                        .to_string();
-                    // A travel command updates the stored map first. Reconnecting cannot
-                    // be used to skip quest portals or enter arbitrary instances.
-                    let mut map_id = if state.maps.contains_key(&prev_map) {
-                        prev_map.clone()
-                    } else {
-                        "vanKhe".to_string()
-                    };
-                    let mut instance = ch["instance"].as_str().unwrap_or("").to_string();
-                    if is_garden_map(&map_id) {
-                        let owner = garden_owner_id(&instance);
-                        let valid =
-                            owner
-                                .and_then(|id| db.characters.get(&id))
-                                .is_some_and(|owner| {
-                                    owner["realm"].as_i64().unwrap_or(0) >= 3
-                                        && garden_map_for_theme(
-                                            owner["gv"]["theme"].as_str().unwrap_or("thanhSon"),
-                                        ) == map_id
-                                });
-                        if !valid {
-                            map_id = "vanKhe".into();
-                            instance.clear();
-                        }
-                    } else if map_id == "luanKiemDai" {
-                        if !crate::systems::arena::valid_instance(ch, &instance) {
-                            map_id = "vanKhe".into();
-                            instance.clear();
-                        }
-                    } else if instance.starts_with('w') {
-                        if !crate::systems::social_economy::activity_instance(
+                        let prev_map = ch
+                            .get("map")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("vanKhe")
+                            .to_string();
+                        // A travel command updates the stored map first. Reconnecting cannot
+                        // be used to skip quest portals or enter arbitrary instances.
+                        let mut map_id = if state.maps.contains_key(&prev_map) {
+                            prev_map.clone()
+                        } else {
+                            "vanKhe".to_string()
+                        };
+                        let mut instance = ch["instance"].as_str().unwrap_or("").to_string();
+                        if is_garden_map(&map_id) {
+                            let owner = garden_owner_id(&instance);
+                            let valid =
+                                owner
+                                    .and_then(|id| db.characters.get(&id))
+                                    .is_some_and(|owner| {
+                                        owner["realm"].as_i64().unwrap_or(0) >= 3
+                                            && garden_map_for_theme(
+                                                owner["gv"]["theme"].as_str().unwrap_or("thanhSon"),
+                                            ) == map_id
+                                    });
+                            if !valid {
+                                map_id = "vanKhe".into();
+                                instance.clear();
+                            }
+                        } else if map_id == "luanKiemDai" {
+                            if !crate::systems::arena::valid_instance(ch, &instance) {
+                                map_id = "vanKhe".into();
+                                instance.clear();
+                            }
+                        } else if map_id == "chuyenMonDai" {
+                            if !crate::systems::sect_trial::active(ch)
+                                || ch["_sectTrial"]["instance"].as_str() != Some(instance.as_str())
+                            {
+                                map_id = "vanKhe".into();
+                                instance.clear();
+                            }
+                        } else if let Some(valid) = guild_events::valid_instance(
+                            &state,
+                            db,
                             ch,
                             &map_id,
                             &instance,
                             Utc::now().timestamp_millis(),
                         ) {
-                            map_id = ch["svActivity"]["back"]["map"]
-                                .as_str()
-                                .filter(|m| state.maps.contains_key(*m))
-                                .unwrap_or("vanKhe")
-                                .to_owned();
+                            if !valid {
+                                map_id = "vanKhe".into();
+                                instance.clear();
+                            }
+                        } else if instance.starts_with('w') {
+                            if !crate::systems::social_economy::activity_instance(
+                                ch,
+                                &map_id,
+                                &instance,
+                                Utc::now().timestamp_millis(),
+                            ) {
+                                map_id = ch["svActivity"]["back"]["map"]
+                                    .as_str()
+                                    .filter(|m| state.maps.contains_key(*m))
+                                    .unwrap_or("vanKhe")
+                                    .to_owned();
+                                instance.clear();
+                            }
+                        } else {
                             instance.clear();
                         }
-                    } else {
-                        instance.clear();
-                    }
-                    let ch = db.characters.get_mut(&account_id).unwrap();
-                    ch["instance"] = json!(instance);
-                    let _ = requested_map;
-                    if prev_map != map_id {
-                        let spawn = state
-                            .maps
-                            .get(&map_id)
-                            .and_then(|m| m.get("spawn"))
-                            .and_then(|v| v.as_array())
-                            .cloned()
-                            .unwrap_or_else(|| vec![json!(11.5), json!(16.5)]);
-                        let sx = spawn.first().and_then(|v| v.as_f64()).unwrap_or(11.5);
-                        let sy = spawn.get(1).and_then(|v| v.as_f64()).unwrap_or(16.5);
-                        ch["map"] = json!(map_id);
-                        ch["x"] = json!(sx);
-                        ch["y"] = json!(sy);
-                    }
-
-                    if let Some(vis) = ch.get_mut("visited").and_then(|v| v.as_array_mut()) {
-                        if !vis.iter().any(|x| x.as_str() == Some(&map_id)) {
-                            vis.push(json!(map_id));
+                        let ch = db.characters.get_mut(&account_id).unwrap();
+                        ch["instance"] = json!(instance);
+                        ch["line"] = json!(if instance.is_empty() { line } else { 1 });
+                        let _ = requested_map;
+                        if prev_map != map_id {
+                            let spawn = state
+                                .maps
+                                .get(&map_id)
+                                .and_then(|m| m.get("spawn"))
+                                .and_then(|v| v.as_array())
+                                .cloned()
+                                .unwrap_or_else(|| vec![json!(11.5), json!(16.5)]);
+                            let sx = spawn.first().and_then(|v| v.as_f64()).unwrap_or(11.5);
+                            let sy = spawn.get(1).and_then(|v| v.as_f64()).unwrap_or(16.5);
+                            ch["map"] = json!(map_id);
+                            ch["x"] = json!(sx);
+                            ch["y"] = json!(sy);
                         }
-                    }
 
-                    state.recalculate_character_stats(ch);
-                    crate::systems::liveops::record_login(
-                        &state,
-                        ch,
-                        Utc::now().timestamp_millis(),
-                    );
-                    ch["svOnlineTickAt"] = json!(Utc::now().timestamp_millis());
-                    Ok((ch.clone(), map_id, instance))
-                })
+                        if let Some(vis) = ch.get_mut("visited").and_then(|v| v.as_array_mut()) {
+                            if !vis.iter().any(|x| x.as_str() == Some(&map_id)) {
+                                vis.push(json!(map_id));
+                            }
+                        }
+
+                        state.recalculate_character_stats(ch);
+                        crate::systems::liveops::record_login(
+                            &state,
+                            ch,
+                            Utc::now().timestamp_millis(),
+                        );
+                        ch["svOnlineTickAt"] = json!(Utc::now().timestamp_millis());
+                        ch["lastSeen"] = json!(Utc::now().timestamp_millis());
+                        ch["_regenAt"] = json!(Utc::now().timestamp_millis());
+                        Ok((Value::Null, map_id, instance, username))
+                    },
+                    |db, (ch, _, _, _)| *ch = db.characters[&account_id].clone(),
+                )
                 .await;
-            let (ch_snapshot, map_id, instance) = match arrival {
+            let (ch_snapshot, map_id, instance, username) = match arrival {
                 Ok(value) => value,
                 Err(error) => {
                     let code = if error.to_string() == "Chưa tạo nhân vật." {
@@ -1039,6 +1491,7 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                     break;
                 }
             };
+            account_username = username;
 
             session_id = state.next_session_id();
             match state.active_sessions.entry(account_id) {
@@ -1082,7 +1535,8 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                 .and_then(|v| v.as_f64())
                 .unwrap_or(16.5);
             let now_ms = Utc::now().timestamp_millis();
-            let effects = combat_effects::restore(&state, &ch_snapshot["effects"], now_ms);
+            let mut effects = combat_effects::restore(&state, &ch_snapshot["effects"], now_ms);
+            crate::systems::ui_actions::sync_training_effects(&ch_snapshot, &mut effects, now_ms);
             let hp = ch_snapshot
                 .get("hp")
                 .and_then(|v| v.as_i64())
@@ -1156,30 +1610,50 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                 gender,
                 guild: String::new(),
                 look,
-                avatar: ch_snapshot["avatar"]["on"]
+                avatar: crate::systems::consumables_identity::visible_avatar(
+                    &ch_snapshot,
+                    &state.mechanics_raw,
+                    now_ms,
+                ),
+                frame: ch_snapshot["cos"]["on"]["frame"]
                     .as_str()
                     .unwrap_or("")
                     .to_string(),
-                frame: String::new(),
-                outfit: ch_snapshot["cos"]["on"]["outfit"]
+                outfit: crate::systems::consumables_identity::visible_cosmetic(
+                    &ch_snapshot,
+                    &state.mechanics_raw,
+                    "outfit",
+                    now_ms,
+                ),
+                bg: ch_snapshot["cos"]["on"]["bg"]
                     .as_str()
                     .unwrap_or("")
                     .to_string(),
-                bg: String::new(),
-                back: String::new(),
-                spirit: String::new(),
-                fxs: String::new(),
-                ride: String::new(),
-                pet: String::new(),
+                back: ch_snapshot["cos"]["on"]["back"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string(),
+                spirit: ch_snapshot["cos"]["on"]["spirit"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string(),
+                fxs: crate::systems::companion_home::room_fxs(&state, &ch_snapshot),
+                ride: crate::systems::companion_home::room_ride(&ch_snapshot),
+                pet: crate::systems::companion_home::room_pet(&ch_snapshot),
                 ally: String::new(),
-                title: ch_snapshot["titles"]["on"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string(),
+                title: crate::systems::consumables_identity::active_title(&ch_snapshot, now_ms),
                 puppets: String::new(),
                 color: 0,
                 pk: 0,
                 vip: 0,
+                war_side: {
+                    let db = state.db.read().await;
+                    crate::systems::war::side_number(&db, &ch_snapshot)
+                },
+                war_rank: {
+                    let db = state.db.read().await;
+                    crate::systems::war::rank_number(&db, &ch_snapshot)
+                },
                 target_id: None,
                 auto_combat: ch_snapshot
                     .get("auto")
@@ -1202,6 +1676,13 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
             };
 
             room.players.insert(session_id.clone(), entity.clone());
+            if let Some(mid) = options["mid"].as_str().map(str::trim).filter(|mid| {
+                !mid.is_empty() && mid.len() <= 128 && mid.bytes().all(|b| b.is_ascii_graphic())
+            }) {
+                state
+                    .session_devices
+                    .insert(session_id.clone(), mid.to_owned());
+            }
             let full_state = serialize_room_state(&room);
             let room_id = room.room_id.clone();
             let garden_occupancy = garden_owner_id(&instance).map(|owner_id| {
@@ -1221,15 +1702,16 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                     &session_id: serialize_player_entity(&entity)
                 }
             });
+            let patch_text = patch_pkt.to_string();
             for (other_sid, other_p) in &room.players {
                 if other_sid != &session_id {
-                    let _ = other_p.tx.send(patch_pkt.to_string());
+                    let _ = other_p.tx.send(patch_text.clone());
                 }
             }
             drop(room);
 
             let now_ms = Utc::now().timestamp_millis();
-            let mut me_payload = ch_snapshot.clone();
+            let mut me_payload = character_for_client(ch_snapshot.clone());
             if let Some(obj) = me_payload.as_object_mut() {
                 obj.insert("now".to_string(), json!(now_ms));
             }
@@ -1250,10 +1732,13 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
             });
             let boss_list = state.build_boss_list().await;
             let lines = line_info(&state, &map_id, line).await;
-            let shop_payload = {
+            let (shop_payload, pending_hongbao) = {
                 let db = state.db.read().await;
-                crate::systems::shop::view_with_stock(&state, &ch_snapshot, &db.shop_stock, now_ms)
-                    .unwrap_or_else(|_| json!({"buys":{},"sold":{},"availableIds":[],"open":false}))
+                (
+                    crate::systems::shop::view_with_stock(&state, &ch_snapshot, &db.shop_stock, now_ms)
+                        .unwrap_or_else(|_| json!({"buys":{},"sold":{},"availableIds":[],"open":false})),
+                    crate::systems::ui_actions::pending_hongbao_packets(&db, account_id, now_ms),
+                )
             };
 
             let mut welcome_pkt = json!({
@@ -1279,6 +1764,10 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                 ]
             });
 
+            welcome_pkt["messages"].as_array_mut().unwrap().extend(
+                pending_hongbao.into_iter().map(|packet|json!({"type":"chat","data":packet})),
+            );
+
             if let Some((owner_id, owner_present, guests)) = garden_occupancy {
                 let db = state.db.read().await;
                 if let Some(owner) = db.characters.get(&owner_id) {
@@ -1299,8 +1788,17 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
             }
 
             let _ = tx.send(welcome_pkt.to_string());
+            send_room_msg(&tx, "cross", travel::cross_capability(&join_cfg));
             crate::systems::social_relationships::restore(&state, account_id, &tx).await;
             crate::systems::social_trade::restore(&state, account_id, &tx).await;
+            crate::systems::social_bonds::restore(&state, account_id, &tx).await;
+            crate::systems::social_wedding::send_info(
+                &state,
+                &room_arc,
+                &tx,
+                Utc::now().timestamp_millis(),
+            )
+            .await;
             joined_room = Some(room_arc);
             continue;
         }
@@ -1314,8 +1812,8 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                 let db = state.db.read().await;
                 if !db
                     .accounts
-                    .values()
-                    .any(|a| a.id == account_id && !a.banned && a.token == session_token)
+                    .get(&account_username)
+                    .is_some_and(|a| a.id == account_id && !a.banned && a.token == session_token)
                 {
                     reject_action(&tx, "Phiên đăng nhập đã hết hiệu lực.");
                     break;
@@ -1338,12 +1836,30 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
         }
     }
 
+    let mut keep_hunting = false;
     if let Some(room_arc) = joined_room {
         crate::systems::arena::checkpoint(&state, &room_arc, Utc::now().timestamp_millis()).await;
         let mut room = room_arc.write().await;
         if room.map_id != crate::systems::arena::MAP {
             let result = state
                 .mutate_persisted(|db| {
+                    let current = state
+                        .active_sessions
+                        .get(&account_id)
+                        .is_some_and(|sid| sid.value() == &session_id)
+                        && db
+                            .accounts
+                            .values()
+                            .any(|a| a.id == account_id && !a.banned && a.token == session_token);
+                    if state
+                        .active_sessions
+                        .get(&account_id)
+                        .is_some_and(|sid| sid.value() == &session_id)
+                    {
+                        if let Some(ch) = db.characters.get_mut(&account_id) {
+                            ch["lastSeen"] = json!(Utc::now().timestamp_millis());
+                        }
+                    }
                     if let Some(player) = room.players.get(&session_id) {
                         if let Some(ch) = db
                             .characters
@@ -1361,31 +1877,48 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                             .as_object()
                             .map(|values| values.values().cloned().collect::<Vec<_>>())
                             .unwrap_or_default());
+                            if current
+                                && crate::systems::consumables_offline::start(
+                                    &state,
+                                    ch,
+                                    player,
+                                    Utc::now().timestamp_millis(),
+                                )
+                            {
+                                return Ok(true);
+                            }
                         }
                     }
-                    Ok(())
+                    Ok(false)
                 })
                 .await;
-            if let Err(error) = result {
-                tracing::error!(%error, account_id, "Could not commit disconnected player checkpoint");
+            match result {
+                Ok(retained) => keep_hunting = retained,
+                Err(error) => {
+                    tracing::error!(%error, account_id, "Could not commit disconnected player checkpoint")
+                }
             }
         }
-        room.players.remove(&session_id);
-        let remove_pkt = json!({
-            "_op": "patch",
-            "removedPlayers": [session_id]
-        });
-        broadcast_room_packet(&room, &remove_pkt);
+        if !keep_hunting {
+            room.players.remove(&session_id);
+            let remove_pkt = json!({
+                "_op": "patch",
+                "removedPlayers": [session_id]
+            });
+            broadcast_room_packet(&room, &remove_pkt);
+        }
     }
-    if !session_id.is_empty() {
+    if !session_id.is_empty() && !keep_hunting {
+        state.session_devices.remove(&session_id);
         state
             .active_sessions
             .remove_if(&account_id, |_, sid| sid == &session_id);
     }
     drop(tx);
-    if tokio::time::timeout(std::time::Duration::from_secs(1), &mut writer_task)
-        .await
-        .is_err()
+    if !writer_finished
+        && tokio::time::timeout(std::time::Duration::from_secs(1), &mut writer_task)
+            .await
+            .is_err()
     {
         writer_task.abort();
     }
@@ -1422,6 +1955,82 @@ async fn handle_client_message(
             return;
         }
     }
+    if handle_sect_stage(state, room_arc, session_id, account_id, tx, msg_type, &data).await {
+        return;
+    }
+    if guild_events::handle_message(state, room_arc, session_id, account_id, tx, msg_type, &data)
+        .await
+    {
+        return;
+    }
+    if crate::systems::hoang_lang_secret::handle(
+        state, room_arc, session_id, account_id, tx, msg_type, &data,
+    )
+    .await
+    {
+        return;
+    }
+    if crate::systems::vault::handle(state, room_arc, session_id, account_id, tx, msg_type, &data)
+        .await
+    {
+        return;
+    }
+    if crate::systems::ui_spar::handle(state, room_arc, session_id, account_id, tx, msg_type, &data)
+        .await
+    {
+        return;
+    }
+    if crate::systems::menh_luan::handle(
+        state, room_arc, session_id, account_id, tx, msg_type, &data,
+    )
+    .await
+    {
+        return;
+    }
+    if msg_type == "useItem"
+        && crate::systems::ui_actions::handle_hongbao_use(
+            state, room_arc, session_id, account_id, tx, &data,
+        )
+        .await
+    {
+        return;
+    }
+    if crate::systems::ui_actions::handle(
+        state, room_arc, session_id, account_id, tx, msg_type, &data,
+    )
+    .await
+    {
+        return;
+    }
+    if crate::systems::guild_auction::handle(state, account_id, tx, msg_type, &data).await {
+        return;
+    }
+    if travel::handle(state, room_arc, session_id, account_id, tx, msg_type, &data).await {
+        return;
+    }
+    if crate::systems::treasure_hunt::handle_message(
+        state, room_arc, session_id, account_id, tx, msg_type, &data,
+    )
+    .await
+    {
+        return;
+    }
+    if crate::systems::soul::handle(state, room_arc, session_id, account_id, tx, msg_type, &data)
+        .await
+    {
+        return;
+    }
+    if msg_type == "tideInfo" {
+        crate::systems::tide::handle_info(state, tx, account_id).await;
+        return;
+    }
+    if crate::systems::thuong_hoi::handle(
+        state, room_arc, session_id, account_id, tx, msg_type, &data,
+    )
+    .await
+    {
+        return;
+    }
     if matches!(msg_type, "phapTuong" | "ptCast") {
         crate::systems::phap_tuong::activate(state, room_arc, session_id, account_id, tx).await;
         return;
@@ -1449,11 +2058,71 @@ async fn handle_client_message(
             return;
         }
     }
+    if matches!(
+        msg_type,
+        "jadeHeart"
+            | "jadeNurture"
+            | "jadeWash"
+            | "jadeWashKeep"
+            | "jadeWashWish"
+            | "kdDraw"
+            | "kdPick"
+            | "kdSpark"
+            | "kdHon"
+            | "vtPick"
+            | "vtSpark"
+            | "vtShop"
+            | "tcForge"
+            | "tcEquip"
+            | "tcWash"
+            | "tcWashWish"
+            | "tcKeep"
+            | "tcFeed"
+            | "tcSalvage"
+    ) {
+        let room = room_arc.read().await;
+        let available = room.players.get(session_id).is_some_and(|player| {
+            player.account_id == account_id
+                && player.hp > 0
+                && player.dead_at == 0
+                && !matches!(
+                    player.action.as_str(),
+                    "dead" | "breakthrough" | "tribulation"
+                )
+        });
+        let db = state.db.read().await;
+        let no_trial =
+            db.characters
+                .get(&account_id)
+                .is_some_and(|character| match &character["trial"] {
+                    Value::Null | Value::Bool(false) => true,
+                    Value::Number(n) => n.as_f64() == Some(0.0),
+                    Value::String(s) => s.is_empty(),
+                    _ => false,
+                });
+        if !available || !no_trial {
+            reject_action(
+                tx,
+                if msg_type.starts_with("jade") {
+                    "Đang bận hoặc tử trận, không thể dưỡng ngọc."
+                } else {
+                    "Đang bận hoặc tử trận, không thể chiêu mộ."
+                },
+            );
+            return;
+        }
+    }
     // Delegate to domain modules first
+    if crate::systems::ky_duyen::handle_message(state, account_id, tx, msg_type, &data).await {
+        sync_room_character_stats(state, room_arc, session_id, account_id).await;
+        return;
+    }
     if handle_cultivation_message(state, room_arc, session_id, account_id, tx, msg_type, &data)
         .await
     {
-        sync_room_character_stats(state, room_arc, session_id, account_id).await;
+        if msg_type != "growBench" {
+            sync_room_character_stats(state, room_arc, session_id, account_id).await;
+        }
         return;
     }
     let service = match msg_type {
@@ -1523,20 +2192,8 @@ async fn handle_client_message(
             send_room_msg(tx, "pong", data);
         }
 
-        "soulInfo" => {
-            let db = state.db.read().await;
-            if let Some(ch) = db.characters.get(&account_id) {
-                send_room_msg(
-                    tx,
-                    "soulInfo",
-                    json!({
-                        "enabled":false,
-                        "at":now_ms,
-                        "karma":ch["pk"]["karma"].as_i64().unwrap_or(0),
-                        "markers":[]
-                    }),
-                );
-            }
+        "packBuy" => {
+            crate::systems::shop::buy_pack(state, account_id, tx, &data).await;
         }
 
         "pos" => {
@@ -1550,10 +2207,20 @@ async fn handle_client_message(
                 let mut p_val = None;
                 let base_speed = {
                     let db = state.db.read().await;
-                    db.characters
-                        .get(&account_id)
-                        .and_then(|ch| ch["stats"]["speed"].as_f64())
-                        .unwrap_or(4.6)
+                    let Some(ch) = db.characters.get(&account_id) else {
+                        return;
+                    };
+                    if crate::systems::social_economy::guild_siege::is_map(&room.map_id)
+                        && !crate::systems::social_economy::guild_siege::allow_move(
+                            &db, &room, account_id, nx, ny, now_ms,
+                        )
+                    {
+                        if let Some(player) = room.players.get(session_id) {
+                            send_room_msg(tx, "correct", json!({"x":player.x,"y":player.y}));
+                        }
+                        return;
+                    }
+                    ch["stats"]["speed"].as_f64().unwrap_or(4.6)
                 };
                 if let Some(p) = room.players.get_mut(session_id) {
                     let elapsed =
@@ -1579,32 +2246,55 @@ async fn handle_client_message(
                         send_room_msg(tx, "correct", json!({"x":p.x,"y":p.y}));
                         return;
                     }
-                    if commit_character(state, account_id, tx, |ch| {
-                        ch["x"] = json!(nx);
-                        ch["y"] = json!(ny);
-                        Ok(())
-                    })
-                    .await
-                    .is_none()
+                    let progression = match state
+                        .commit_player_position_with_progress(account_id, nx, ny)
+                        .await
                     {
-                        send_room_msg(tx, "correct", json!({"x":p.x,"y":p.y}));
-                        return;
-                    }
+                        Ok(progression) => progression,
+                        Err(error) => {
+                            tracing::warn!(%error, account_id, "Movement position was not committed");
+                            reject_action(tx, &error.to_string());
+                            send_room_msg(tx, "correct", json!({"x":p.x,"y":p.y}));
+                            return;
+                        }
+                    };
                     p.movement_credit -= distance;
                     p.x = nx;
                     p.y = ny;
+                    let progressed = progression.is_some();
+                    if let Some(mut ch) = progression {
+                        p.realm = ch["realm"].as_i64().unwrap_or(p.realm);
+                        p.layer = ch["layer"].as_i64().unwrap_or(p.layer);
+                        p.max_hp = combat_effects::effective_max_hp(
+                            state,
+                            ch["stats"]["maxHp"].as_i64().unwrap_or(p.max_hp),
+                            &p.effects,
+                            now_ms,
+                        );
+                        p.max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(p.max_mp).max(0);
+                        p.hp = p.hp.clamp(0, p.max_hp);
+                        p.mp = p.mp.clamp(0, p.max_mp);
+                        ch["hp"] = json!(p.hp);
+                        ch["mp"] = json!(p.mp);
+                        send_room_msg(tx, "me", ch);
+                    }
                     if p.meditate {
                         p.meditate = false;
                         p.action.clear();
                     }
-                    p_val = Some(serialize_player_entity(p));
+                    // Ordinary steps need only a position delta. A reach
+                    // reward may also change the character's level/stats.
+                    p_val = Some(if progressed {
+                        serialize_player_entity(p)
+                    } else {
+                        json!({"x":p.x,"y":p.y,"action":p.action})
+                    });
                 }
                 if let Some(pv) = p_val {
-                    let pkt = json!({
-                        "_op": "patch",
-                        "players": { session_id: pv }
-                    });
-                    broadcast_room_packet(&room, &pkt);
+                    // The position is durable at this point. Queue only the
+                    // latest patch; the world tick emits one room-wide packet
+                    // for all movement accepted during this interval.
+                    queue_motion_patch(state, &room.room_id, session_id, pv);
                 }
             }
         }
@@ -1750,7 +2440,7 @@ async fn handle_client_message(
                 } else {
                     "coNhi".to_string()
                 };
-            if let Some(me_val) = commit_character(state, account_id, tx, |ch| {
+            if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
                 anyhow::ensure!(
                     ch["originPending"].as_bool() == Some(true),
                     "Đã chọn xuất thân."
@@ -1762,7 +2452,7 @@ async fn handle_client_message(
                     .checked_add(200)
                     .ok_or_else(|| anyhow::anyhow!("Linh thạch vượt giới hạn."))?);
                 state.recalculate_character_stats(ch);
-                Ok(ch.clone())
+                Ok(())
             })
             .await
             {
@@ -1781,7 +2471,7 @@ async fn handle_client_message(
                 return;
             }
             let result = state
-                .mutate_persisted(|db| {
+                .mutate_persisted_finalized(|db| {
                     if let Some(ch) = db.characters.get_mut(&account_id) {
                         let active_ids: Vec<String> = ch
                             .get("quests")
@@ -1848,17 +2538,21 @@ async fn handle_client_message(
                         for qid in to_complete {
                             complete_quest_by_id(state, ch, &qid);
                         }
-                        let quests_val = ch.get("quests").cloned().unwrap_or_else(|| json!({}));
-                        Ok(Some(quests_val))
+                        if let Err(error) = crate::systems::thuong_hoi::record_talk(
+                            state, ch, &npc_id, Utc::now().timestamp_millis(),
+                        ) {
+                            tracing::warn!(%error, %npc_id, "Could not advance trade-order talk objective");
+                        }
+                        Ok(Some(Value::Null))
                     } else {
                         Ok(None)
                     }
+                }, |db, snapshot| {
+                    if snapshot.is_some() { *snapshot = db.characters.get(&account_id).cloned(); }
                 })
                 .await;
             match result {
-                Ok(Some(quests)) => {
-                    send_room_msg(tx, "me", json!({"quests": quests, "now": now_ms}))
-                }
+                Ok(Some(character)) => send_room_msg(tx, "me", character),
                 Ok(None) => {}
                 Err(error) => {
                     tracing::error!(%error, account_id, "Could not commit NPC conversation");
@@ -1886,9 +2580,10 @@ async fn handle_client_message(
                     .unwrap_or(1)
                     .max(1);
                 let zeros: Vec<Value> = (0..obj_len).map(|_| json!(0)).collect();
-                if let Some(quests_val) = commit_character(state, account_id, tx, |ch| {
+                if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
+                    crate::systems::quest_progress::reset_periods(state, ch, now_ms);
                     anyhow::ensure!(
-                        quest_requirements_met(ch, q_def)
+                        crate::systems::quest_progress::eligible_at(state, ch, q_def, now_ms)
                             && ch["quests"]["active"].get(&qid).is_none(),
                         "Chưa thể nhận nhiệm vụ này."
                     );
@@ -1897,12 +2592,17 @@ async fn handle_client_message(
                         .and_then(|q| q.get_mut("active"))
                         .and_then(|v| v.as_object_mut())
                         .ok_or_else(|| anyhow::anyhow!("Dữ liệu nhiệm vụ không hợp lệ."))?;
-                    active.insert(qid, Value::Array(zeros));
-                    Ok(ch.get("quests").cloned().unwrap_or_else(|| json!({})))
+                    active.insert(qid.clone(), Value::Array(zeros));
+                    ch["quests"]["lv"][&qid] = json!(
+                        ch["realm"].as_i64().unwrap_or(0).saturating_mul(9)
+                            + ch["layer"].as_i64().unwrap_or(1)
+                            - 1
+                    );
+                    Ok(())
                 })
                 .await
                 {
-                    send_room_msg(tx, "me", json!({"quests": quests_val, "now": now_ms}));
+                    send_room_msg(tx, "me", me_val);
                 }
             }
         }
@@ -1927,46 +2627,48 @@ async fn handle_client_message(
                 reject_action(tx, "Cần đứng gần người nhận nhiệm vụ.");
                 return;
             }
-            if let Some((me_val, travel_map)) = commit_character(state, account_id, tx, |ch| {
-                anyhow::ensure!(quest_is_complete(ch, q_def), "Chưa hoàn thành nhiệm vụ.");
-                let tp = complete_quest_by_id(state, ch, &qid);
-                let mut travel_map = None;
-                if let Some(tp_obj) = tp {
-                    if let Some(raw_map) = tp_obj.get("map").and_then(|v| v.as_str()) {
-                        let destination = if tp_obj["sonMon"].as_bool().unwrap_or(false) {
-                            sect_home_map(ch)
-                        } else {
-                            raw_map.to_string()
-                        };
-                        let dest_map = destination.as_str();
-                        let tx_pos = if tp_obj["sonMon"].as_bool().unwrap_or(false) {
-                            state
-                                .maps
-                                .get(dest_map)
-                                .and_then(|m| m["spawn"][0].as_f64())
-                                .unwrap_or(22.0)
-                        } else {
-                            tp_obj.get("x").and_then(|v| v.as_f64()).unwrap_or(20.0)
-                        };
-                        let ty_pos = if tp_obj["sonMon"].as_bool().unwrap_or(false) {
-                            state
-                                .maps
-                                .get(dest_map)
-                                .and_then(|m| m["spawn"][1].as_f64())
-                                .unwrap_or(18.5)
-                        } else {
-                            tp_obj.get("y").and_then(|v| v.as_f64()).unwrap_or(20.0)
-                        };
-                        ch["map"] = json!(dest_map);
-                        ch["instance"] = json!("");
-                        ch["x"] = json!(tx_pos);
-                        ch["y"] = json!(ty_pos);
-                        travel_map = Some(dest_map.to_string());
+            if let Some((me_val, travel_map)) =
+                commit_character_state_with(state, account_id, tx, |ch| {
+                    crate::systems::quest_progress::refresh(state, ch);
+                    anyhow::ensure!(quest_is_complete(ch, q_def), "Chưa hoàn thành nhiệm vụ.");
+                    let tp = complete_quest_by_id(state, ch, &qid);
+                    let mut travel_map = None;
+                    if let Some(tp_obj) = tp {
+                        if let Some(raw_map) = tp_obj.get("map").and_then(|v| v.as_str()) {
+                            let destination = if tp_obj["sonMon"].as_bool().unwrap_or(false) {
+                                sect_home_map(ch)
+                            } else {
+                                raw_map.to_string()
+                            };
+                            let dest_map = destination.as_str();
+                            let tx_pos = if tp_obj["sonMon"].as_bool().unwrap_or(false) {
+                                state
+                                    .maps
+                                    .get(dest_map)
+                                    .and_then(|m| m["spawn"][0].as_f64())
+                                    .unwrap_or(22.0)
+                            } else {
+                                tp_obj.get("x").and_then(|v| v.as_f64()).unwrap_or(20.0)
+                            };
+                            let ty_pos = if tp_obj["sonMon"].as_bool().unwrap_or(false) {
+                                state
+                                    .maps
+                                    .get(dest_map)
+                                    .and_then(|m| m["spawn"][1].as_f64())
+                                    .unwrap_or(18.5)
+                            } else {
+                                tp_obj.get("y").and_then(|v| v.as_f64()).unwrap_or(20.0)
+                            };
+                            ch["map"] = json!(dest_map);
+                            ch["instance"] = json!("");
+                            ch["x"] = json!(tx_pos);
+                            ch["y"] = json!(ty_pos);
+                            travel_map = Some(dest_map.to_string());
+                        }
                     }
-                }
-                Ok((ch.clone(), travel_map))
-            })
-            .await
+                    Ok(travel_map)
+                })
+                .await
             {
                 send_room_msg(tx, "me", me_val);
                 if let Some(dest) = travel_map {
@@ -1985,7 +2687,7 @@ async fn handle_client_message(
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            if let Some(quests_val) = commit_character(state, account_id, tx, |ch| {
+            if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
                 if let Some(active) = ch
                     .get_mut("quests")
                     .and_then(|q| q.get_mut("active"))
@@ -1993,11 +2695,11 @@ async fn handle_client_message(
                 {
                     active.remove(&qid);
                 }
-                Ok(ch.get("quests").cloned().unwrap_or_else(|| json!({})))
+                Ok(())
             })
             .await
             {
-                send_room_msg(tx, "me", json!({"quests": quests_val, "now": now_ms}));
+                send_room_msg(tx, "me", me_val);
             }
         }
 
@@ -2083,103 +2785,6 @@ async fn handle_client_message(
             }
         }
 
-        "teleport" => {
-            let room = room_arc.read().await;
-            let cur_map = room.map_id.clone();
-            let line = room.line;
-            drop(room);
-
-            let target_map = data
-                .get("map")
-                .and_then(|v| v.as_str())
-                .unwrap_or(&cur_map)
-                .to_string();
-            if !state.maps.contains_key(&target_map) {
-                return;
-            }
-            let map_def = state.maps.get(&target_map).unwrap();
-            if map_def["instanced"].as_bool().unwrap_or(false)
-                || map_def["hidden"].as_bool().unwrap_or(false)
-            {
-                reject_action(tx, "Không thể dịch chuyển vào phụ bản.");
-                return;
-            }
-            let spawn = map_def
-                .get("spawn")
-                .and_then(|v| v.as_array())
-                .cloned()
-                .unwrap_or_else(|| vec![json!(15.0), json!(15.0)]);
-            let mut dest_x = spawn.first().and_then(Value::as_f64).unwrap_or(15.0);
-            let mut dest_y = spawn.get(1).and_then(Value::as_f64).unwrap_or(15.0);
-
-            if let Some(npc_id) = data.get("npc").and_then(|v| v.as_str()) {
-                if let Some(npcs) = map_def.get("npcs").and_then(|v| v.as_array()) {
-                    if let Some(npc_entry) = npcs
-                        .iter()
-                        .find(|n| n.get("id").and_then(|v| v.as_str()) == Some(npc_id))
-                    {
-                        dest_x = npc_entry
-                            .get("x")
-                            .and_then(|v| v.as_f64())
-                            .unwrap_or(dest_x);
-                        dest_y = npc_entry
-                            .get("y")
-                            .and_then(|v| v.as_f64())
-                            .unwrap_or(dest_y)
-                            + 1.2;
-                    }
-                }
-            }
-
-            if commit_character(state, account_id, tx, |ch| {
-                let visited = ch["visited"]
-                    .as_array()
-                    .map(|a| a.iter().any(|v| v.as_str() == Some(target_map.as_str())))
-                    .unwrap_or(false);
-                anyhow::ensure!(
-                    target_map == cur_map || visited,
-                    "Chưa khám phá bản đồ này."
-                );
-                ch["map"] = json!(target_map);
-                ch["instance"] = json!("");
-                ch["x"] = json!(dest_x);
-                ch["y"] = json!(dest_y);
-                Ok(())
-            })
-            .await
-            .is_none()
-            {
-                return;
-            }
-
-            if target_map != cur_map {
-                send_room_msg(
-                    tx,
-                    "travel",
-                    json!({"map": target_map, "instance": "", "line": line}),
-                );
-            } else {
-                let mut room = room_arc.write().await;
-                let mut pv = None;
-                if let Some(p) = room.players.get_mut(session_id) {
-                    p.x = dest_x;
-                    p.y = dest_y;
-                    pv = Some(serialize_player_entity(p));
-                }
-                if let Some(p_state) = pv {
-                    broadcast_room_packet(
-                        &room,
-                        &json!({"_op": "patch", "players": { session_id: p_state }}),
-                    );
-                }
-                send_room_msg(
-                    tx,
-                    "correct",
-                    json!({"x": dest_x, "y": dest_y, "teleport": true}),
-                );
-            }
-        }
-
         "lineList" => {
             let room = room_arc.read().await;
             let line = room.line;
@@ -2207,7 +2812,7 @@ async fn handle_client_message(
 
         "equip" => {
             let uid = data.get("uid").and_then(|v| v.as_str()).unwrap_or("");
-            if let Some(me_val) = commit_character(state, account_id, tx, |ch| {
+            if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
                 let mut found_idx = None;
                 if let Some(inv) = ch.get("inventory").and_then(|v| v.as_array()) {
                     for (i, item) in inv.iter().enumerate() {
@@ -2263,7 +2868,7 @@ async fn handle_client_message(
                     }
                     state.recalculate_character_stats(ch);
                     record_quest_event(state, ch, "equip");
-                    Ok(ch.clone())
+                    Ok(())
                 } else {
                     anyhow::bail!("Không tìm thấy trang bị.")
                 }
@@ -2276,7 +2881,7 @@ async fn handle_client_message(
 
         "unequip" => {
             let slot = data.get("slot").and_then(|v| v.as_str()).unwrap_or("");
-            if let Some(me_val) = commit_character(state, account_id, tx, |ch| {
+            if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
                 if let Some(item) = ch
                     .get_mut("equipment")
                     .and_then(|v| v.as_object_mut())
@@ -2288,7 +2893,7 @@ async fn handle_client_message(
                     }
                     state.recalculate_character_stats(ch);
                 }
-                Ok(ch.clone())
+                Ok(())
             })
             .await
             {
@@ -2310,153 +2915,205 @@ async fn handle_client_message(
             let live_hp = player.hp;
             let live_mp = player.mp;
             let live_effects = player.effects.clone();
+            let live_token = player.auth_token.clone();
             let result = state
-                .mutate_persisted(|db| {
-                    let ch = db
-                        .characters
-                        .get_mut(&account_id)
-                        .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
-                    let idx = ch["inventory"]
-                        .as_array()
-                        .and_then(|inv| inv.iter().position(|item| item["uid"] == uid))
-                        .ok_or_else(|| anyhow::anyhow!("Không tìm thấy vật phẩm."))?;
-                    let item_id = ch["inventory"][idx]["id"]
-                        .as_str()
-                        .unwrap_or("")
-                        .to_string();
-                    let def = state
-                        .items_catalog
-                        .get(&item_id)
-                        .ok_or_else(|| anyhow::anyhow!("Vật phẩm không hợp lệ."))?;
-                    let required = def["reqLevel"].as_i64().unwrap_or(0);
-                    let level = ch["realm"]
-                        .as_i64()
-                        .unwrap_or(0)
-                        .saturating_mul(9)
-                        .saturating_add(ch["layer"].as_i64().unwrap_or(1).max(1))
-                        .saturating_sub(1);
-                    anyhow::ensure!(level >= required, "Cảnh giới chưa đủ để sử dụng vật phẩm.");
-                    let hp_pct = def["use"]["hpPct"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
-                    let mp_pct = def["use"]["mpPct"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
-                    anyhow::ensure!(
-                        def["kind"].as_str() == Some("consumable")
-                            && !ch["inventory"][idx]["locked"].as_bool().unwrap_or(false),
-                        "Vật phẩm đang khóa hoặc không thể sử dụng."
-                    );
-                    let cur_qty = ch["inventory"][idx]
-                        .get("qty")
-                        .and_then(|v| v.as_i64())
-                        .unwrap_or(1);
-                    let consumed = use_n.min(cur_qty).min(999);
-                    anyhow::ensure!(consumed > 0, "Số lượng vật phẩm không hợp lệ.");
-                    let garden_used = crate::systems::companion_home::use_garden_item(
-                        ch, &item_id, consumed, now_ms,
-                    )?;
-                    let companion_used = crate::systems::companion_home::use_companion_item(
-                        state, ch, &item_id, consumed, now_ms,
-                    )?;
-                    let expected_effect = match item_id.as_str() {
-                        "tatHanhPhu" => Some("haste"),
-                        "hoThanDan" => Some("hoThan"),
-                        "lietHoaDan" => Some("lietHoa"),
-                        "tinhTamDan" => Some("tinhTam"),
-                        "hoiXuanDan" => Some("hoiXuan"),
-                        "tatPhongDan" => Some("tatPhong"),
-                        "thietCotDan" => Some("thietCot"),
-                        _ => None,
-                    };
-                    let use_effect = expected_effect
-                        .filter(|id| def["use"]["effect"]["id"].as_str() == Some(*id))
-                        .filter(|id| state.mechanics_raw["effects"][*id]["kind"] == "buff")
-                        .map(|id| (id, def["use"]["effect"].clone()));
-                    let effect_extends = use_effect.as_ref().is_some_and(|(id, _)| {
-                        state.mechanics_raw["effects"][*id]["extend"]
-                            .as_bool()
-                            .unwrap_or(false)
-                    });
-                    let consumed = if use_effect.is_some() && !effect_extends {
-                        1
-                    } else {
-                        consumed
-                    };
-                    anyhow::ensure!(
-                        garden_used
-                            || companion_used
-                            || hp_pct > 0.
-                            || mp_pct > 0.
-                            || use_effect.is_some(),
-                        "Vật phẩm này chưa hỗ trợ sử dụng."
-                    );
-                    ch["hp"] = json!(live_hp);
-                    ch["mp"] = json!(live_mp);
-                    if !companion_used {
-                        if cur_qty <= consumed {
-                            ch["inventory"].as_array_mut().unwrap().remove(idx);
-                        } else {
-                            ch["inventory"][idx]["qty"] = json!(cur_qty - consumed);
-                        }
-                    }
-
-                    let max_hp = ch["stats"]["maxHp"].as_i64().unwrap_or(249);
-                    let max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(90);
-
-                    if hp_pct > 0.0 {
-                        let cur_hp = ch.get("hp").and_then(|v| v.as_i64()).unwrap_or(max_hp);
-                        ch["hp"] = json!(cur_hp
-                            .saturating_add(
-                                (((max_hp as f64) * hp_pct).round() as i64)
-                                    .saturating_mul(consumed)
-                            )
-                            .min(max_hp));
-                    }
-                    if mp_pct > 0.0 {
-                        let cur_mp = ch.get("mp").and_then(|v| v.as_i64()).unwrap_or(max_mp);
-                        ch["mp"] = json!(cur_mp
-                            .saturating_add(
-                                (((max_mp as f64) * mp_pct).round() as i64)
-                                    .saturating_mul(consumed)
-                            )
-                            .min(max_mp));
-                    }
-
-                    let mut effects = live_effects.clone();
-                    if let Some((effect_id, mut spec)) = use_effect {
-                        let duration = spec["durationMs"].as_i64().unwrap_or(0);
-                        let effect_def = &state.mechanics_raw["effects"][effect_id];
-                        let duration = if effect_def["extend"].as_bool().unwrap_or(false) {
-                            duration.saturating_mul(consumed)
-                        } else {
-                            duration
-                        };
-                        anyhow::ensure!(duration > 0, "Thời hạn hiệu ứng không hợp lệ.");
-                        spec["durationMs"] = json!(duration);
+                .mutate_persisted_finalized(
+                    |db| {
+                        let authorized = state
+                            .active_sessions
+                            .get(&account_id)
+                            .is_some_and(|sid| sid.value() == session_id)
+                            && !live_token.is_empty()
+                            && db.accounts.values().any(|account| {
+                                account.id == account_id
+                                    && !account.banned
+                                    && account.token == live_token
+                            });
+                        let ch = db
+                            .characters
+                            .get_mut(&account_id)
+                            .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+                        let idx = ch["inventory"]
+                            .as_array()
+                            .and_then(|inv| inv.iter().position(|item| item["uid"] == uid))
+                            .ok_or_else(|| anyhow::anyhow!("Không tìm thấy vật phẩm."))?;
+                        let item_id = ch["inventory"][idx]["id"]
+                            .as_str()
+                            .unwrap_or("")
+                            .to_string();
+                        let def = state
+                            .items_catalog
+                            .get(&item_id)
+                            .ok_or_else(|| anyhow::anyhow!("Vật phẩm không hợp lệ."))?;
+                        let required = def["reqLevel"].as_i64().unwrap_or(0);
+                        let level = ch["realm"]
+                            .as_i64()
+                            .unwrap_or(0)
+                            .saturating_mul(9)
+                            .saturating_add(ch["layer"].as_i64().unwrap_or(1).max(1))
+                            .saturating_sub(1);
                         anyhow::ensure!(
-                            crate::systems::combat_effects::apply(
-                                state,
-                                &mut effects,
-                                &spec,
-                                1,
-                                max_hp,
-                                now_ms,
-                            ),
-                            "Hiệu ứng vật phẩm không hợp lệ."
+                            level >= required,
+                            "Cảnh giới chưa đủ để sử dụng vật phẩm."
                         );
-                        let serialized =
-                            crate::systems::combat_effects::serialize(&effects, now_ms);
-                        ch["effects"] = json!(serialized
-                            .as_object()
-                            .map(|effects| effects.values().cloned().collect::<Vec<_>>())
-                            .unwrap_or_default());
-                    }
+                        let hp_pct = def["use"]["hpPct"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
+                        let mp_pct = def["use"]["mpPct"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
+                        anyhow::ensure!(
+                            def["kind"].as_str() == Some("consumable")
+                                && !ch["inventory"][idx]["locked"].as_bool().unwrap_or(false),
+                            "Vật phẩm đang khóa hoặc không thể sử dụng."
+                        );
+                        let cur_qty = ch["inventory"][idx]
+                            .get("qty")
+                            .and_then(|v| v.as_i64())
+                            .unwrap_or(1);
+                        let consumed = use_n.min(cur_qty).min(999);
+                        anyhow::ensure!(consumed > 0, "Số lượng vật phẩm không hợp lệ.");
+                        let new_action = matches!(
+                            item_id.as_str(),
+                            "tayTuyDan"
+                                | "tayKinhDan"
+                                | "tinhNghiepDan"
+                                | "linhThachLenh"
+                                | "amDuongDan"
+                                | "nuNhiHong"
+                        ) || def["use"]["title"].is_string()
+                            || item_id.starts_with("theTuLuyen")
+                            || item_id.starts_with("theUyThac")
+                            || item_id.starts_with("thePhucDuyen")
+                            || item_id.starts_with("theSanBoss")
+                            || item_id.starts_with("theBachYeu");
+                        if new_action {
+                            anyhow::ensure!(authorized, "Phiên đăng nhập đã hết hiệu lực.");
+                            anyhow::ensure!(
+                                data.get("n").is_none_or(|v| v
+                                    .as_i64()
+                                    .is_some_and(|n| (1..=999).contains(&n))),
+                                "Số lượng vật phẩm không hợp lệ."
+                            );
+                        }
+                        ch["hp"] = json!(live_hp);
+                        ch["mp"] = json!(live_mp);
+                        let action = crate::systems::consumables::apply(state, ch, def, consumed)?;
+                        let identity = crate::systems::consumables_identity::apply(
+                            ch,
+                            def,
+                            &state.mechanics_raw,
+                            consumed,
+                            now_ms,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                        let garden_used = crate::systems::companion_home::use_garden_item(
+                            ch, &item_id, consumed, now_ms,
+                        )?;
+                        let companion_used = crate::systems::companion_home::use_companion_item(
+                            state, ch, &item_id, consumed, now_ms,
+                        )?;
+                        let expected_effect = crate::systems::item_buffs::effect_id(&item_id);
+                        let use_effect = expected_effect
+                            .filter(|id| def["use"]["effect"]["id"].as_str() == Some(*id))
+                            .filter(|id| state.mechanics_raw["effects"][*id]["kind"] == "buff")
+                            .map(|id| (id, def["use"]["effect"].clone()));
+                        let effect_extends = use_effect.as_ref().is_some_and(|(id, _)| {
+                            state.mechanics_raw["effects"][*id]["extend"]
+                                .as_bool()
+                                .unwrap_or(false)
+                        });
+                        let consumed = if let Some(action) = action.as_ref() {
+                            action.consumed
+                        } else if let Some(identity) = identity.as_ref() {
+                            identity.consumed
+                        } else if use_effect.is_some() && !effect_extends {
+                            1
+                        } else {
+                            consumed
+                        };
+                        anyhow::ensure!(
+                            garden_used
+                                || companion_used
+                                || action.is_some()
+                                || identity.is_some()
+                                || hp_pct > 0.
+                                || mp_pct > 0.
+                                || use_effect.is_some(),
+                            "Vật phẩm này chưa hỗ trợ sử dụng."
+                        );
+                        ch["hp"] = json!(live_hp);
+                        ch["mp"] = json!(live_mp);
+                        if !companion_used {
+                            if cur_qty <= consumed {
+                                ch["inventory"].as_array_mut().unwrap().remove(idx);
+                            } else {
+                                ch["inventory"][idx]["qty"] = json!(cur_qty - consumed);
+                            }
+                        }
 
-                    if garden_used || companion_used {
-                        state.recalculate_character_stats(ch);
-                    }
-                    Ok((ch.clone(), garden_used, effects))
-                })
+                        let max_hp = ch["stats"]["maxHp"].as_i64().unwrap_or(249);
+                        let max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(90);
+
+                        if hp_pct > 0.0 {
+                            let cur_hp = ch.get("hp").and_then(|v| v.as_i64()).unwrap_or(max_hp);
+                            ch["hp"] = json!(cur_hp
+                                .saturating_add(
+                                    (((max_hp as f64) * hp_pct).round() as i64)
+                                        .saturating_mul(consumed)
+                                )
+                                .min(max_hp));
+                        }
+                        if mp_pct > 0.0 {
+                            let cur_mp = ch.get("mp").and_then(|v| v.as_i64()).unwrap_or(max_mp);
+                            ch["mp"] = json!(cur_mp
+                                .saturating_add(
+                                    (((max_mp as f64) * mp_pct).round() as i64)
+                                        .saturating_mul(consumed)
+                                )
+                                .min(max_mp));
+                        }
+
+                        let mut effects = live_effects.clone();
+                        if let Some((effect_id, mut spec)) = use_effect {
+                            let duration = spec["durationMs"].as_i64().unwrap_or(0);
+                            let effect_def = &state.mechanics_raw["effects"][effect_id];
+                            let duration = if effect_def["extend"].as_bool().unwrap_or(false) {
+                                duration.saturating_mul(consumed)
+                            } else {
+                                duration
+                            };
+                            anyhow::ensure!(duration > 0, "Thời hạn hiệu ứng không hợp lệ.");
+                            spec["durationMs"] = json!(duration);
+                            anyhow::ensure!(
+                                crate::systems::combat_effects::apply(
+                                    state,
+                                    &mut effects,
+                                    &spec,
+                                    1,
+                                    max_hp,
+                                    now_ms,
+                                ),
+                                "Hiệu ứng vật phẩm không hợp lệ."
+                            );
+                            let serialized =
+                                crate::systems::combat_effects::serialize(&effects, now_ms);
+                            ch["effects"] = json!(serialized
+                                .as_object()
+                                .map(|effects| effects.values().cloned().collect::<Vec<_>>())
+                                .unwrap_or_default());
+                        }
+
+                        if garden_used
+                            || companion_used
+                            || action.is_some_and(|a| a.recalculate)
+                            || identity.is_some_and(|i| i.identity_changed)
+                        {
+                            state.recalculate_character_stats(ch);
+                        }
+                        Ok((Value::Null, garden_used, effects, new_action))
+                    },
+                    |db, (ch, _, _, _)| *ch = db.characters[&account_id].clone(),
+                )
                 .await;
             match result {
-                Ok((me_val, garden_used, effects)) => {
+                Ok((me_val, garden_used, effects, new_action)) => {
                     if let Some(p) = room.players.get_mut(session_id) {
                         p.hp = me_val["hp"].as_i64().unwrap_or(p.hp);
                         p.mp = me_val["mp"].as_i64().unwrap_or(p.mp);
@@ -2469,6 +3126,9 @@ async fn handle_client_message(
                         p.hp = p.hp.clamp(0, p.max_hp);
                         p.max_mp = me_val["stats"]["maxMp"].as_i64().unwrap_or(p.max_mp);
                         p.effects = effects;
+                        if new_action {
+                            crate::systems::consumables::sync_identity(state, &me_val, p, now_ms);
+                        }
                         let patch = serialize_player_entity(p);
                         broadcast_room_packet(
                             &room,
@@ -2492,7 +3152,7 @@ async fn handle_client_message(
         }
 
         "sortBag" => {
-            if let Some(inv_val) = commit_character(state, account_id, tx, |ch| {
+            if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
                 if let Some(inv) = ch.get_mut("inventory").and_then(|v| v.as_array_mut()) {
                     inv.sort_by(|a, b| {
                         let ida = a.get("id").and_then(|v| v.as_str()).unwrap_or("");
@@ -2500,11 +3160,11 @@ async fn handle_client_message(
                         ida.cmp(idb)
                     });
                 }
-                Ok(ch.get("inventory").cloned().unwrap_or_else(|| json!([])))
+                Ok(())
             })
             .await
             {
-                send_room_msg(tx, "me", json!({"inventory": inv_val, "now": now_ms}));
+                send_room_msg(tx, "me", me_val);
             }
         }
 
@@ -2512,11 +3172,14 @@ async fn handle_client_message(
             let key = data.get("key").and_then(|v| v.as_str()).unwrap_or("");
             let n = data.get("n").and_then(|v| v.as_i64()).unwrap_or(1).max(1);
             if ["canCot", "lucDao", "thanPhap", "linhThuc"].contains(&key) {
-                if let Some(me_val) = commit_character(state, account_id, tx, |ch| {
-                    let avail = ch.get("attrPoints").and_then(|v| v.as_i64()).unwrap_or(0);
-                    let spend = n.min(avail);
+                if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
+                    let free = ch["attrFree"].as_i64().unwrap_or(0).max(0);
+                    let avail = ch["attrPoints"].as_i64().unwrap_or(0).max(0);
+                    let spend = n.min(free.saturating_add(avail));
                     if spend > 0 {
-                        ch["attrPoints"] = json!(avail - spend);
+                        let free_spend = spend.min(free);
+                        ch["attrFree"] = json!(free - free_spend);
+                        ch["attrPoints"] = json!(avail - (spend - free_spend));
                         let cur = ch
                             .get("attrs")
                             .and_then(|a| a.get(key))
@@ -2528,7 +3191,7 @@ async fn handle_client_message(
                         record_quest_event(state, ch, "attr");
                         state.recalculate_character_stats(ch);
                     }
-                    Ok(ch.clone())
+                    Ok(())
                 })
                 .await
                 {
@@ -2541,7 +3204,7 @@ async fn handle_client_message(
             let skill_id = data.get("id").and_then(|v| v.as_str()).unwrap_or("");
             let n = data.get("n").and_then(|v| v.as_i64()).unwrap_or(1).max(1);
             if !skill_id.is_empty() {
-                if let Some(me_val) = commit_character(state, account_id, tx, |ch| {
+                if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
                     learn_skill(state, ch, skill_id, n).map_err(anyhow::Error::msg)?;
                     record_quest_event(state, ch, "skill");
 
@@ -2569,7 +3232,7 @@ async fn handle_client_message(
                     }
 
                     state.recalculate_character_stats(ch);
-                    Ok(ch.clone())
+                    Ok(())
                 })
                 .await
                 {
@@ -2646,9 +3309,9 @@ async fn handle_client_message(
                 .unwrap_or("");
             let qty = data.get("qty").and_then(|v| v.as_i64()).unwrap_or(1).max(1);
             if !item_id.is_empty() {
-                if let Some(me_val) = commit_character(state, account_id, tx, |ch| {
+                if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
                     purchase_npc_item(state, ch, npc, item_id, qty).map_err(anyhow::Error::msg)?;
-                    Ok(ch.clone())
+                    Ok(())
                 })
                 .await
                 {
@@ -2693,7 +3356,7 @@ async fn handle_client_message(
                 .map(str::to_string)
                 .collect();
             let mutation = state
-                .mutate_persisted(|db| -> anyhow::Result<Option<Value>> {
+                .mutate_persisted_finalized(|db| -> anyhow::Result<Option<Value>> {
                     let Some(ch) = db.characters.get_mut(&account_id) else {
                         return Ok(None);
                     };
@@ -2707,6 +3370,7 @@ async fn handle_client_message(
                     } else {
                         let mut items_to_give = Vec::new();
                         let mut currency_to_give = (0_i64, 0_i64, 0_i64, 0_i64);
+                        let mut tu_vi_to_give = 0_i64;
                         if let Some(mails) = ch.get_mut("mail").and_then(|v| v.as_array_mut()) {
                             for m in mails.iter_mut() {
                                 let mid = m.get("id").and_then(|v| v.as_str()).unwrap_or("");
@@ -2718,6 +3382,14 @@ async fn handle_client_message(
                                     .map(|end| end > now_ms)
                                     .unwrap_or(true);
                                 if !claimed && unexpired && (claim_all || mid == target_id) {
+                                    if let Some(value) = m.get("tuVi") {
+                                        let amount = value.as_i64().filter(|amount| {
+                                            (0..=9_007_199_254_740_991).contains(amount)
+                                        }).ok_or_else(|| anyhow::anyhow!("Tu vi trong thư không hợp lệ."))?;
+                                        tu_vi_to_give = tu_vi_to_give.checked_add(amount)
+                                            .filter(|sum| *sum <= 9_007_199_254_740_991)
+                                            .ok_or_else(|| anyhow::anyhow!("Tu vi trong thư vượt giới hạn."))?;
+                                    }
                                     m["claimed"] = json!(true);
                                     if let Some(arr) = m.get("items").and_then(|v| v.as_array()) {
                                         for it in arr {
@@ -2727,7 +3399,25 @@ async fn handle_client_message(
                                                     .get("qty")
                                                     .and_then(|v| v.as_i64())
                                                     .unwrap_or(1);
-                                                items_to_give.push((id.to_string(), qty));
+                                                let bound = match it.get("bound") {
+                                                    None => true,
+                                                    Some(value) => value.as_bool().ok_or_else(|| {
+                                                        anyhow::anyhow!("Trạng thái khóa vật phẩm trong thư không hợp lệ.")
+                                                    })?,
+                                                };
+                                                let mut attachment = it.clone();
+                                                attachment["id"] = json!(id);
+                                                attachment["qty"] = json!(qty);
+                                                attachment["bound"] = json!(bound);
+                                                if state.items_catalog.get(id).is_some_and(|def| def["kind"] == "gear") {
+                                                    if attachment.get("q").is_none() {
+                                                        attachment["q"] = json!(0);
+                                                    }
+                                                    if attachment.get("plus").is_none() {
+                                                        attachment["plus"] = json!(0);
+                                                    }
+                                                }
+                                                items_to_give.push(attachment);
                                             }
                                             currency_to_give.0 = currency_to_give
                                                 .0
@@ -2790,8 +3480,17 @@ async fn handle_client_message(
                                 }
                             }
                         }
-                        for (id, qty) in items_to_give {
-                            add_item_to_inventory(state, ch, &id, qty, true);
+                        for item in items_to_give {
+                            crate::systems::inventory_smith::insert_owned_item(state, ch, item)
+                                .map_err(anyhow::Error::msg)?;
+                        }
+                        if tu_vi_to_give > 0 {
+                            ch["tuVi"] = json!(ch["tuVi"].as_i64().unwrap_or(0).max(0)
+                                .checked_add(tu_vi_to_give)
+                                .filter(|sum| *sum <= 9_007_199_254_740_991)
+                                .ok_or_else(|| anyhow::anyhow!("Tu vi vượt giới hạn."))?);
+                            check_auto_layer_up(state, ch);
+                            state.recalculate_character_stats(ch);
                         }
                         if currency_to_give.0 > 0 {
                             ch["linhThach"] = json!(ch["linhThach"]
@@ -2826,7 +3525,9 @@ async fn handle_client_message(
                             }
                         }
                     }
-                    Ok(Some(ch.clone()))
+                    Ok(Some(Value::Null))
+                }, |db, snapshot| {
+                    if snapshot.is_some() { *snapshot = db.characters.get(&account_id).cloned(); }
                 })
                 .await;
             match mutation {
@@ -2858,66 +3559,75 @@ async fn handle_client_message(
                 .trim()
                 .to_uppercase();
             let result = state
-                .mutate_persisted(|db| {
-                    let gc = db
-                        .giftcodes
-                        .get(&code)
-                        .cloned()
-                        .ok_or_else(|| anyhow::anyhow!("GIFT_NOT_FOUND"))?;
-                    anyhow::ensure!(
-                        !gc.used_by.contains(&account_id)
-                            && (gc.max_uses < 0 || (gc.used_by.len() as i64) < gc.max_uses),
-                        "GIFT_ALREADY_USED"
-                    );
-                    anyhow::ensure!(
-                        gc.linh_thach >= 0
-                            && gc.ngoc >= 0
-                            && gc.items.iter().all(|item| {
-                                item["id"]
-                                    .as_str()
-                                    .is_some_and(|id| state.items_catalog.contains_key(id))
-                                    && item["qty"]
-                                        .as_i64()
-                                        .is_some_and(|qty| (1..=10_000).contains(&qty))
-                            }),
-                        "INVALID_GIFT"
-                    );
-                    let ch = db
-                        .characters
-                        .get_mut(&account_id)
-                        .ok_or_else(|| anyhow::anyhow!("NO_CHARACTER"))?;
-                    let lt = ch["linhThach"]
-                        .as_i64()
-                        .unwrap_or(0)
-                        .checked_add(gc.linh_thach)
-                        .ok_or_else(|| anyhow::anyhow!("INVALID_GIFT"))?;
-                    let ngoc = ch["wallet"]["ngoc"]
-                        .as_i64()
-                        .unwrap_or(0)
-                        .checked_add(gc.ngoc)
-                        .ok_or_else(|| anyhow::anyhow!("INVALID_GIFT"))?;
-                    ch["linhThach"] = json!(lt);
-                    if !ch["wallet"].is_object() {
-                        ch["wallet"] = json!({});
-                    }
-                    ch["wallet"]["ngoc"] = json!(ngoc);
-                    for item in &gc.items {
-                        add_item_to_inventory(
-                            state,
-                            ch,
-                            item["id"].as_str().unwrap(),
-                            item["qty"].as_i64().unwrap(),
-                            true,
+                .mutate_persisted_finalized(
+                    |db| {
+                        let gc = db
+                            .giftcodes
+                            .get(&code)
+                            .cloned()
+                            .ok_or_else(|| anyhow::anyhow!("GIFT_NOT_FOUND"))?;
+                        anyhow::ensure!(
+                            !gc.used_by.contains(&account_id)
+                                && (gc.max_uses < 0 || (gc.used_by.len() as i64) < gc.max_uses),
+                            "GIFT_ALREADY_USED"
                         );
-                    }
-                    let updated = ch.clone();
-                    db.giftcodes
-                        .get_mut(&code)
-                        .unwrap()
-                        .used_by
-                        .push(account_id);
-                    Ok(updated)
-                })
+                        anyhow::ensure!(
+                            gc.linh_thach >= 0
+                                && gc.ngoc >= 0
+                                && gc.items.iter().all(|item| {
+                                    item["id"]
+                                        .as_str()
+                                        .is_some_and(|id| state.items_catalog.contains_key(id))
+                                        && item["qty"]
+                                            .as_i64()
+                                            .is_some_and(|qty| (1..=10_000).contains(&qty))
+                                }),
+                            "INVALID_GIFT"
+                        );
+                        let ch = db
+                            .characters
+                            .get_mut(&account_id)
+                            .ok_or_else(|| anyhow::anyhow!("NO_CHARACTER"))?;
+                        let lt = ch["linhThach"]
+                            .as_i64()
+                            .unwrap_or(0)
+                            .checked_add(gc.linh_thach)
+                            .ok_or_else(|| anyhow::anyhow!("INVALID_GIFT"))?;
+                        let ngoc = ch["wallet"]["ngoc"]
+                            .as_i64()
+                            .unwrap_or(0)
+                            .checked_add(gc.ngoc)
+                            .ok_or_else(|| anyhow::anyhow!("INVALID_GIFT"))?;
+                        ch["linhThach"] = json!(lt);
+                        if !ch["wallet"].is_object() {
+                            ch["wallet"] = json!({});
+                        }
+                        ch["wallet"]["ngoc"] = json!(ngoc);
+                        for item in &gc.items {
+                            add_item_to_inventory(
+                                state,
+                                ch,
+                                item["id"].as_str().unwrap(),
+                                item["qty"].as_i64().unwrap(),
+                                true,
+                            )
+                            .map_err(|error| {
+                                if error == "Túi đồ đã đầy." {
+                                    anyhow::anyhow!("INVENTORY_FULL")
+                                } else {
+                                    anyhow::anyhow!("INVALID_GIFT")
+                                }
+                            })?;
+                        }
+                        db.giftcodes
+                            .get_mut(&code)
+                            .unwrap()
+                            .used_by
+                            .push(account_id);
+                        Ok(Value::Null)
+                    },
+                    |db, ch| *ch = db.characters[&account_id].clone(),
+                )
                 .await;
             match result {
                 Ok(me_val) => {
@@ -2929,6 +3639,7 @@ async fn handle_client_message(
                     "GIFT_NOT_FOUND" => "Mã quà tặng không tồn tại hoặc đã hết hạn.",
                     "GIFT_ALREADY_USED" => "Mã quà tặng đã dùng hoặc đã hết lượt.",
                     "INVALID_GIFT" => "Cấu hình phần thưởng giftcode không hợp lệ. Vui lòng liên hệ quản trị viên.",
+                    "INVENTORY_FULL" => "Túi đồ đã đầy. Hãy để trống chỗ trước khi nhận giftcode.",
                     "NO_CHARACTER" => "Không tìm thấy nhân vật.",
                     _ => "Chưa lưu được phần thưởng giftcode. Vui lòng thử lại; lượt nhận chưa bị trừ.",
                 }),
@@ -2976,68 +3687,11 @@ async fn handle_client_message(
         }
 
         "rank" => {
-            let kind = data.get("kind").and_then(|v| v.as_str()).unwrap_or("power");
-            let sect_filter = data.get("sect").and_then(Value::as_str);
             let db = state.db.read().await;
-            let supported = matches!(kind, "power" | "realm" | "sect");
-            let mut entries: Vec<(u64, Value, i64, i64)> = Vec::new();
-            if supported {
-                for (account, ch) in &db.characters {
-                    let sect = ch.get("sect").and_then(Value::as_str).unwrap_or("thaiHu");
-                    if kind == "sect" && sect_filter.is_some_and(|wanted| wanted != sect) {
-                        continue;
-                    }
-                    let realm = ch.get("realm").and_then(Value::as_i64).unwrap_or(0);
-                    let layer = ch.get("layer").and_then(Value::as_i64).unwrap_or(1);
-                    let power = ch.get("power").and_then(Value::as_i64).unwrap_or(0);
-                    let value = if kind == "realm" {
-                        realm.saturating_mul(10).saturating_add(layer.clamp(1, 9))
-                    } else {
-                        power
-                    };
-                    entries.push((
-                        *account,
-                        ch.clone(),
-                        value,
-                        ch.get("tuVi").and_then(Value::as_i64).unwrap_or(0),
-                    ));
-                }
-            }
-            entries.sort_by(|a, b| {
-                b.2.cmp(&a.2)
-                    .then_with(|| {
-                        if kind == "realm" {
-                            b.3.cmp(&a.3)
-                        } else {
-                            std::cmp::Ordering::Equal
-                        }
-                    })
-                    .then_with(|| a.0.cmp(&b.0))
-            });
-            let mut rows = Vec::with_capacity(entries.len());
-            let mut mine = None;
-            for (index, (account, ch, value, fine)) in entries.iter().enumerate() {
-                let row = json!({
-                    "rank": index + 1,
-                    "name": ch.get("name").and_then(Value::as_str).unwrap_or("Đạo Hữu"),
-                    "sect": ch.get("sect").and_then(Value::as_str).unwrap_or("thaiHu"),
-                    "realm": ch.get("realm").and_then(Value::as_i64).unwrap_or(0),
-                    "layer": ch.get("layer").and_then(Value::as_i64).unwrap_or(1),
-                    "power": ch.get("power").and_then(Value::as_i64).unwrap_or(0),
-                    "value": value,
-                    "fine": fine,
-                    "dq": 0
-                });
-                if *account == account_id {
-                    mine = Some(json!({"pos": index + 1, "value": value, "fine": fine, "dq": 0}));
-                }
-                rows.push(row);
-            }
-            let total = rows.len();
             send_room_msg(
                 tx,
                 "rank",
-                json!({"kind": kind, "sect": sect_filter, "x": false, "open": supported, "rows": rows, "total": total, "me": mine}),
+                crate::systems::rankings::view(state, &db, account_id, &data, now_ms),
             );
         }
 
@@ -3117,7 +3771,7 @@ async fn sync_room_character_stats(
     send_room_msg(
         &p.tx,
         "me",
-        json!({"hp":p.hp,"mp":p.mp,"stats":ch["stats"],"realm":p.realm,"layer":p.layer,"now":Utc::now().timestamp_millis()}),
+        json!({"hp":p.hp,"mp":p.mp,"stats":ch["stats"],"realm":p.realm,"layer":p.layer,"quests":ch["quests"],"now":Utc::now().timestamp_millis()}),
     );
     if old != (p.hp, p.mp, p.max_hp, p.max_mp, p.realm, p.layer) {
         let patch = serialize_player_entity(p);
@@ -3193,6 +3847,7 @@ fn summon_monsters(
                 .unwrap_or_default();
             m.triggered_phases.clear();
             m.ability_cooldowns.clear();
+            m.damage_contributors.clear();
             m.pending_telegraph = None;
             m.enraged = false;
             m.action.clear();
@@ -3311,6 +3966,255 @@ pub const PLAYER_RESPAWN_MS: i64 = 5_000;
 mod tests {
     use super::*;
 
+    #[test]
+    fn festival_private_state_is_removed_from_public_character_without_mutating_save() {
+        let saved = json!({
+            "name":"public-player", "level":54,
+            "svFestival":{"seed":782,"board":[0,1,0],"pending":{"answer":2}},
+            "svFestivalReceipts":{"13":{"board":[0,1,0]}},
+            "svFestivalLastInput":{"rid":13,"seed":782},
+            "inventory":{"items":{"menhTinh":2}}
+        });
+        let public = character_for_client(saved.clone());
+        assert_eq!(public["name"], "public-player");
+        assert_eq!(public["inventory"], saved["inventory"]);
+        for key in ["svFestival", "svFestivalReceipts", "svFestivalLastInput"] {
+            assert!(
+                public.get(key).is_none(),
+                "{key} leaked into public character"
+            );
+            assert!(saved.get(key).is_some(), "durable {key} was removed");
+        }
+    }
+
+    #[test]
+    fn every_me_packet_uses_public_character_projection() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        send_room_msg(
+            &tx,
+            "me",
+            json!({"level":54,"svFestival":{"seed":1},
+            "svFestivalReceipts":["secret"],"svFestivalLastInput":{"board":[2]}}),
+        );
+        let packet: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(packet["type"], "me");
+        assert_eq!(packet["data"], json!({"level":54}));
+        send_room_msg(&tx, "festival", json!({"op":"open","session":"public-id"}));
+        let event: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(event["data"], json!({"op":"open","session":"public-id"}));
+    }
+
+    #[test]
+    fn socket_admission_limit_rejects_bad_configuration() {
+        assert_eq!(parse_connection_limit(None).unwrap(), 512);
+        for limit in [1, 25, 10_000] {
+            assert_eq!(
+                parse_connection_limit(Some(&limit.to_string())).unwrap(),
+                limit
+            );
+        }
+        for raw in ["", "0", "-1", "10001", "many", "1.5"] {
+            assert!(parse_connection_limit(Some(raw)).is_err(), "{raw}");
+        }
+    }
+
+    #[test]
+    fn production_requires_an_explicit_connection_ceiling_but_local_modes_keep_defaults() {
+        assert_eq!(connection_limit_for(None, None).unwrap(), 512);
+        assert_eq!(connection_limit_for(Some("test"), None).unwrap(), 512);
+        assert!(connection_limit_for(Some("production"), None).is_err());
+        assert!(connection_limit_for(Some("staging"), None).is_err());
+        assert_eq!(
+            connection_limit_for(Some("production"), Some("25")).unwrap(),
+            25
+        );
+    }
+
+    #[test]
+    fn progression_tick_is_bounded_to_its_one_second_cadence() {
+        let mut last = 10_000;
+        assert!(!progression_tick_due(&mut last, 10_999));
+        assert_eq!(last, 10_000);
+        assert!(progression_tick_due(&mut last, 11_000));
+        assert_eq!(last, 11_000);
+        assert!(!progression_tick_due(&mut last, 11_500));
+        assert!(!progression_tick_due(&mut last, 10_000));
+        assert!(progression_tick_due(&mut last, 12_000));
+    }
+
+    #[tokio::test]
+    async fn fast_world_progression_preserves_pet_attack_deadline() {
+        let (state, room, _tx, _rx) = fixture().await;
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        let (x, y) = {
+            let player = &room.players["test"];
+            (player.x, player.y)
+        };
+        let mut monster = room.monsters.values().next().unwrap().clone();
+        monster.id = "cadence-target".into();
+        monster.x = x + 1.0;
+        monster.y = y;
+        monster.hp = monster.max_hp.max(1);
+        room.monsters.clear();
+        room.monsters.insert(monster.id.clone(), monster);
+        let ch = db.characters.get_mut(&1).unwrap();
+        ch["map"] = json!(room.map_id);
+        ch["instance"] = json!("");
+        ch["pets"] = json!({"list":[{"uid":"cadence-pet","sp":"ngocTho","lv":1,
+            "apt":1,"star":0,"skills":[],"skillLv":{}}],"out":"cadence-pet"});
+        ch["svAlly"] = Value::Null;
+        let start = 100_000;
+        tick_fast_world_progression(&state, &mut room, &mut db, start, false);
+        assert_eq!(room.skill_pulses.len(), 1);
+        assert_eq!(db.characters[&1]["svPetAt"], start + 1500);
+        room.skill_pulses.clear();
+        let mut next_attack = None;
+        for offset in (80..=1600).step_by(80) {
+            tick_fast_world_progression(&state, &mut room, &mut db, start + offset, false);
+            if !room.skill_pulses.is_empty() {
+                next_attack = Some(offset);
+                break;
+            }
+        }
+        assert_eq!(
+            next_attack,
+            Some(1520),
+            "1500ms attacks retain the 80ms combat cadence"
+        );
+    }
+
+    #[tokio::test]
+    async fn fast_world_progression_preserves_thunder_hit_deadline() {
+        let (state, room, _tx, _rx) = fixture().await;
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        let start = 100_000;
+        let ch = db.characters.get_mut(&1).unwrap();
+        ch["map"] = json!(room.map_id);
+        ch["pets"] = Value::Null;
+        ch["svAlly"] = Value::Null;
+        ch["trial"] = json!({"lk":true,"k":0,"map":room.map_id,
+            "lastTick":start,"ends":start+60_000,"next":start});
+        {
+            let player = room.players.get_mut("test").unwrap();
+            player.hp = 1000;
+            player.max_hp = 1000;
+        }
+        tick_fast_world_progression(&state, &mut room, &mut db, start, false);
+        assert_eq!(db.characters[&1]["trial"]["hitAt"], start + 1300);
+        let mut first_hit = None;
+        for offset in (80..=1440).step_by(80) {
+            tick_fast_world_progression(&state, &mut room, &mut db, start + offset, false);
+            if room.players["test"].hp < 1000 {
+                first_hit = Some(offset);
+                break;
+            }
+        }
+        assert_eq!(
+            first_hit,
+            Some(1360),
+            "1300ms telegraphs retain the 80ms combat cadence"
+        );
+        assert_eq!(room.players["test"].hp, 720);
+    }
+
+    #[test]
+    fn fast_world_sword_reacts_to_combat_and_remount_deadlines() {
+        let state = crate::state::test_support::state();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut player = crate::state::test_support::player(1, tx);
+        let mut ch = state.initial_char_template.clone();
+        let start = Utc::now().timestamp_millis();
+        ch["sword"] = json!({"lv":10,"skin":"thanhPhong","off":false});
+        ch["hp"] = json!(player.hp);
+        ch["lastCombatAt"] = json!(start - 6000);
+        ch["lastHurtAt"] = json!(start - 6000);
+        state.recalculate_character_stats(&mut ch);
+        let mounted_speed = ch["stats"]["speed"].as_f64().unwrap();
+        assert!(crate::systems::companion_home::sword_runtime::tick(
+            &state,
+            &mut ch,
+            &mut player,
+            start,
+        )
+        .is_some());
+        assert_eq!(player.ride, "thanhPhong");
+        ch["lastHurtAt"] = json!(start);
+        let patch = crate::systems::companion_home::sword_runtime::tick(
+            &state,
+            &mut ch,
+            &mut player,
+            start + 80,
+        )
+        .expect("damage dismounts on the next combat tick");
+        assert_eq!(patch["ride"], "");
+        assert!(player.ride.is_empty());
+        assert!(ch["stats"]["speed"].as_f64().unwrap() < mounted_speed);
+        crate::systems::companion_home::sword_runtime::tick(
+            &state,
+            &mut ch,
+            &mut player,
+            start + 4960,
+        );
+        assert!(player.ride.is_empty());
+        crate::systems::companion_home::sword_runtime::tick(
+            &state,
+            &mut ch,
+            &mut player,
+            start + 5040,
+        );
+        assert_eq!(player.ride, "thanhPhong");
+    }
+
+    #[tokio::test]
+    async fn socket_admission_releases_capacity_when_connection_ends() {
+        let pool = Arc::new(Semaphore::new(1));
+        let permit = pool.clone().try_acquire_owned().unwrap();
+        assert!(pool.clone().try_acquire_owned().is_err());
+        drop(permit);
+        assert!(pool.try_acquire_owned().is_ok());
+    }
+
+    #[tokio::test]
+    async fn socket_writer_preserves_packet_order_and_flushes_on_close() {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let (sink, mut delivered) = futures::channel::mpsc::unbounded::<Message>();
+        let writer = tokio::spawn(write_socket_messages(sink, rx));
+        for packet in ["first", "second", "third"] {
+            tx.send(packet.to_owned()).unwrap();
+        }
+        drop(tx);
+        let mut packets = Vec::new();
+        while let Some(Message::Text(packet)) = delivered.next().await {
+            packets.push(packet);
+        }
+        writer.await.unwrap();
+        assert_eq!(packets, ["first", "second", "third"]);
+    }
+
+    #[tokio::test]
+    async fn socket_writer_disconnects_backlogged_peer_while_network_send_is_stalled() {
+        for (messages, packet_bytes) in [
+            (MAX_SOCKET_PENDING_MESSAGES + 2, 1),
+            (3, MAX_SOCKET_PENDING_BYTES / 2 + 1),
+        ] {
+            let (tx, rx) = mpsc::unbounded_channel();
+            let sink = Box::pin(futures::sink::unfold((), |(), _: Message| {
+                std::future::pending::<Result<(), std::convert::Infallible>>()
+            }));
+            let writer = tokio::spawn(write_socket_messages(sink, rx));
+            for _ in 0..messages {
+                tx.send("x".repeat(packet_bytes)).unwrap();
+            }
+            tokio::time::timeout(std::time::Duration::from_secs(1), writer)
+                .await
+                .expect("backlog is observed without waiting for the five-second send timeout")
+                .unwrap();
+            assert!(tx.is_closed());
+        }
+    }
+
     async fn fixture() -> (
         Arc<AppState>,
         Arc<RwLock<MapRoom>>,
@@ -3350,6 +4254,292 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn grow_bench_client_route_remains_read_only_for_a_dead_player() {
+        let (state, room, tx, mut rx) = fixture().await;
+        state.db.write().await.characters.get_mut(&1).unwrap()["lastSeen"] =
+            json!(Utc::now().timestamp_millis());
+        room.write().await.players.get_mut("test").unwrap().hp = 0;
+        let before_db = state.db.read().await.clone();
+        let before_room = serialize_room_state(&*room.read().await);
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "growBench",
+            json!({"realm":99,"n":999999,"total":[1,1,1]}),
+        )
+        .await;
+        let response: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(response["type"], "growBench");
+        assert_eq!(response["data"]["realm"], before_db.characters[&1]["realm"]);
+        assert_eq!(response["data"]["n"], 1);
+        assert!(rx.try_recv().is_err());
+        assert_eq!(*state.db.read().await, before_db);
+        assert_eq!(serialize_room_state(&*room.read().await), before_room);
+        assert!(!state.data_dir.join("runtime_db.json").exists());
+    }
+
+    #[tokio::test]
+    async fn auto_walk_delta_keeps_same_tick_combat_fields_and_omits_cosmetics() {
+        let (_state, room, _tx, _rx) = fixture().await;
+        let mut player = room.read().await.players["test"].clone();
+        player.x += 0.368;
+        player.y += 0.125;
+        let mut patches = serde_json::Map::new();
+        patch_player_position(&mut patches, "test", &player);
+        assert_eq!(patches["test"], json!({"x":player.x,"y":player.y}));
+        assert!(
+            patches["test"].to_string().len()
+                < serialize_player_entity(&player).to_string().len() / 5
+        );
+
+        let combat = json!({"hp":17,"action":"hurt","effects":{"shield":{"until":5000}}});
+        patches.insert("test".into(), combat.clone());
+        patch_player_position(&mut patches, "test", &player);
+        for key in ["hp", "action", "effects"] {
+            assert_eq!(patches["test"][key], combat[key]);
+        }
+        assert_eq!(patches["test"]["x"], player.x);
+        assert_eq!(patches["test"]["y"], player.y);
+        assert_eq!(patches["test"].as_object().unwrap().len(), 5);
+    }
+
+    async fn auto_target_fixture() -> (
+        Arc<AppState>,
+        Arc<RwLock<MapRoom>>,
+        std::collections::HashMap<u64, Value>,
+    ) {
+        let (state, room, tx, _rx) = fixture().await;
+        let mut characters = std::collections::HashMap::new();
+        {
+            let mut room = room.write().await;
+            room.map_id = state
+                .maps
+                .iter()
+                .filter(|(id, map)| {
+                    !id.starts_with("giaVien")
+                        && id.as_str() != "tongMonDia"
+                        && id.as_str() != crate::systems::arena::MAP
+                        && !guild_events::is_event_map(id)
+                        && map["peace"] != true
+                        && map["safe"] != true
+                })
+                .map(|(id, _)| id)
+                .min()
+                .expect("ordinary public combat map")
+                .clone();
+            assert!(!crate::systems::pvp::protected_map(&state, &room));
+            for (id, sid, x) in [
+                (1, "test", 0.0),
+                (2, "near", 2.0),
+                (3, "far", 10.0),
+                (4, "friend", 1.0),
+            ] {
+                let mut player = crate::state::test_support::player(id, tx.clone());
+                player.session_id = sid.into();
+                player.x = x;
+                player.y = 0.0;
+                player.auto_combat = true;
+                room.players.insert(sid.into(), player);
+                characters.insert(
+                    id,
+                    json!({"name":sid,"realm":2,"layer":1,
+                    "pk":{"mode":"party"},"autoCfg":{"hunt":"monster"},
+                    "party":if id == 1 || id == 4 { "friends" } else { "" }}),
+                );
+            }
+        }
+        (state, room, characters)
+    }
+
+    #[tokio::test]
+    async fn auto_pvp_target_selection_preserves_manual_priority_and_hunt_rules() {
+        let (state, room, mut characters) = auto_target_fixture().await;
+        let mut room = room.write().await;
+        let arena_characters = std::collections::HashMap::new();
+        let select =
+            |room: &MapRoom, characters: &std::collections::HashMap<u64, Value>, enabled| {
+                select_auto_player_targets(
+                    &state,
+                    &crate::state::PersistentDb::default(),
+                    room,
+                    characters,
+                    &arena_characters,
+                    enabled,
+                    1000,
+                )
+            };
+        assert!(
+            select(&room, &characters, true).is_empty(),
+            "PvE requires no player target lists"
+        );
+        characters.get_mut(&1).unwrap()["autoCfg"]["hunt"] = json!("player");
+        let targets = select(&room, &characters, true);
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets["test"], ("near".into(), 2.0, 0.0));
+        room.players.get_mut("test").unwrap().target_id = Some("far".into());
+        assert_eq!(select(&room, &characters, true)["test"].0, "far");
+        room.players.get_mut("test").unwrap().target_id = Some("friend".into());
+        assert_eq!(
+            select(&room, &characters, true)["test"].0,
+            "near",
+            "party remains protected"
+        );
+        room.players.get_mut("near").unwrap().hp = 0;
+        assert_eq!(select(&room, &characters, true)["test"].0, "far");
+
+        let player = room.players.get_mut("test").unwrap();
+        player.auto_combat = false;
+        player.target_id = Some("far".into());
+        characters.get_mut(&1).unwrap()["autoCfg"]["hunt"] = json!("monster");
+        assert_eq!(
+            select(&room, &characters, true)["test"].0,
+            "far",
+            "manual PvP works during PvE mode"
+        );
+        assert!(select(&room, &characters, false).is_empty());
+        room.map_id = "__unknown_protected_map__".into();
+        assert!(select(&room, &characters, true).is_empty());
+    }
+
+    #[tokio::test]
+    async fn auto_pvp_target_selection_keeps_arena_timing_and_duel_membership() {
+        let (state, room, characters) = auto_target_fixture().await;
+        let mut room = room.write().await;
+        room.map_id = crate::systems::arena::MAP.into();
+        room.arena = Some(crate::systems::arena::ArenaBattle {
+            owner: 1,
+            owner_sid: "test".into(),
+            foe_sid: "far".into(),
+            instance: "duel".into(),
+            attacker: characters[&1].clone(),
+            foe: characters[&3].clone(),
+            starts_at: 1000,
+            ends_at: 2000,
+            settled: false,
+            return_at: 0,
+            announced: true,
+            last_ai_at: 0,
+            ai_step: 0,
+        });
+        let arena_characters = std::collections::HashMap::new();
+        let select = |room: &MapRoom, now| {
+            select_auto_player_targets(
+                &state,
+                &crate::state::PersistentDb::default(),
+                room,
+                &characters,
+                &arena_characters,
+                false,
+                now,
+            )
+        };
+        assert!(select(&room, 999).is_empty());
+        let targets = select(&room, 1000);
+        assert_eq!(targets.len(), 2);
+        assert_eq!(targets["test"].0, "far");
+        assert_eq!(targets["far"].0, "test");
+        assert!(!targets.contains_key("near"));
+        assert!(select(&room, 2000).is_empty());
+        room.arena.as_mut().unwrap().settled = true;
+        assert!(select(&room, 1500).is_empty());
+    }
+
+    #[tokio::test]
+    async fn movement_broadcast_is_a_small_delta_and_still_commits_position() {
+        let (state, room, tx, mut rx) = fixture().await;
+        let before = room.read().await.players["test"].clone();
+        let x = before.x + 0.1;
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "pos",
+            json!({"x":x,"y":before.y}),
+        )
+        .await;
+        // Movement is persisted synchronously, while its room-wide observer
+        // notification is coalesced until the next authoritative tick.
+        assert!(rx.try_recv().is_err());
+        let patches = take_motion_patches(&state, &room.read().await.room_id);
+        let packet = json!({"_op":"patch", "players": patches}).to_string();
+        let value: Value = serde_json::from_str(&packet).unwrap();
+        assert_eq!(value["_op"], "patch");
+        assert_eq!(
+            value["players"]["test"],
+            json!({"x":x,"y":before.y,"action":before.action})
+        );
+        assert!(packet.len() < serialize_player_entity(&before).to_string().len() / 2);
+        assert_eq!(state.db.read().await.characters[&1]["x"], json!(x));
+        assert_eq!(room.read().await.players["test"].x, x);
+    }
+
+    #[tokio::test]
+    async fn movement_notifications_keep_only_the_latest_committed_position() {
+        let (state, room, tx, mut rx) = fixture().await;
+        let before = room.read().await.players["test"].clone();
+        let first_x = before.x + 0.1;
+        let second_x = first_x + 0.1;
+
+        for x in [first_x, second_x] {
+            handle_client_message(
+                &state,
+                &room,
+                "test",
+                1,
+                &tx,
+                "pos",
+                json!({"x":x,"y":before.y}),
+            )
+            .await;
+        }
+
+        assert!(rx.try_recv().is_err());
+        let patches = take_motion_patches(&state, &room.read().await.room_id);
+        assert_eq!(patches.len(), 1);
+        assert_eq!(patches["test"]["x"], json!(second_x));
+        assert_eq!(state.db.read().await.characters[&1]["x"], json!(second_x));
+        assert_eq!(room.read().await.players["test"].x, second_x);
+    }
+
+    #[tokio::test]
+    async fn movement_storage_failure_keeps_published_and_durable_positions_unchanged() {
+        let (state, room, tx, mut rx) = fixture().await;
+        state.save_db().await.unwrap();
+        let before = state.db.read().await.characters[&1].clone();
+        let player = room.read().await.players["test"].clone();
+        let path = state.data_dir.join("runtime_db.json");
+        let bytes = tokio::fs::read(&path).await.unwrap();
+        tokio::fs::create_dir(state.data_dir.join("runtime_db.json.tmp"))
+            .await
+            .unwrap();
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "pos",
+            json!({"x":player.x+0.1,"y":player.y}),
+        )
+        .await;
+        assert_eq!(state.db.read().await.characters[&1], before);
+        assert_eq!(tokio::fs::read(path).await.unwrap(), bytes);
+        let current = room.read().await;
+        assert_eq!(current.players["test"].x, player.x);
+        assert_eq!(current.players["test"].y, player.y);
+        let packets: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|packet| serde_json::from_str(&packet).unwrap())
+            .collect();
+        assert!(packets.iter().any(|packet| packet["type"] == "correct"));
+        assert!(packets.iter().all(|packet| packet["_op"] != "patch"));
+    }
+
+    #[tokio::test]
     async fn character_commands_do_not_publish_or_mutate_when_storage_commit_fails() {
         for (command, data) in [
             ("originPick", json!({"id":"thuSinh"})),
@@ -3366,9 +4556,9 @@ mod tests {
             ("auto", json!({"on":true})),
             ("autoCfg", json!({"hunt":"boss"})),
             ("meditate", json!({})),
-            ("pos", json!({"x":10.0,"y":10.0})),
+            ("pos", json!({"x":10.1,"y":10.0})),
             ("portal", json!({"index":0})),
-            ("teleport", json!({"map":"vanKhe"})),
+            ("teleport", json!({"map":"lacPhong","npc":"commit-npc"})),
             ("pkMode", json!({"mode":"party"})),
         ] {
             let (mut state, room, tx, mut rx) = fixture().await;
@@ -3391,6 +4581,10 @@ mod tests {
             rules.maps.get_mut("vanKhe").unwrap()["portals"] = json!([
                 {"x":10,"y":10,"w":1,"h":1,"to":"vanKhe","tx":12,"ty":12}
             ]);
+            if command == "teleport" {
+                rules.npcs_catalog.get_mut("commit-npc").unwrap()["role"] = json!("teleport");
+                state.active_sessions.insert(1, "test".into());
+            }
             {
                 let mut db = state.db.write().await;
                 let ch = db.characters.get_mut(&1).unwrap();
@@ -3411,6 +4605,9 @@ mod tests {
                 };
                 ch["x"] = json!(10.0);
                 ch["y"] = json!(10.0);
+                if command == "teleport" {
+                    ch["visited"] = json!(["vanKhe", "lacPhong"]);
+                }
             }
             {
                 let mut current = room.write().await;
@@ -3437,18 +4634,43 @@ mod tests {
                 );
             }
             assert!(rejected, "{command} must reject its failed commit");
+            if command == "pos" {
+                let current = room.read().await;
+                assert_eq!(current.players["test"].x, 10.0);
+                assert_eq!(current.players["test"].y, 10.0);
+                assert!(take_motion_patches(&state, &current.room_id).is_empty());
+            }
             tokio::fs::remove_dir(&obstruction).await.unwrap();
-            handle_client_message(&state, &room, "test", 1, &tx, command, data).await;
+            handle_client_message(&state, &room, "test", 1, &tx, command, data.clone()).await;
             let mut accepted = false;
             while let Ok(packet) = rx.try_recv() {
                 let packet: Value = serde_json::from_str(&packet).unwrap();
                 accepted |= matches!(packet["type"].as_str(), Some("me" | "travel" | "correct"))
                     || packet["_op"] == "patch";
             }
+            if command == "pos" {
+                // Accepted movement is coalesced for the next world tick.
+                let current = room.read().await;
+                let patches = take_motion_patches(&state, &current.room_id);
+                assert_eq!(patches["test"]["x"], 10.1);
+                assert_eq!(patches["test"]["y"], 10.0);
+                assert_eq!(current.players["test"].x, 10.1);
+                assert_eq!(state.db.read().await.characters[&1]["x"], 10.1);
+                accepted = true;
+            }
             assert!(
                 accepted,
                 "{command} must complete when its storage is restored"
             );
+            if command == "teleport" {
+                let committed = state.db.read().await.characters[&1].clone();
+                assert_eq!(
+                    committed["linhThach"],
+                    before[&1]["linhThach"].as_i64().unwrap() - 50
+                );
+                assert_eq!(committed["map"], "lacPhong");
+                assert!(!room.read().await.players.contains_key("test"));
+            }
             let persisted: crate::state::PersistentDb =
                 serde_json::from_slice(&tokio::fs::read(&file).await.unwrap()).unwrap();
             assert_eq!(
@@ -3496,6 +4718,78 @@ mod tests {
         assert_eq!(current.players["test"].hp, 1);
         assert_eq!(state.db.read().await.characters[&1]["linhThach"], 999);
         assert!(rx.try_recv().is_ok());
+    }
+
+    #[tokio::test]
+    async fn quest_rollover_publishes_only_to_the_current_room_session() {
+        let (state, room, _tx, mut active_rx) = fixture().await;
+        authorize_test_player(&state).await;
+        let expired_periods = json!({"day":"2000-01-01","week":"W2000-01-03"});
+        state.db.write().await.characters.get_mut(&1).unwrap()["quests"]["_periods"] =
+            expired_periods.clone();
+        let (stale_tx, mut stale_rx) = mpsc::unbounded_channel();
+        let mut current = room.write().await;
+        let mut stale = current.players["test"].clone();
+        stale.session_id = "stale-session".into();
+        stale.tx = stale_tx;
+        stale.realm = -1;
+        stale.layer = -1;
+        stale.max_hp = 1;
+        stale.max_mp = 1;
+        stale.hp = 7;
+        stale.mp = 9;
+        let stale_before = serialize_player_entity(&stale);
+        let stale_stats_before = (
+            stale.realm,
+            stale.layer,
+            stale.max_hp,
+            stale.max_mp,
+            stale.hp,
+            stale.mp,
+        );
+        current.players.insert(stale.session_id.clone(), stale);
+
+        commit_room_change(&state, &mut current, |_, _| Ok(()))
+            .await
+            .unwrap();
+
+        let committed = state.db.read().await.characters[&1].clone();
+        assert_ne!(committed["quests"]["_periods"], expired_periods);
+        assert!(committed["quests"]["_periods"]["day"].is_string());
+        assert!(committed["quests"]["_periods"]["week"].is_string());
+        let stale = &current.players["stale-session"];
+        assert_eq!(serialize_player_entity(stale), stale_before);
+        assert_eq!(
+            (
+                stale.realm,
+                stale.layer,
+                stale.max_hp,
+                stale.max_mp,
+                stale.hp,
+                stale.mp
+            ),
+            stale_stats_before
+        );
+        let mut received_progression = false;
+        while let Ok(packet) = active_rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            if packet["type"] == "me" {
+                assert_eq!(packet["data"]["quests"], committed["quests"]);
+                received_progression = true;
+            }
+        }
+        assert!(
+            received_progression,
+            "the current session receives the committed quest rollover"
+        );
+        while let Ok(packet) = stale_rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            assert_ne!(
+                packet["type"], "me",
+                "a stale session must not receive canonical character state"
+            );
+            assert!(packet["players"].get("stale-session").is_none());
+        }
     }
 
     #[tokio::test]
@@ -3893,6 +5187,87 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn world_direct_hit_applies_equipped_jade_hurt_proc_and_persists_cooldown() {
+        let (state, room, _tx, mut rx) = fixture().await;
+        authorize_test_player(&state).await;
+        let now = Utc::now().timestamp_millis();
+        {
+            let mut db = state.db.write().await;
+            let ch = db.characters.get_mut(&1).unwrap();
+            ch["stats"] = json!({"maxHp":500,"maxMp":100,"def":0,"res":0,"effHit":10});
+            ch["root"]["elements"] = json!(["kim"]);
+            ch["equipment"] = json!({"jade":{"uid":"hurt-jade","id":"macNgoc_8",
+                "qty":1,"tam":["linh","ho"]}});
+        }
+        let monster_id;
+        {
+            let mut current = room.write().await;
+            let player = current.players.get_mut("test").unwrap();
+            player.hp = 500;
+            player.max_hp = 500;
+            player.mp = 100;
+            player.max_mp = 100;
+            let mut monster = current.monsters.values().next().unwrap().clone();
+            monster_id = monster.id.clone();
+            monster.kind = "huyetLang".into();
+            monster.element = "kim".into();
+            monster.hp = 10_000;
+            monster.max_hp = 10_000;
+            monster.atk = 100;
+            monster.behavior = "passive".into();
+            monster.aggro_range = 0.0;
+            monster.target_session = None;
+            monster.effects.clear();
+            monster.abilities = vec![json!({"id":"jade-hurt-test"})];
+            monster.pending_telegraph = Some(PendingMonsterTelegraph {
+                ability_id: "jade-hurt-test".into(),
+                ability_name: "Jade test".into(),
+                target_session: Some("test".into()),
+                x: 11.5,
+                y: 16.5,
+                dir: 0.0,
+                shape: json!({"kind":"circle","radius":2}),
+                power: 1.0,
+                charge: false,
+                split: false,
+                execute_at: now - 1,
+            });
+            current.monsters.clear();
+            current.monsters.insert(monster_id.clone(), monster);
+        }
+        let runner = tokio::spawn(run_world_loop(state.clone()));
+        let received = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            while let Some(packet) = rx.recv().await {
+                let packet: Value = serde_json::from_str(&packet).unwrap();
+                if packet["_op"] == "patch"
+                    && packet["monsters"][&monster_id]["effects"]["weaken"].is_object()
+                {
+                    return packet;
+                }
+            }
+            panic!("world socket closed before the authoritative Jade patch");
+        })
+        .await;
+        runner.abort();
+        let packet = received.expect("Phản Chấn is guaranteed by the authoritative effHit stat");
+        assert!(packet["monsters"][&monster_id]["effects"]["weaken"].is_object());
+        let current = room.read().await;
+        assert!(current.players["test"].hp < 500);
+        assert!(current.monsters[&monster_id].effects.contains_key("weaken"));
+        let db = state.db.read().await;
+        let ch = &db.characters[&1];
+        assert!(ch["jadeProc"]["phanChan"].as_i64().unwrap() >= now + 15_000);
+        let disk: crate::state::PersistentDb = serde_json::from_slice(
+            &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(disk.characters[&1]["jadeProc"], ch["jadeProc"]);
+        assert_eq!(disk.characters[&1]["hp"], current.players["test"].hp);
+    }
+
+    #[tokio::test]
     async fn world_telegraph_applies_catalog_debuff_and_reflects_actual_health_loss() {
         let (state, room, _tx, _rx) = fixture().await;
         authorize_test_player(&state).await;
@@ -3902,6 +5277,12 @@ mod tests {
             let mut db = state.db.write().await;
             let ch = db.characters.get_mut(&1).unwrap();
             ch["stats"] = json!({"maxHp":500,"maxMp":100,"def":0,"res":0,"reflect":0.5});
+            // Keep this synthetic combat sheet stable: first-time sword
+            // initialization otherwise recalculates the real starter stats.
+            ch["_swordMounted"] = json!(false);
+            ch["_regenAt"] = json!(now);
+            ch["hp"] = json!(500);
+            ch["mp"] = json!(100);
             ch["root"]["elements"] = json!(["kim"]);
         }
         {
@@ -3959,7 +5340,7 @@ mod tests {
         let r = room.read().await;
         let player = &r.players["test"];
         let lost = 500 - player.hp;
-        assert!((92..=108).contains(&lost));
+        assert!((92..=108).contains(&lost), "telegraph health loss: {lost}");
         assert_eq!(
             r.monsters[&monster_id].hp,
             10_000 - (lost as f64 * 0.5).round() as i64
@@ -4036,6 +5417,189 @@ mod tests {
                 .iter()
                 .any(|e| e["by"] == "dot" && e["from"] == "monster-test")));
         runner.abort();
+    }
+
+    #[tokio::test]
+    async fn pack_protocol_purchase_and_mail_claim_keep_goods_tradable_once() {
+        let (state, room, tx, _rx) = fixture().await;
+        state
+            .mutate_persisted(|db| {
+                let ch = db.characters.get_mut(&1).unwrap();
+                ch["wallet"]["phieu"] = json!(1000);
+                ch["inventory"] = json!([]);
+                ch["mail"] = json!([]);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let request = json!({"pkg":"thienDao","requestId":"ws-pack-claim"});
+        handle_client_message(&state, &room, "test", 1, &tx, "packBuy", request.clone()).await;
+        let purchased = state.db.read().await.characters[&1].clone();
+        assert_eq!(purchased["wallet"]["phieu"], 900);
+        assert_eq!(purchased["mail"].as_array().unwrap().len(), 1);
+        let mail = &purchased["mail"][0];
+        let items = mail["items"].as_array().unwrap();
+        assert!(!items.is_empty());
+        assert!(items.iter().all(|item| item["bound"] == false));
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "mailClaim",
+            json!({"id":mail["id"]}),
+        )
+        .await;
+        let claimed = state.db.read().await.characters[&1].clone();
+        assert_eq!(claimed["mail"][0]["claimed"], true);
+        for attachment in items {
+            let actual: i64 = claimed["inventory"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|item| {
+                    item["id"] == attachment["id"] && !item["bound"].as_bool().unwrap_or(false)
+                })
+                .map(|item| item["qty"].as_i64().unwrap())
+                .sum();
+            assert_eq!(actual, attachment["qty"].as_i64().unwrap());
+        }
+        handle_client_message(&state, &room, "test", 1, &tx, "packBuy", request).await;
+        handle_client_message(&state, &room, "test", 1, &tx, "mailClaimAll", json!({})).await;
+        assert_eq!(state.db.read().await.characters[&1], claimed);
+        let saved: crate::state::PersistentDb = serde_json::from_slice(
+            &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(saved.characters[&1], claimed);
+    }
+
+    #[tokio::test]
+    async fn mail_claim_preserves_binding_and_retries_atomically() {
+        let (state, room, tx, mut rx) = fixture().await;
+        {
+            let mut db = state.db.write().await;
+            let ch = db.characters.get_mut(&1).unwrap();
+            ch["inventory"] = json!([]);
+            ch["mail"] = json!([{"id":"pack-goods","claimed":false,"items":[
+                {"id":"hoiKhiDan","qty":2,"bound":false},
+                {"id":"hoiKhiDan","qty":3,"bound":true},
+                {"id":"hoiKhiDan","qty":4}
+            ]}]);
+        }
+        state.mutate_persisted(|_| Ok(())).await.unwrap();
+        let before = state.db.read().await.characters[&1].clone();
+        let file = state.data_dir.join("runtime_db.json");
+        let bytes = tokio::fs::read(&file).await.unwrap();
+        let obstruction = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&obstruction).await.unwrap();
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "mailClaim",
+            json!({"id":"pack-goods"}),
+        )
+        .await;
+        assert_eq!(state.db.read().await.characters[&1], before);
+        assert_eq!(tokio::fs::read(&file).await.unwrap(), bytes);
+        while let Ok(packet) = rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            assert!(!matches!(packet["type"].as_str(), Some("me" | "mail")));
+        }
+        tokio::fs::remove_dir(&obstruction).await.unwrap();
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "mailClaim",
+            json!({"id":"pack-goods"}),
+        )
+        .await;
+        let claimed = state.db.read().await.characters[&1].clone();
+        assert_eq!(claimed["mail"][0]["claimed"], true);
+        let quantity = |bound: bool| {
+            claimed["inventory"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|item| {
+                    item["id"] == "hoiKhiDan" && item["bound"].as_bool().unwrap_or(false) == bound
+                })
+                .map(|item| item["qty"].as_i64().unwrap())
+                .sum::<i64>()
+        };
+        assert_eq!(quantity(false), 2);
+        assert_eq!(quantity(true), 7);
+        let persisted: crate::state::PersistentDb =
+            serde_json::from_slice(&tokio::fs::read(&file).await.unwrap()).unwrap();
+        assert_eq!(persisted.characters[&1], claimed);
+        handle_client_message(&state, &room, "test", 1, &tx, "mailClaimAll", json!({})).await;
+        assert_eq!(state.db.read().await.characters[&1], claimed);
+
+        state.mutate_persisted(|db| {
+            db.characters.get_mut(&1).unwrap()["mail"].as_array_mut().unwrap().push(
+                json!({"id":"malformed","claimed":false,"items":[{"id":"hoiKhiDan","qty":1,"bound":"false"}]}));
+            Ok(())
+        }).await.unwrap();
+        let before_invalid = state.db.read().await.characters[&1].clone();
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "mailClaim",
+            json!({"id":"malformed"}),
+        )
+        .await;
+        assert_eq!(state.db.read().await.characters[&1], before_invalid);
+    }
+
+    #[tokio::test]
+    async fn full_bag_mail_claim_does_not_claim_attachment_or_currency() {
+        let (state, room, tx, mut rx) = fixture().await;
+        let inventory: Vec<Value> = (0..64)
+            .map(|index| json!({"uid":format!("mail-gear-{index}"),"id":"wp_thaiHu_1","qty":1}))
+            .collect();
+        {
+            let mut db = state.db.write().await;
+            let ch = db.characters.get_mut(&1).unwrap();
+            ch["inventory"] = json!(inventory);
+            ch["linhThach"] = json!(123);
+            ch["mail"] = json!([{"id":"overflow-test","claimed":false,"items":[
+                {"id":"hoiKhiDan","qty":2,"bound":true,"linhThach":500}
+            ]}]);
+        }
+        state.mutate_persisted(|_| Ok(())).await.unwrap();
+        let before = state.db.read().await.characters[&1].clone();
+
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "mailClaim",
+            json!({"id":"overflow-test"}),
+        )
+        .await;
+
+        assert_eq!(state.db.read().await.characters[&1], before);
+        assert_eq!(
+            state.db.read().await.characters[&1]["mail"][0]["claimed"],
+            false
+        );
+        let error: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(error["data"]["kind"], "error");
+        assert!(rx.try_recv().is_err());
     }
 
     #[tokio::test]
@@ -4206,7 +5770,7 @@ mod tests {
             {"uid":"full","id":"hoiKhiDan","qty":999},
             {"uid":"bound","id":"hoiKhiDan","qty":998,"bound":true}
         ]});
-        add_item_to_inventory(&state, &mut ch, "hoiKhiDan", 1002, false);
+        add_item_to_inventory(&state, &mut ch, "hoiKhiDan", 1002, false).unwrap();
         let inv = ch["inventory"].as_array().unwrap();
         assert_eq!(inv[0]["uid"], "partial");
         assert_eq!(inv[0]["qty"], 999);
@@ -4220,7 +5784,7 @@ mod tests {
                 .sum::<i64>(),
             3997
         );
-        add_item_to_inventory(&state, &mut ch, "hoiKhiDan", 2, true);
+        add_item_to_inventory(&state, &mut ch, "hoiKhiDan", 2, true).unwrap();
         let inv = ch["inventory"].as_array().unwrap();
         assert_eq!(inv[2]["qty"], 999);
         assert_eq!(inv[5]["qty"], 1);
@@ -4231,16 +5795,62 @@ mod tests {
             .collect();
         assert_eq!(uids.len(), inv.len());
         let before = ch.clone();
-        add_item_to_inventory(&state, &mut ch, "not-real", 2, false);
-        add_item_to_inventory(&state, &mut ch, "hoiKhiDan", 0, false);
+        assert!(add_item_to_inventory(&state, &mut ch, "not-real", 2, false).is_err());
+        assert!(add_item_to_inventory(&state, &mut ch, "hoiKhiDan", 0, false).is_err());
         assert_eq!(ch, before);
+    }
+
+    #[test]
+    fn full_bag_stacks_existing_items_or_delivers_overflow_by_mail() {
+        let state = crate::state::test_support::state();
+        let mut inventory: Vec<Value> = (0..63)
+            .map(|index| json!({"uid":format!("gear-{index}"),"id":"wp_thaiHu_1","qty":1}))
+            .collect();
+        inventory.push(json!({"uid":"stack","id":"hoiKhiDan","qty":998}));
+        let mut ch = json!({"inventory":inventory,"mail":[{"id":"existing-mail"}]});
+
+        add_item_to_inventory(&state, &mut ch, "hoiKhiDan", 1, false).unwrap();
+        assert_eq!(ch["inventory"].as_array().unwrap().len(), 64);
+        assert_eq!(ch["inventory"][63]["qty"], 999);
+
+        let before = ch.clone();
+        assert_eq!(
+            add_item_to_inventory(&state, &mut ch, "wp_thaiHu_1", 1, false),
+            Err("Túi đồ đã đầy.")
+        );
+        assert_eq!(ch, before);
+
+        add_item_to_inventory_or_mail(&state, &mut ch, "wp_thaiHu_1", 1, true, 42).unwrap();
+        assert_eq!(ch["inventory"].as_array().unwrap().len(), 64);
+        assert_eq!(ch["mail"].as_array().unwrap().len(), 2);
+        assert_eq!(ch["mail"][0]["id"], "existing-mail");
+        assert_eq!(ch["mail"][1]["items"][0]["id"], "wp_thaiHu_1");
+        assert_eq!(ch["mail"][1]["items"][0]["bound"], true);
+    }
+
+    #[tokio::test]
+    async fn starter_inventory_overflow_is_merged_with_welcome_mail() {
+        let state = crate::state::test_support::state();
+        state.config.write().await.starter.items = vec![
+            json!({"id":"wp_thaiHu_1","qty":64}),
+            json!({"id":"wp_thaiHu_1","qty":1}),
+        ];
+
+        let character = state
+            .build_new_character(1, "Test", "thaiHu", &json!({}), "kim")
+            .await;
+        assert_eq!(character["inventory"].as_array().unwrap().len(), 64);
+        let mail = character["mail"].as_array().unwrap();
+        assert_eq!(mail.len(), 2);
+        assert_eq!(mail[0]["id"], "tuTamAn:first");
+        assert_eq!(mail[1]["items"][0]["id"], "wp_thaiHu_1");
     }
 
     #[test]
     fn equipment_grants_are_unique_single_item_slots() {
         let state = crate::state::test_support::state();
         let mut ch = json!({"inventory":[]});
-        add_item_to_inventory(&state, &mut ch, "wp_thaiHu_1", 2, true);
+        add_item_to_inventory(&state, &mut ch, "wp_thaiHu_1", 2, true).unwrap();
         let inv = ch["inventory"].as_array().unwrap();
         assert_eq!(inv.len(), 2);
         assert!(inv
@@ -4272,6 +5882,70 @@ mod tests {
         assert_eq!(ch["equipment"]["jade"]["uid"], "jade");
         assert_eq!(ch["inventory"].as_array().unwrap().len(), 1);
         assert_eq!(ch["inventory"][0]["uid"], "normal-artifact");
+    }
+
+    #[tokio::test]
+    async fn jade_growth_checks_live_free_action_before_mutating_owned_jade() {
+        let (state, room, tx, mut rx) = fixture().await;
+        state.db.write().await.characters.get_mut(&1).unwrap()["inventory"] =
+            json!([{"uid":"jade","id":"macNgoc_3","qty":1,"tam":[]}]);
+        state.mutate_persisted(|_| Ok(())).await.unwrap();
+        let before = state.db.read().await.characters[&1].clone();
+        for action in ["dead", "breakthrough", "tribulation"] {
+            {
+                let mut current = room.write().await;
+                let player = current.players.get_mut("test").unwrap();
+                player.action = action.into();
+                player.hp = if action == "dead" { 0 } else { 100 };
+            }
+            for operation in [
+                "jadeHeart",
+                "jadeNurture",
+                "jadeWash",
+                "jadeWashKeep",
+                "jadeWashWish",
+            ] {
+                handle_client_message(
+                    &state,
+                    &room,
+                    "test",
+                    1,
+                    &tx,
+                    operation,
+                    json!({"uid":"jade","at":0,"dir":"ho"}),
+                )
+                .await;
+                assert_eq!(state.db.read().await.characters[&1], before);
+                let response: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+                assert_eq!(response["type"], "toast");
+                assert!(response["data"]["text"]
+                    .as_str()
+                    .unwrap()
+                    .contains("Đang bận hoặc tử trận"));
+                assert!(rx.try_recv().is_err());
+            }
+        }
+        room.write()
+            .await
+            .players
+            .get_mut("test")
+            .unwrap()
+            .action
+            .clear();
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "jadeHeart",
+            json!({"uid":"jade","at":0,"dir":"ho"}),
+        )
+        .await;
+        assert_eq!(
+            state.db.read().await.characters[&1]["inventory"][0]["tam"],
+            json!(["ho"])
+        );
     }
 
     #[tokio::test]
@@ -4529,6 +6203,17 @@ mod tests {
         purchase_npc_item(&state, &mut ch, "vuongPhu", "hoiKhiDan", 3).unwrap();
         assert_eq!(ch["linhThach"], 70);
         assert_eq!(ch["inventory"][0]["qty"], 3);
+
+        let inventory: Vec<Value> = (0..64)
+            .map(|index| json!({"uid":format!("shop-gear-{index}"),"id":"wp_thaiHu_1","qty":1}))
+            .collect();
+        let full = json!({"linhThach":100,"inventory":inventory});
+        let mut rejected = full.clone();
+        assert_eq!(
+            purchase_npc_item(&state, &mut rejected, "vuongPhu", "hoiKhiDan", 1),
+            Err("Túi đồ đã đầy.")
+        );
+        assert_eq!(rejected, full);
     }
 
     #[test]
@@ -4558,6 +6243,38 @@ mod tests {
         assert_eq!(ch["skills"]["th_kiemKhi"], 3);
         assert_eq!(ch["skillFree"], 0);
         assert_eq!(ch["skillPoints"], 0);
+    }
+
+    #[tokio::test]
+    async fn skill_learning_matches_public_realm_caps_and_overcap_point_costs() {
+        let state = crate::state::test_support::state();
+        let mut basic = json!({"sect":"thaiHu","realm":0,"layer":1,
+            "skills":{},"skillFree":0,"skillPoints":0});
+        learn_skill(&state, &mut basic, "th_kiemPhap", 1).unwrap();
+        assert_eq!(basic["skills"]["th_kiemPhap"], 1);
+        assert_eq!(basic["skillPoints"], 0);
+
+        let mut ch = json!({"sect":"thaiHu","realm":4,"layer":1,
+            "skills":{"th_kiemKhi":9},"skillFree":2,"skillPoints":2});
+        let before = ch.clone();
+        assert!(learn_skill(&state, &mut ch, "th_kiemKhi", 3).is_err());
+        assert_eq!(ch, before, "levels 10/11/12 cost 1+2+2, atomically");
+        ch["skillPoints"] = json!(3);
+        learn_skill(&state, &mut ch, "th_kiemKhi", 3).unwrap();
+        assert_eq!(ch["skills"]["th_kiemKhi"], 12);
+        assert_eq!(ch["skillFree"], 0);
+        assert_eq!(ch["skillPoints"], 0);
+        ch["skillPoints"] = json!(100);
+        let before = ch.clone();
+        assert!(learn_skill(&state, &mut ch, "th_kiemKhi", 1).is_err());
+        assert_eq!(ch, before, "realm 4 ordinary skills cap at 12");
+
+        ch["skills"]["th_vanKiem"] = json!(4);
+        ch["skillPoints"] = json!(3);
+        learn_skill(&state, &mut ch, "th_vanKiem", 2).unwrap();
+        assert_eq!(ch["skills"]["th_vanKiem"], 6);
+        assert_eq!(ch["skillPoints"], 0);
+        assert!(learn_skill(&state, &mut ch, "th_vanKiem", 1).is_err());
     }
 
     #[tokio::test]
@@ -4700,6 +6417,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn full_bag_giftcode_does_not_change_rewards_or_usage() {
+        let (state, room, tx, mut rx) = fixture().await;
+        let inventory: Vec<Value> = (0..64)
+            .map(|index| json!({"uid":format!("gift-gear-{index}"),"id":"wp_thaiHu_1","qty":1}))
+            .collect();
+        {
+            let mut db = state.db.write().await;
+            let ch = db.characters.get_mut(&1).unwrap();
+            ch["inventory"] = json!(inventory);
+            ch["linhThach"] = json!(123);
+            ch["wallet"]["ngoc"] = json!(7);
+        }
+        state.mutate_persisted(|_| Ok(())).await.unwrap();
+        let before = state.db.read().await.characters[&1].clone();
+
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "giftcode",
+            json!({"code":"TANTHU"}),
+        )
+        .await;
+
+        let db = state.db.read().await;
+        assert_eq!(db.characters[&1], before);
+        assert!(db.giftcodes["TANTHU"].used_by.is_empty());
+        let error: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(error["data"]["kind"], "error");
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[tokio::test]
     async fn starter_items_follow_inventory_stacks_and_unique_gear_ids() {
         let state = crate::state::test_support::state();
         state.config.write().await.starter.items = vec![
@@ -4757,7 +6509,7 @@ mod tests {
             handle_client_message(&state, &room, "test", 1, &tx, "soulInfo", json!({})).await;
             let soul: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
             assert_eq!(soul["type"], "soulInfo");
-            assert_eq!(soul["data"]["enabled"], false);
+            assert_eq!(soul["data"]["enabled"], true);
             assert_eq!(soul["data"]["karma"], 7);
             assert_eq!(soul["data"]["markers"], json!([]));
             assert!(soul["data"]["at"].as_i64().unwrap() >= started);
@@ -4953,7 +6705,7 @@ mod tests {
                 {"uid":"hoiXuan","id":"hoiXuanDan","qty":1},
                 {"uid":"tatPhong","id":"tatPhongDan","qty":1},
                 {"uid":"thietCot","id":"thietCotDan","qty":1},
-                {"uid":"unsupported","id":"tuLinhDan","qty":1}
+                {"uid":"unsupported","id":"cuongHoaThach","qty":1}
             ]);
         }
         {
@@ -5119,6 +6871,8 @@ mod tests {
         }
 
         let before_rejected = persisted.clone();
+        let effects_before_rejected =
+            serde_json::to_value(&room.read().await.players["test"].effects).unwrap();
         handle_client_message(
             &state,
             &room,
@@ -5130,15 +6884,203 @@ mod tests {
         )
         .await;
         assert_eq!(state.db.read().await.characters[&1], before_rejected);
-        assert!(!room.read().await.players["test"]
-            .effects
-            .contains_key("tuLinh"));
+        assert_eq!(
+            serde_json::to_value(&room.read().await.players["test"].effects).unwrap(),
+            effects_before_rejected
+        );
         let rejected_packets: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok())
             .map(|packet| serde_json::from_str(&packet).unwrap())
             .collect();
         assert!(rejected_packets
             .iter()
             .any(|packet| { packet["type"] == "toast" && packet["data"]["kind"] == "error" }));
+    }
+
+    #[tokio::test]
+    async fn quest_progress_tp_apply_then_turn_in_uses_committed_training_and_pays_once() {
+        let (mut state, room, tx, mut rx) = fixture().await;
+        let rules = Arc::get_mut(&mut state).unwrap();
+        let quest = json!({"id":"training-turn-in","turnIn":"training-master","objectives":[{"kind":"tamPhap"}],"rewards":{"linhThach":7}});
+        rules.quests_catalog.push(quest.clone());
+        rules.quests_by_id.insert("training-turn-in".into(), quest);
+        rules.maps.get_mut("vanKhe").unwrap()["npcs"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":"training-master","x":10,"y":10}));
+        {
+            let mut db = state.db.write().await;
+            let ch = db.characters.get_mut(&1).unwrap();
+            ch["realm"] = json!(1);
+            ch["tamPhap"] = json!({"pages":[{}],"cur":0,"free":true});
+            ch["quests"]["active"]["training-turn-in"] = json!([0]);
+            ch["x"] = json!(10.0);
+            ch["y"] = json!(10.0);
+        }
+        {
+            let mut current = room.write().await;
+            let player = current.players.get_mut("test").unwrap();
+            player.realm = 1;
+            player.x = 10.0;
+            player.y = 10.0;
+        }
+        state.mutate_persisted(|_| Ok(())).await.unwrap();
+        let before = state.db.read().await.characters[&1]["linhThach"]
+            .as_i64()
+            .unwrap();
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "tpApply",
+            json!({"add":{"satY":1}}),
+        )
+        .await;
+        let trained = state.db.read().await.characters[&1].clone();
+        assert_eq!(trained["tamPhap"]["pages"][0]["satY"], 1);
+        assert_eq!(trained["quests"]["active"]["training-turn-in"], json!([1]));
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "questTurnIn",
+            json!({"id":"training-turn-in"}),
+        )
+        .await;
+        let completed = state.db.read().await.characters[&1].clone();
+        assert_eq!(completed["linhThach"], before + 7);
+        assert!(completed["quests"]["done"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("training-turn-in")));
+        let disk: crate::state::PersistentDb = serde_json::from_slice(
+            &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(disk.characters[&1], completed);
+        handle_client_message(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "questTurnIn",
+            json!({"id":"training-turn-in"}),
+        )
+        .await;
+        assert_eq!(state.db.read().await.characters[&1], completed);
+        assert!(std::iter::from_fn(|| rx.try_recv().ok()).any(|packet| {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            packet["type"] == "me"
+                && packet["data"]["quests"]["done"]
+                    .as_array()
+                    .is_some_and(|done| done.contains(&json!("training-turn-in")))
+        }));
+    }
+
+    #[tokio::test]
+    async fn quest_progress_reward_consumables_consume_extend_and_rollback_failed_commits() {
+        for (item, effect) in [("tuLinhDan", "tuLinh"), ("chieuTaiDan", "chieuTai")] {
+            let (state, room, tx, mut rx) = fixture().await;
+            {
+                let mut db = state.db.write().await;
+                let ch = db.characters.get_mut(&1).unwrap();
+                ch["realm"] = json!(6);
+                ch["inventory"] = json!([{"uid":"reward-buff","id":item,"qty":3}]);
+            }
+            state.mutate_persisted(|_| Ok(())).await.unwrap();
+            let path = state.data_dir.join("runtime_db.json");
+            let obstruction = state.data_dir.join("runtime_db.json.tmp");
+            let saved = tokio::fs::read(&path).await.unwrap();
+            let before = state.db.read().await.characters[&1].clone();
+            let before_live = room.read().await.players["test"].effects.clone();
+            tokio::fs::create_dir(&obstruction).await.unwrap();
+            handle_client_message(
+                &state,
+                &room,
+                "test",
+                1,
+                &tx,
+                "useItem",
+                json!({"uid":"reward-buff","n":2}),
+            )
+            .await;
+            assert_eq!(
+                state.db.read().await.characters[&1],
+                before,
+                "{item} failed commit"
+            );
+            assert_eq!(tokio::fs::read(&path).await.unwrap(), saved);
+            assert_eq!(
+                serde_json::to_value(&room.read().await.players["test"].effects).unwrap(),
+                serde_json::to_value(&before_live).unwrap()
+            );
+            let failed: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok())
+                .map(|packet| serde_json::from_str(&packet).unwrap())
+                .collect();
+            assert!(failed
+                .iter()
+                .any(|p| p["type"] == "toast" && p["data"]["kind"] == "error"));
+            assert!(!failed.iter().any(|p| p["type"] == "me"));
+            tokio::fs::remove_dir(&obstruction).await.unwrap();
+            let duration = state.items_catalog[item]["use"]["effect"]["durationMs"]
+                .as_i64()
+                .unwrap();
+            let started = Utc::now().timestamp_millis();
+            handle_client_message(
+                &state,
+                &room,
+                "test",
+                1,
+                &tx,
+                "useItem",
+                json!({"uid":"reward-buff","n":2}),
+            )
+            .await;
+            let first = state.db.read().await.characters[&1].clone();
+            assert_eq!(first["inventory"][0]["qty"], 1);
+            let until = first["effects"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["id"] == effect)
+                .unwrap()["until"]
+                .as_i64()
+                .unwrap();
+            assert!(until >= started + duration * 2, "{item} batch duration");
+            assert!(room.read().await.players["test"]
+                .effects
+                .contains_key(effect));
+            handle_client_message(
+                &state,
+                &room,
+                "test",
+                1,
+                &tx,
+                "useItem",
+                json!({"uid":"reward-buff"}),
+            )
+            .await;
+            let second = state.db.read().await.characters[&1].clone();
+            assert!(second["inventory"].as_array().unwrap().is_empty());
+            assert_eq!(
+                second["effects"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|e| e["id"] == effect)
+                    .unwrap()["until"],
+                until + duration
+            );
+            let disk: crate::state::PersistentDb =
+                serde_json::from_slice(&tokio::fs::read(&path).await.unwrap()).unwrap();
+            assert_eq!(disk.characters[&1], second);
+        }
     }
 
     #[tokio::test]
@@ -5280,7 +7222,7 @@ mod tests {
         let before = {
             let mut db = state.db.write().await;
             let ch = db.characters.get_mut(&1).unwrap();
-            add_item_to_inventory(&state, ch, "trucCoDan", 1, false);
+            add_item_to_inventory(&state, ch, "trucCoDan", 1, false).unwrap();
             ch["skillPoints"].as_i64().unwrap()
         };
         handle_client_message(
@@ -5377,6 +7319,7 @@ mod tests {
             sockets.push(socket);
         }
         assert_eq!(welcomes[0]["roomId"], "room_dongPhu_g1_1");
+        assert_eq!(state.db.read().await.characters[&1]["line"], 1);
         assert_eq!(welcomes[1]["roomId"], "room_dongPhu_g1_1");
         assert_eq!(
             welcomes[1]["state"]["players"].as_object().unwrap().len(),
@@ -5710,6 +7653,148 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn websocket_join_restores_equipped_appearance_pet_and_ride_preference() {
+        use axum::{routing::get, Router};
+        use tokio_tungstenite::{
+            connect_async, tungstenite::Message as ClientMessage, MaybeTlsStream, WebSocketStream,
+        };
+        type Client = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
+        async fn packet(socket: &mut Client, kind: &str) -> Value {
+            tokio::time::timeout(std::time::Duration::from_secs(3), async {
+                loop {
+                    let msg = socket.next().await.expect("socket remains open").unwrap();
+                    if let ClientMessage::Text(raw) = msg {
+                        let value: Value = serde_json::from_str(&raw).unwrap();
+                        let matches_kind =
+                            value["_op"] == kind || value["_op"] == "msg" && value["type"] == kind;
+                        let full_character = kind != "me" || value["data"]["sword"].is_object();
+                        if matches_kind && full_character {
+                            return value;
+                        }
+                    }
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("waiting for socket packet {kind}"))
+        }
+
+        let state = crate::state::test_support::state();
+        let mut ch = state
+            .build_new_character(1, "Appearance", "thaiHu", &json!({}), "kim")
+            .await;
+        for slot in ["frame", "outfit", "bg", "back", "spirit"] {
+            let id = state.mechanics_raw["cosmetics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|cosmetic| cosmetic["slot"] == slot)
+                .unwrap()["id"]
+                .clone();
+            ch["cos"]["own"].as_array_mut().unwrap().push(id.clone());
+            ch["cos"]["on"][slot] = id;
+        }
+        ch["cos"]["on"]["fxs"] = json!("test-fxs");
+        let avatar = state.mechanics_raw["avatars"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|avatar| avatar["gender"] == ch["appearance"]["gender"])
+            .unwrap()["id"]
+            .clone();
+        ch["avatar"] = json!({"on":avatar,"own":[avatar]});
+        ch["titles"] = json!({"on":"test-title","own":["test-title"]});
+        ch["pets"] = json!({"out":"pet-1","list":[{"uid":"pet-1","sp":"ngocTho","lv":7,"apt":1,"exp":0,"look":"xichNguyetTho"}]});
+        ch["sword"] = json!({"lv":1,"skin":"thanhPhong","owned":["thanhPhong","bichNgoc"],"skins":["thanhPhong","bichNgoc"]});
+        state.db.write().await.characters.insert(1, ch.clone());
+        state.db.write().await.accounts.insert(
+            "appearance".into(),
+            crate::state::AccountRecord {
+                id: 1,
+                username: "appearance".into(),
+                password: "test".into(),
+                token: "appearance-token".into(),
+                banned: false,
+                ban_reason: None,
+                created_at: 0,
+            },
+        );
+        state.token_to_account.insert("appearance-token".into(), 1);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let app = Router::new()
+            .route("/room/:name", get(ws_handler))
+            .with_state(state.clone());
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        for (round, ride) in ["thanhPhong", "", "bichNgoc"].into_iter().enumerate() {
+            let (mut socket, _) = connect_async(format!("ws://{address}/room/world"))
+                .await
+                .unwrap();
+            socket
+                .send(ClientMessage::Text(
+                    json!({"_op":"join","options":{"token":"appearance-token"}}).to_string(),
+                ))
+                .await
+                .unwrap();
+            let welcome = packet(&mut socket, "welcome").await;
+            let sid = welcome["sessionId"].as_str().unwrap();
+            let player = &welcome["state"]["players"][sid];
+            for slot in ["frame", "outfit", "bg", "back", "spirit", "fxs"] {
+                assert_eq!(player[slot], ch["cos"]["on"][slot], "{slot} round {round}");
+            }
+            assert_eq!(player["avatar"], ch["avatar"]["on"]);
+            assert_eq!(player["title"], "test-title");
+            assert_eq!(player["pet"], "pet-1:ngocTho:7:xichNguyetTho");
+            assert_eq!(player["ride"], ride);
+
+            if round < 2 {
+                if round == 1 {
+                    socket
+                        .send(ClientMessage::Text(
+                            json!({"_op":"msg","type":"swordSkin","data":{"id":"bichNgoc"}})
+                                .to_string(),
+                        ))
+                        .await
+                        .unwrap();
+                    let me = packet(&mut socket, "me").await;
+                    assert_eq!(me["data"]["sword"]["skin"], "bichNgoc");
+                    let room = state.get_or_create_room("vanKhe", 1).await;
+                    assert!(room.read().await.players[sid].ride.is_empty());
+                }
+                socket
+                    .send(ClientMessage::Text(
+                        json!({"_op":"msg","type":"ride","data":{"on":round == 1}}).to_string(),
+                    ))
+                    .await
+                    .unwrap();
+                let me = packet(&mut socket, "me").await;
+                assert_eq!(me["data"]["sword"]["off"], round == 0);
+                let persisted: crate::state::PersistentDb = serde_json::from_slice(
+                    &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                        .await
+                        .unwrap(),
+                )
+                .unwrap();
+                assert_eq!(persisted.characters[&1]["sword"], me["data"]["sword"]);
+            }
+            socket
+                .send(ClientMessage::Text(json!({"_op":"leave"}).to_string()))
+                .await
+                .unwrap();
+            tokio::time::timeout(std::time::Duration::from_secs(3), async {
+                while !state.active_sessions.is_empty() {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .unwrap();
+        }
+        server.abort();
+    }
+
+    #[tokio::test]
     async fn websocket_auth_rejoin_and_invalid_action_checks_over_real_connection() {
         use axum::{routing::get, Router};
         use tokio_tungstenite::{connect_async, tungstenite::Message as ClientMessage};
@@ -5769,6 +7854,7 @@ mod tests {
         let welcome: Value = serde_json::from_str(welcome.to_text().unwrap()).unwrap();
         assert_eq!(welcome["_op"], "welcome");
         assert_eq!(welcome["roomId"], "room_vanKhe_3");
+        assert_eq!(state.db.read().await.characters[&1]["line"], 3);
         let (mut duplicate, _) = connect_async(&url).await.unwrap();
         duplicate
             .send(ClientMessage::Text(join.clone()))
@@ -5876,18 +7962,180 @@ mod tests {
     }
 }
 
+/// Resolve each timed hit through the same durable event rules as a skill.
+fn tick_monster_effects(
+    state: &AppState,
+    db: &mut crate::state::PersistentDb,
+    room: &mut MapRoom,
+    mid: &str,
+    now: i64,
+) -> anyhow::Result<combat_effects::TickOutcome> {
+    let map = room.map_id.clone();
+    let instance = room_garden_instance(room).unwrap_or("").to_owned();
+    let reward_presence = crate::systems::consumables::room_reward_presence(state, db, room);
+    let Some(monster) = room.monsters.get_mut(mid) else {
+        return Ok(combat_effects::TickOutcome::default());
+    };
+    let mut effects = std::mem::take(&mut monster.effects);
+    let mut hp = monster.hp;
+    let max_hp = monster.max_hp;
+    let tick = combat_effects::tick_with_damage_resolver(
+        state,
+        &mut effects,
+        &mut hp,
+        max_hp,
+        0.0,
+        now,
+        |account, proposed, effects, hp| {
+            if !guild_events::allow_monster_damage(state, db, room, account, mid, now) {
+                return Ok(0);
+            }
+            let residual = combat_effects::absorb(state, effects, proposed, now);
+            let Some(monster) = room.monsters.get_mut(mid) else {
+                return Ok(0);
+            };
+            monster.hp = *hp;
+            let actual = crate::systems::combat::resolve_monster_damage_with_presence(
+                state,
+                db,
+                &map,
+                &instance,
+                account,
+                monster,
+                residual,
+                now,
+                &reward_presence,
+            )?;
+            if actual > 0 && account > 0 {
+                monster.damage_contributors.insert(account, now);
+            }
+            guild_events::record_monster_damage(state, db, room, account, mid, actual, now)?;
+            if let Some(monster) = room.monsters.get(mid) {
+                *hp = monster.hp;
+            }
+            Ok(actual)
+        },
+    )?;
+    if let Some(monster) = room.monsters.get_mut(mid) {
+        monster.effects = effects;
+        monster.hp = hp;
+    }
+    Ok(tick)
+}
+
+/// The incoming-hit path captures admission while the defender is alive.
+/// A lethal hit still reflects its actual HP loss through the event ledger.
+fn reflect_monster_hit(
+    state: &AppState,
+    db: &mut crate::state::PersistentDb,
+    room: &mut MapRoom,
+    account: u64,
+    mid: &str,
+    proposed: i64,
+    now: i64,
+) -> anyhow::Result<i64> {
+    let map = room.map_id.clone();
+    let instance = room_garden_instance(room).unwrap_or("").to_owned();
+    let reward_presence = crate::systems::consumables::room_reward_presence(state, db, room);
+    let Some(monster) = room.monsters.get_mut(mid).filter(|monster| monster.hp > 0) else {
+        return Ok(0);
+    };
+    let residual = combat_effects::absorb(state, &mut monster.effects, proposed, now);
+    let actual = crate::systems::combat::resolve_monster_damage_with_presence(
+        state,
+        db,
+        &map,
+        &instance,
+        account,
+        monster,
+        residual,
+        now,
+        &reward_presence,
+    )?;
+    if actual > 0 && account > 0 {
+        monster.damage_contributors.insert(account, now);
+    }
+    guild_events::record_monster_damage(state, db, room, account, mid, actual, now)?;
+    Ok(actual)
+}
+
+fn tick_fast_world_progression(
+    state: &AppState,
+    room: &mut MapRoom,
+    db: &mut crate::state::PersistentDb,
+    now: i64,
+    pvp_enabled: bool,
+) {
+    // Pet attack intervals and Lôi Kiếp telegraphs are combat deadlines, not
+    // one-second maintenance. Reuse the authoritative combat transaction.
+    crate::systems::cultivation::tick_progression(state, room, &mut db.characters, now);
+    crate::systems::companion_home::tick_companions(state, room, db, now, pvp_enabled);
+}
+
+const WORLD_PROGRESSION_INTERVAL_MS: i64 = 1_000;
+
+fn progression_tick_due(last: &mut i64, now: i64) -> bool {
+    if now.saturating_sub(*last) < WORLD_PROGRESSION_INTERVAL_MS {
+        return false;
+    }
+    *last = now;
+    true
+}
+
 pub async fn run_world_loop(state: Arc<AppState>) {
     // 12.5 Hz (80ms) authoritative tick loop matching the client's 160ms interpolation buffer
     let mut interval = tokio::time::interval(std::time::Duration::from_millis(80));
+    // Simulation uses wall-clock deadlines. Replaying missed ticks in a burst
+    // only piles additional transactions onto an already overloaded VPS.
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut last_tide_tick = 0_i64;
+    // Keep slow online-time maintenance in a separate one-second transaction;
+    // combat progression and sword transitions stay on the 80ms tick.
+    let mut last_progression_tick = 0_i64;
     loop {
         interval.tick().await;
         let now_ms = Utc::now().timestamp_millis();
+        let progression_due = progression_tick_due(&mut last_progression_tick, now_ms);
         let cfg = state.config.read().await.clone();
         crate::systems::social_trade::tick(&state, now_ms).await;
+        if now_ms.saturating_sub(last_tide_tick) >= 1000 {
+            crate::systems::tide::tick(&state, now_ms).await;
+            last_tide_tick = now_ms;
+        }
         let room_arcs: Vec<Arc<RwLock<MapRoom>>> =
             state.rooms.iter().map(|r| r.value().clone()).collect();
 
         for room_arc in room_arcs {
+            if progression_due {
+                let candidates: Vec<_> = {
+                    let room = room_arc.read().await;
+                    let db = state.db.read().await;
+                    room.players
+                        .iter()
+                        .filter_map(|(sid, p)| {
+                            let start = crate::systems::ui_actions::automatic_war_intent(
+                                db.characters.get(&p.account_id)?,
+                                now_ms,
+                            )?;
+                            (p.hp > 0
+                                && p.dead_at == 0
+                                && !p.tx.is_closed()
+                                && db.characters[&p.account_id]["instance"]
+                                    .as_str()
+                                    .is_none_or(str::is_empty))
+                            .then(|| (sid.clone(), p.account_id, p.tx.clone(), start))
+                        })
+                        .collect()
+                };
+                for (sid, aid, tx, start) in candidates {
+                    guild_events::automatic_war_join(
+                        &state, &room_arc, &sid, aid, &tx, now_ms, start,
+                    )
+                    .await;
+                }
+            }
+            guild_events::tick(&state, &room_arc, now_ms).await;
+            crate::systems::guild_auction::tick(&state, &room_arc, now_ms).await;
             let mut auto_casts = Vec::new();
             let mut med_updates = Vec::new();
             let mut removed_sessions = Vec::new();
@@ -5897,17 +8145,22 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                 if room.players.is_empty() {
                     continue;
                 }
+                let pending_motion = take_motion_patches(&state, &room.room_id);
                 let result = commit_room_change(&state, &mut room, |db, room| {
+                crate::systems::ui_spar::checkpoint_room(&state, db, room, now_ms)?;
+                let room_accounts: std::collections::HashSet<_> = room.players.values()
+                    .map(|player| player.account_id).collect();
                 let allowed_accounts: std::collections::HashMap<u64, String> = db
                     .accounts
                     .values()
-                    .filter(|a| !a.banned && !a.token.is_empty())
+                    .filter(|a| room_accounts.contains(&a.id) && !a.banned && !a.token.is_empty())
                     .map(|a| (a.id, a.token.clone()))
                     .collect();
-                let combat_characters: std::collections::HashMap<u64, Value> = db.characters.iter().map(|(account_id, ch)| {
-                    (*account_id, json!({"name":ch["name"],"realm":ch["realm"],"layer":ch["layer"],
+                let combat_characters: std::collections::HashMap<u64, Value> = room_accounts.iter().filter_map(|account_id| {
+                    let ch = db.characters.get(account_id)?;
+                    Some((*account_id, json!({"name":ch["name"],"realm":ch["realm"],"layer":ch["layer"],
                         "pk":ch["pk"],"pkColor":ch["pkColor"],"party":ch["party"],"partner":ch["partner"],"guild":ch["guild"],
-                        "autoCfg":ch["autoCfg"],"stats":ch["stats"],"root":ch["root"],"sect":ch["sect"],"map":ch["map"],"instance":ch["instance"]}))
+                        "autoCfg":ch["autoCfg"],"svSpar":ch["svSpar"],"stats":ch["stats"],"root":ch["root"],"sect":ch["sect"],"map":ch["map"],"instance":ch["instance"]})))
                 }).collect();
                 let mut player_hp_syncs = Vec::new();
                 let mut dot_kills = Vec::new();
@@ -5926,14 +8179,16 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     if p.account_id == 0 && arena_bots.contains(sid) { return true; }
                     let authenticated=allowed_accounts.get(&p.account_id)==Some(&p.auth_token) && state.active_sessions.get(&p.account_id).map(|s|s.value()==sid).unwrap_or(false);
                     let located=combat_characters.get(&p.account_id).is_some_and(|ch|ch["map"].as_str()==Some(room_map.as_str()) && match room_instance.as_deref(){Some(instance)=>ch["instance"].as_str()==Some(instance),None=>ch["instance"].as_str().is_none_or(str::is_empty)});
+                    let lease_ok = db.characters.get_mut(&p.account_id).is_none_or(|ch|
+                        crate::systems::consumables_offline::tick(&state, ch, p, now_ms, authenticated && located));
                     if !authenticated {
                         let _=p.tx.send(json!({"_op":"error","code":4001,"message":"Phiên đăng nhập đã hết hiệu lực."}).to_string());
                     }
-                    if !authenticated || !located {
+                    if !authenticated || !located || !lease_ok {
                         removed_sessions.push((p.account_id,sid.clone()));
                         removed.push(sid.clone());
                     }
-                    authenticated && located
+                    authenticated && located && lease_ok
                 });
                 if !removed.is_empty() {
                     broadcast_room_packet(&room, &json!({"_op":"patch","removedPlayers":removed}));
@@ -5944,14 +8199,69 @@ pub async fn run_world_loop(state: Arc<AppState>) {
 
                 let mut patched_monsters = serde_json::Map::new();
                 let mut patched_players = serde_json::Map::new();
+                for (sid, p) in &mut room.players {
+                    if let Some(ch) = db.characters.get_mut(&p.account_id) {
+                        crate::systems::ui_actions::prepare_character(ch, now_ms)?;
+                        if crate::systems::ui_actions::sync_training_effects(ch, &mut p.effects, now_ms) {
+                            patched_players.insert(sid.clone(), serialize_player_entity(p));
+                        }
+                        if crate::systems::consumables_identity::expire_titles(ch, now_ms) {
+                            state.recalculate_character_stats(ch);
+                            crate::systems::consumables::sync_identity(&state, ch, p, now_ms);
+                            p.max_hp = combat_effects::effective_max_hp(&state,
+                                ch["stats"]["maxHp"].as_i64().unwrap_or(p.max_hp), &p.effects, now_ms);
+                            p.hp = p.hp.min(p.max_hp);
+                            ch["hp"] = json!(p.hp);
+                            patched_players.insert(sid.clone(), serialize_player_entity(p));
+                            send_room_msg(&p.tx, "me", ch.clone());
+                        }
+                    }
+                }
                 let mut fx_events = Vec::new();
-                let removed_summons: Vec<_> = room
+                let mut removed_summons: Vec<_> = room
                     .monsters
                     .iter()
                     .filter(|(_, m)| m.respawn_ms < 0 && m.hp <= 0)
                     .map(|(id, _)| id.clone())
                     .collect();
                 room.monsters.retain(|_, m| m.respawn_ms >= 0 || m.hp > 0);
+
+                let previous_world_bosses: std::collections::HashSet<_> = room.monsters.iter()
+                    .filter(|(_, monster)| monster.is_world_boss && monster.hp > 0)
+                    .map(|(id, _)| id.clone()).collect();
+                if crate::systems::world_boss::sync_room(&state, db, room, now_ms)? {
+                    for id in &previous_world_bosses {
+                        if !room.monsters.get(id).is_some_and(|monster| monster.hp > 0) {
+                            removed_summons.push(id.clone());
+                        }
+                    }
+                    for (id, monster) in &room.monsters {
+                        if !monster.is_world_boss { continue; }
+                        patched_monsters.insert(id.clone(), serialize_monster(monster));
+                        if monster.hp > 0 && !previous_world_bosses.contains(id) {
+                            fx_events.push(json!({"k":"spawn","id":id,"x":monster.x,"y":monster.y}));
+                        }
+                    }
+                }
+
+                let previous_field_encounters: std::collections::HashSet<_> = room.monsters.keys()
+                    .filter(|id| crate::systems::tide::is_monster(id) || crate::systems::treasure_hunt::is_monster(id) || crate::systems::hoang_lang_secret::is_monster(id))
+                    .cloned().collect();
+                let tide_changed = crate::systems::tide::sync_room(&state, db, room, now_ms)?;
+                let treasure_changed = crate::systems::treasure_hunt::sync_room(&state, db, room, now_ms)?;
+                let secret_changed = crate::systems::hoang_lang_secret::sync_room(&state, db, room, now_ms)?;
+                if tide_changed || treasure_changed || secret_changed {
+                    for id in &previous_field_encounters {
+                        if !room.monsters.contains_key(id) { removed_summons.push(id.clone()); }
+                    }
+                    for (id, monster) in &room.monsters {
+                        if !crate::systems::tide::is_monster(id) && !crate::systems::treasure_hunt::is_monster(id) && !crate::systems::hoang_lang_secret::is_monster(id) { continue; }
+                        patched_monsters.insert(id.clone(), serialize_monster(monster));
+                        if monster.hp > 0 && !previous_field_encounters.contains(id) {
+                            fx_events.push(json!({"k":"spawn","id":id,"x":monster.x,"y":monster.y}));
+                        }
+                    }
+                }
 
                 let account_sessions: std::collections::HashMap<u64, String> = room
                     .players
@@ -5966,6 +8276,28 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                             .map(|ch| (sid.clone(), ch))
                     })
                     .collect::<std::collections::HashMap<_, _>>();
+                let mut soul_dot_deaths = Vec::new();
+                let mut applied_player_dots = Vec::new();
+                let spar_fighters: std::collections::HashSet<_> = room.players.values()
+                    .filter(|p|db.characters.get(&p.account_id).is_some_and(|ch|
+                        crate::systems::ui_spar::active(ch,now_ms)))
+                    .map(|p|p.account_id).collect();
+                let spar_protected_map = crate::systems::pvp::protected_map(&state,room);
+                let event_map = guild_events::is_event_map(&room_map);
+                let caravan_map = room.monsters.values()
+                    .any(|monster| crate::systems::tong_van::is_cart(&monster.kind));
+                let event_dot_pairs: std::collections::HashMap<(u64, u64), bool> = if event_map || caravan_map || room_map == "hoangLangBiKho" || !spar_fighters.is_empty() {
+                    room.players.values().flat_map(|p| p.effects.values().flat_map(move |effect|
+                        effect.dot_sources.iter().map(move |source| (source.account_id, p.account_id))))
+                        .filter_map(|(source, target)| guild_events::event_player_attack(
+                            &state, db, room, source, target, now_ms)
+                            .map(|allowed| ((source, target), allowed)))
+                        .collect()
+                } else { Default::default() };
+                let war_dot_multipliers: std::collections::HashMap<_, _> = event_dot_pairs.keys()
+                    .map(|&(source, target)| ((source, target),
+                        crate::systems::war::damage_multiplier(db, room, source, target, now_ms)))
+                    .collect();
                 for (sid, p) in room.players.iter_mut() {
                     let stats = &arena_characters
                         .get(sid)
@@ -5978,17 +8310,53 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         now_ms,
                     );
                     p.hp = p.hp.clamp(0, p.max_hp);
-                    let tick = combat_effects::tick_with_modifiers(
+                    let target_account = p.account_id;
+                    let tick = combat_effects::tick_with_damage_resolver(
                         &state,
                         &mut p.effects,
                         &mut p.hp,
                         p.max_hp,
                         number(stats, "healPct"),
-                        number(stats, "dmgTakenPct"),
                         now_ms,
-                    );
+                        |source, amount, effects, hp| {
+                            if source > 0 && (event_dot_pairs.get(&(source, target_account)) == Some(&false)
+                                || ((event_map || (spar_protected_map && spar_fighters.contains(&target_account)))
+                                    && event_dot_pairs.get(&(source, target_account)) != Some(&true))) {
+                                return Ok(0);
+                            }
+                            if db.characters.get(&target_account).is_some_and(|ch|
+                                crate::systems::hoang_lang_secret::protected(ch, now_ms)) {
+                                return Ok(0);
+                            }
+                            let amount = ((amount as f64)
+                                * war_dot_multipliers.get(&(source, target_account)).copied().unwrap_or(1.0))
+                                .round().max(0.0) as i64;
+                            let dealt = combat_effects::absorb_with_base(&state, effects, amount,
+                                number(stats, "dmgTakenPct"), now_ms).min(*hp).max(0);
+                            let before_hp = *hp;
+                            *hp -= dealt;
+                            if crate::systems::ui_spar::note_hit(db,source,target_account,before_hp,*hp,now_ms)? {
+                                *hp = (*hp).max(1);
+                            }
+                            if source > 0 && dealt > 0 {
+                                applied_player_dots.push((source, target_account, dealt));
+                            }
+                            Ok(dealt)
+                        },
+                    )?;
+                    if tick.dots.iter().any(|dot| dot.damage > 0)
+                        && room_map != crate::systems::arena::MAP
+                    {
+                        if let Some(ch) = db.characters.get_mut(&p.account_id) {
+                            ch["lastHurtAt"] = json!(now_ms);
+                        }
+                    }
+                    if !event_map && !spar_fighters.contains(&p.account_id)
+                        && tick.dots.iter().any(|dot| dot.source_account_id > 0 && dot.damage > 0) {
+                        crate::systems::soul::player_damage(db, p);
+                    }
                     if tick.changed {
-                        if p.hp <= 0 && p.dead_at == 0 {
+                        if p.hp <= 0 && p.dead_at == 0 && !spar_fighters.contains(&p.account_id) {
                             p.hp = 0;
                             p.dead_at = now_ms;
                             p.action = "dead".into();
@@ -6001,6 +8369,9 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 "died",
                                 json!({"mon":tick.dots.last().map(|dot|dot.source_name.as_str()).unwrap_or(""),"lost":0}),
                             );
+                            if let Some(dot) = tick.dots.last().filter(|dot|dot.source_account_id > 0) {
+                                soul_dot_deaths.push((dot.source_account_id,p.account_id));
+                            }
                         }
                         patched_players.insert(sid.clone(), serialize_player_entity(p));
                         player_hp_syncs.push(p.account_id);
@@ -6023,11 +8394,39 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         }
                     }
                 }
-                for (mid, m) in room.monsters.iter_mut() {
-                    let tick =
-                        combat_effects::tick(&state, &mut m.effects, &mut m.hp, m.max_hp, now_ms);
+                for (attacker, victim, applied) in applied_player_dots {
+                    guild_events::record_player_damage(db, room, attacker, victim, applied, now_ms)?;
+                    if let Some(ch) = db.characters.get_mut(&attacker) {
+                        crate::systems::hoang_lang_secret::end_protection(ch, now_ms);
+                    }
+                }
+                crate::systems::ui_spar::checkpoint_room(&state, db, room, now_ms)?;
+                for sid in patched_players.keys().cloned().collect::<Vec<_>>() {
+                    if let Some(p)=room.players.get(&sid) {
+                        patched_players.insert(sid,serialize_player_entity(p));
+                    }
+                }
+                for (killer, victim) in soul_dot_deaths {
+                    if spar_fighters.contains(&killer) || spar_fighters.contains(&victim) {continue;}
+                    if !guild_events::record_pvp_kill(&state, db, room, killer, victim, now_ms) {
+                        let bounty_claimed = crate::systems::social_economy::record_pvp_kill(
+                            &state, db, killer, victim, now_ms,
+                        );
+                        crate::systems::rankings::record_overworld_kill(
+                            &state, db, room, killer, victim, now_ms, bounty_claimed,
+                        );
+                        crate::systems::soul::record_pvp_death(&state, db, room, killer, victim, now_ms);
+                    }
+                }
+                let effect_monsters: Vec<_> = room.monsters.keys().cloned().collect();
+                for mid in effect_monsters {
+                    let tick = tick_monster_effects(&state, db, room, &mid, now_ms)?;
+                    let Some(m) = room.monsters.get_mut(&mid) else { continue; };
                     if tick.changed {
                         for dot in &tick.dots {
+                            if dot.damage > 0 && dot.source_account_id > 0 {
+                                m.damage_contributors.insert(dot.source_account_id, now_ms);
+                            }
                             let source_session = account_sessions.get(&dot.source_account_id);
                             let mut event = json!({
                                 "k":"hit",
@@ -6055,11 +8454,13 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 .max_by(|a, b| a.1 .0.cmp(&b.1 .0).then_with(|| b.0.cmp(&a.0)));
                             if let Some((killer_account_id, (_, killer_name))) = killer {
                                 m.action = "dead".to_owned();
-                                m.respawn_at = crate::systems::combat::monster_respawn_at(
-                                    m,
-                                    now_ms,
-                                    cfg.combat.monster_respawn_multiplier,
-                                );
+                                if !m.is_world_boss && !crate::systems::tong_van::is_cart(&m.kind) {
+                                    m.respawn_at = crate::systems::combat::monster_respawn_at(
+                                        m,
+                                        now_ms,
+                                        cfg.combat.monster_respawn_multiplier,
+                                    );
+                                }
                                 m.target_session = None;
                                 m.pending_telegraph = None;
                                 m.triggered_phases.clear();
@@ -6073,6 +8474,13 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                     "to":target_session,
                                     "by":"dot"
                                 }));
+                                if !guild_events::is_event_map(&room_map)
+                                    && !crate::systems::tong_van::is_cart(&m.kind)
+                                    && !crate::systems::tide::is_monster(&mid)
+                                    && !crate::systems::treasure_hunt::is_monster(&mid)
+                                    && !crate::systems::hoang_lang_secret::is_monster(&mid)
+                                    && !crate::systems::vault::is_monster(&mid)
+                                    && !m.is_world_boss {
                                 dot_kills.push(crate::systems::combat::DotKill {
                                     monster_id: mid.clone(),
                                     kind: m.kind.clone(),
@@ -6083,7 +8491,9 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                     gear_drop: m.gear_drop.clone(),
                                     killer_account_id,
                                     killer_name,
+                                    damage_contributors: std::mem::take(&mut m.damage_contributors),
                                 });
+                                }
                             }
                         }
                         patched_monsters.insert(mid.clone(), serialize_monster(m));
@@ -6092,7 +8502,12 @@ pub async fn run_world_loop(state: Arc<AppState>) {
 
                 // 1. Respawn dead monsters
                 for (mid, m) in room.monsters.iter_mut() {
-                    if m.hp <= 0 && m.respawn_at > 0 && now_ms >= m.respawn_at {
+                    if m.hp <= 0 && m.respawn_at > 0 && now_ms >= m.respawn_at
+                        && !crate::systems::tong_van::is_cart(&m.kind)
+                        && !crate::systems::war::is_monster(&m.kind)
+                        && !crate::systems::hoang_lang_secret::is_monster(mid)
+                        && !crate::systems::vault::is_monster(mid)
+                        && !m.is_world_boss {
                         m.hp = m.max_hp;
                         m.action.clear();
                         m.respawn_at = 0;
@@ -6105,6 +8520,7 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         m.triggered_phases.clear();
                         m.enraged = false;
                         m.effects.clear();
+                        m.damage_contributors.clear();
                         patched_monsters.insert(mid.clone(), serialize_monster(m));
                     }
                 }
@@ -6127,12 +8543,36 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     })
                     .collect();
 
+                let cart_protected_accounts: std::collections::HashSet<u64> = player_snapshots
+                    .iter()
+                    .filter_map(|(_, aid, ..)| {
+                        crate::systems::tong_van::protects_from_monster_aggro(db, room, *aid, now_ms)
+                            .then_some(*aid)
+                    })
+                    .collect();
+                let protected_monster_targets: std::collections::HashSet<(String, u64)> = if room_map == "chienTruong" || room_map == "hoangLangBiKho" { room.monsters.iter()
+                    .flat_map(|(id, monster)| room.players.values().filter_map(|player| {
+                        let blocked = db.characters.get(&player.account_id).is_some_and(|ch|
+                            crate::systems::hoang_lang_secret::protected(ch, now_ms))
+                            || crate::systems::war::monster_can_attack_player(db, room,
+                                &monster.kind, player.account_id, now_ms) == Some(false);
+                        blocked.then_some((id.clone(), player.account_id))
+                    }).collect::<Vec<_>>())
+                    .collect() } else { Default::default() };
+
                 // 2. Monster & Boss AI: Telegraph execution, Aggro, Chase, Abilities & Patrol
                 let mut monster_damage_to_players = Vec::<QueuedMonsterHit>::new();
                 let mut summoned = Vec::new();
 
                 for (mid, m) in room.monsters.iter_mut() {
                     if m.hp <= 0 {
+                        continue;
+                    }
+                    if sect_stage::is_training_dummy(mid)
+                        || crate::systems::tong_van::is_cart(&m.kind)
+                        || crate::systems::tide::is_fleeing(mid, now_ms) {
+                        m.target_session = None;
+                        m.pending_telegraph = None;
                         continue;
                     }
                     for phase_index in 0..m.boss_phases.len() {
@@ -6236,6 +8676,7 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 .iter()
                                 .filter(|player| {
                                     player.4 > 0
+                                        && !protected_monster_targets.contains(&(mid.clone(), player.1))
                                         && crate::systems::combat::shape_contains(
                                             &tele.shape,
                                             tele.x,
@@ -6296,7 +8737,8 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     let mut target_info: Option<(String, f64, f64, i64, i64)> = None;
                     if let Some(ref tsid) = m.target_session {
                         if let Some((sid, _acc, px, py, _php, prealm, player_layer, _med)) =
-                            player_snapshots.iter().find(|p| &p.0 == tsid && p.4 > 0)
+                            player_snapshots.iter().find(|p| &p.0 == tsid && p.4 > 0
+                                && !protected_monster_targets.contains(&(mid.clone(), p.1)))
                         {
                             let d = ((px - m.x).powi(2) + (py - m.y).powi(2)).sqrt();
                             if d <= leash_dist {
@@ -6316,9 +8758,10 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         && dist_from_spawn <= leash_dist * 0.8
                     {
                         let mut best_d = m.aggro_range;
-                        for (sid, _acc, px, py, php, prealm, player_layer, med) in &player_snapshots
+                        for (sid, account, px, py, php, prealm, player_layer, med) in &player_snapshots
                         {
-                            if *php <= 0 || *med {
+                            if *php <= 0 || *med || protected_monster_targets.contains(&(mid.clone(), *account)) || (!m.is_boss && !m.is_world_boss
+                                && cart_protected_accounts.contains(account)) {
                                 continue;
                             }
                             let d = ((px - m.x).powi(2) + (py - m.y).powi(2)).sqrt();
@@ -6531,15 +8974,23 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     let character = combat_characters
                         .get(&target.account_id)
                         .unwrap_or(&Value::Null);
+                    if db.characters.get(&target.account_id).is_some_and(|ch|
+                        crate::systems::hoang_lang_secret::protected(ch, now_ms)) {
+                        continue;
+                    }
                     let stats = &character["stats"];
                     let Some(monster) = room.monsters.get(&from_mid).filter(|m| m.hp > 0) else {
                         continue;
                     };
+                    if crate::systems::war::monster_can_attack_player(db, room,
+                        &monster.kind, target.account_id, now_ms) == Some(false) {
+                        continue;
+                    }
                     let rolls = {
                         let mut rng = rand::thread_rng();
                         [rng.gen::<f64>(), rng.gen::<f64>(), rng.gen::<f64>()]
                     };
-                    let hit = monster_attack_damage(
+                    let mut hit = monster_attack_damage(
                         &state,
                         &cfg.combat,
                         monster,
@@ -6549,6 +9000,12 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         now_ms,
                         rolls,
                     );
+                    if let Some(damage) = crate::systems::war::monster_hit_amount(
+                        &state, &monster.kind, target.max_hp,
+                    ) {
+                        hit.damage = damage;
+                        hit.crit = false;
+                    }
                     let mon_kind = monster.kind.clone();
                     let mon_el = monster.element.clone();
                     let mon_max_hp = monster.max_hp;
@@ -6564,6 +9021,11 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         fx_events.push(json!({"k":"hit","from":from_mid,"to":to_sid,"dmg":0,"dodge":true,"el":normalize_base_element(&mon_el)}));
                         continue;
                     }
+                    // Entitlement is captured before the incoming hit: a
+                    // lethal hit can still reflect its actual HP loss.
+                    let can_reflect = guild_events::allow_monster_damage(
+                        &state, db, room, target.account_id, &from_mid, now_ms,
+                    );
                     let mut reflected = None;
                     if let Some(p) = room.players.get_mut(&to_sid) {
                         if p.hp <= 0 || p.action == "dead" {
@@ -6578,7 +9040,14 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         );
                         let absorbed = hit.damage.saturating_sub(residual).max(0);
                         let lost_hp = residual.min(p.hp).max(0);
+                        let before_hp = p.hp;
                         p.hp -= lost_hp;
+                        crate::systems::ui_spar::note_hit(db,0,p.account_id,before_hp,p.hp,now_ms)?;
+                        if lost_hp > 0 {
+                            if let Some(ch) = db.characters.get_mut(&p.account_id) {
+                                ch["lastHurtAt"] = json!(now_ms);
+                            }
+                        }
                         fx_events.push(json!({
                             "k": "hit",
                             "from": from_mid,
@@ -6633,8 +9102,28 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                     }),
                                 );
                             }
+                            if hit.damage > 0 {
+                                if let (Some(character), Some(monster)) = (
+                                    db.characters.get_mut(&p.account_id),
+                                    room.monsters.get_mut(&from_mid),
+                                ) {
+                                    let eff_res = number(mon_definition, "effRes")
+                                        + combat_effects::modifier(
+                                            &state, &monster.effects, "effRes", now_ms,
+                                        );
+                                    let outcome = crate::systems::combat::jade::apply_hurt_procs(
+                                        &state, character, p, &mut monster.effects, eff_res, now_ms,
+                                    );
+                                    if !outcome.triggered.is_empty() {
+                                        patched_monsters.insert(
+                                            from_mid.clone(), serialize_monster(monster),
+                                        );
+                                    }
+                                }
+                            }
                         }
-                        if p.hp <= 0 {
+                        if p.hp <= 0 && !db.characters.get(&p.account_id)
+                            .is_some_and(|ch|crate::systems::ui_spar::active(ch,now_ms)) {
                             p.hp = 0;
                             p.action = "dead".to_string();
                             p.dead_at = now_ms;
@@ -6649,20 +9138,24 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         player_hp_syncs.push(p.account_id);
                     }
                     if let Some((killer_account_id, killer_name, reflection)) = reflected {
-                        if let Some(m) = room.monsters.get_mut(&from_mid).filter(|m| m.hp > 0) {
-                            let dealt =
-                                combat_effects::absorb(&state, &mut m.effects, reflection, now_ms)
-                                    .min(m.hp)
-                                    .max(0);
-                            m.hp -= dealt;
+                        if !can_reflect {
+                            continue;
+                        }
+                        if room.monsters.get(&from_mid).is_some_and(|monster| monster.hp > 0) {
+                            let dealt = reflect_monster_hit(
+                                &state, db, room, killer_account_id, &from_mid, reflection, now_ms,
+                            )?;
+                            let Some(m) = room.monsters.get_mut(&from_mid) else { continue; };
                             fx_events.push(json!({"k":"hit","from":to_sid,"to":from_mid,"dmg":dealt,"by":"reflect"}));
                             if m.hp <= 0 {
                                 m.action = "dead".into();
-                                m.respawn_at = crate::systems::combat::monster_respawn_at(
-                                    m,
-                                    now_ms,
-                                    cfg.combat.monster_respawn_multiplier,
-                                );
+                                if !m.is_world_boss && !crate::systems::tong_van::is_cart(&m.kind) {
+                                    m.respawn_at = crate::systems::combat::monster_respawn_at(
+                                        m,
+                                        now_ms,
+                                        cfg.combat.monster_respawn_multiplier,
+                                    );
+                                }
                                 m.target_session = None;
                                 m.pending_telegraph = None;
                                 m.triggered_phases.clear();
@@ -6672,6 +9165,13 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 fx_events.push(
                                     json!({"k":"death","id":from_mid,"to":to_sid,"by":"reflect"}),
                                 );
+                                if !guild_events::is_event_map(&room_map)
+                                    && !crate::systems::tong_van::is_cart(&m.kind)
+                                    && !crate::systems::tide::is_monster(&from_mid)
+                                    && !crate::systems::treasure_hunt::is_monster(&from_mid)
+                                    && !crate::systems::hoang_lang_secret::is_monster(&from_mid)
+                                    && !crate::systems::vault::is_monster(&from_mid)
+                                    && !m.is_world_boss {
                                 dot_kills.push(crate::systems::combat::DotKill {
                                     monster_id: from_mid.clone(),
                                     kind: m.kind.clone(),
@@ -6682,22 +9182,46 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                     gear_drop: m.gear_drop.clone(),
                                     killer_account_id,
                                     killer_name,
+                                    damage_contributors: std::mem::take(&mut m.damage_contributors),
                                 });
+                                }
                             }
                             patched_monsters.insert(from_mid.clone(), serialize_monster(m));
                         }
                     }
                 }
 
+                crate::systems::soul::tick(&state, db, room, now_ms);
+                // Soul capture/release can change a player after an effect or
+                // monster hit staged its patch earlier in this same tick.
+                // Publish only the final authoritative room snapshot.
+                for (sid, patch) in &mut patched_players {
+                    if let Some(player) = room.players.get(sid) {
+                        *patch = serialize_player_entity(player);
+                    }
+                }
                 // Hồi sinh người chơi đã tử trận sau PLAYER_RESPAWN_MS ở đầu bản đồ
                 let map_spawn = state
                     .maps
                     .get(&room.map_id)
                     .and_then(|m| m.get("spawn").and_then(|v| v.as_array()).cloned())
                     .and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?)));
+                crate::systems::ui_spar::checkpoint_room(&state, db, room, now_ms)?;
+                for sid in patched_players.keys().cloned().collect::<Vec<_>>() {
+                    if let Some(p)=room.players.get(&sid) {
+                        patched_players.insert(sid,serialize_player_entity(p));
+                    }
+                }
                 let in_arena = room.map_id == crate::systems::arena::MAP;
+                let event_respawns: std::collections::HashMap<_,_> = room.players.values()
+                    .filter_map(|player| guild_events::respawn_position(db,room,player.account_id,now_ms)
+                        .map(|position|(player.account_id,position)))
+                    .collect();
                 for (sid, p) in room.players.iter_mut() {
                     if in_arena
+                        || db.characters.get(&p.account_id).is_some_and(|ch|crate::systems::soul::held(ch,now_ms))
+                        || db.characters.get(&p.account_id).is_some_and(|ch|crate::systems::vault::suppress_revive(ch,now_ms))
+                        || db.characters.get(&p.account_id).is_some_and(|ch|crate::systems::ui_spar::active(ch,now_ms))
                         || p.action != "dead"
                         || p.dead_at == 0
                         || now_ms - p.dead_at < PLAYER_RESPAWN_MS
@@ -6708,7 +9232,7 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     p.action.clear();
                     p.hp = p.max_hp;
                     p.mp = p.max_mp;
-                    if let Some((sx, sy)) = map_spawn {
+                    if let Some((sx, sy)) = event_respawns.get(&p.account_id).copied().or(map_spawn) {
                         p.x = sx;
                         p.y = sy;
                     }
@@ -6729,38 +9253,10 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     .map(|(id, m)| (id.clone(), m.x, m.y))
                     .collect();
 
-                let player_targets: std::collections::HashMap<String, Vec<(String, f64, f64)>> =
-                    room.players
-                        .iter()
-                        .filter_map(|(sid, p)| {
-                            let source = arena_characters
-                                .get(sid)
-                                .or_else(|| combat_characters.get(&p.account_id))?;
-                            let targets = room
-                                .players
-                                .iter()
-                                .filter(|(tid, target)| {
-                                    if *tid == sid || target.hp <= 0 || target.dead_at != 0 {
-                                        return false;
-                                    }
-                                    crate::systems::arena::can_attack(&room, sid, tid, now_ms)
-                                        .unwrap_or_else(|| {
-                                            !crate::systems::pvp::protected_map(&state, &room)
-                                                && cfg.combat.pvp_enabled
-                                                && combat_characters
-                                                    .get(&target.account_id)
-                                                    .is_some_and(|target_ch| {
-                                                        crate::systems::pvp::can_attack(
-                                                            source, target_ch, false, false, false,
-                                                        )
-                                                    })
-                                        })
-                                })
-                                .map(|(tid, target)| (tid.clone(), target.x, target.y))
-                                .collect();
-                            Some((sid.clone(), targets))
-                        })
-                        .collect();
+                let player_targets = select_auto_player_targets(
+                    &state, db, room, &combat_characters, &arena_characters,
+                    cfg.combat.pvp_enabled, now_ms,
+                );
                 let arena_waiting = in_arena
                     && room
                         .arena
@@ -6785,33 +9281,7 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         continue;
                     }
 
-                    let candidates = player_targets.get(sid);
-                    let selected_player = p
-                        .target_id
-                        .as_ref()
-                        .and_then(|tid| {
-                            candidates
-                                .and_then(|list| list.iter().find(|(id, _, _)| id == tid))
-                                .cloned()
-                        })
-                        .or_else(|| {
-                            let hunt_players = in_arena
-                                || combat_characters
-                                    .get(&p.account_id)
-                                    .is_some_and(|ch| ch["autoCfg"]["hunt"] == "player");
-                            (p.auto_combat && hunt_players)
-                                .then(|| {
-                                    candidates?
-                                        .iter()
-                                        .min_by(|a, b| {
-                                            (a.1 - p.x)
-                                                .hypot(a.2 - p.y)
-                                                .total_cmp(&(b.1 - p.x).hypot(b.2 - p.y))
-                                        })
-                                        .cloned()
-                                })
-                                .flatten()
-                        });
+                    let selected_player = player_targets.get(sid).cloned();
                     if let Some((target, tx, ty)) = selected_player {
                         p.target_id = Some(target.clone());
                         let distance = (tx - p.x).hypot(ty - p.y);
@@ -6836,9 +9306,18 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 let step = (speed.clamp(0.0, 30.0) * 0.08)
                                     .min((distance - range * 0.85).max(0.0));
                                 if distance > 0.0 && step > 0.0 {
-                                    p.x += (tx - p.x) / distance * step;
-                                    p.y += (ty - p.y) / distance * step;
-                                    patched_players.insert(sid.clone(), serialize_player_entity(p));
+                                    let nx = p.x + (tx - p.x) / distance * step;
+                                    let ny = p.y + (ty - p.y) / distance * step;
+                                    if !crate::systems::social_economy::guild_siege::is_map(&room_map)
+                                        || crate::systems::social_economy::guild_siege::allow_move_from(
+                                            db,&room_map,room_instance.as_deref().unwrap_or(""),
+                                            p.account_id,p.x,p.y,nx,ny,now_ms,
+                                        )
+                                    {
+                                        p.x = nx;
+                                        p.y = ny;
+                                        patch_player_position(&mut patched_players, sid, p);
+                                    }
                                 }
                             }
                         } else if distance <= range + 0.25 && now_ms - p.last_attack_at >= 700 {
@@ -6894,9 +9373,18 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 if step > 0.01 {
                                     let dx = (mx - p.x) / dist;
                                     let dy = (my - p.y) / dist;
-                                    p.x += dx * step;
-                                    p.y += dy * step;
-                                    patched_players.insert(sid.clone(), serialize_player_entity(p));
+                                    let nx = p.x + dx * step;
+                                    let ny = p.y + dy * step;
+                                    if !crate::systems::social_economy::guild_siege::is_map(&room_map)
+                                        || crate::systems::social_economy::guild_siege::allow_move_from(
+                                            db,&room_map,room_instance.as_deref().unwrap_or(""),
+                                            p.account_id,p.x,p.y,nx,ny,now_ms,
+                                        )
+                                    {
+                                        p.x = nx;
+                                        p.y = ny;
+                                        patch_player_position(&mut patched_players, sid, p);
+                                    }
                                 }
                             } else if now_ms - p.last_attack_at >= 700 {
                                 let step_idx = p.auto_skill_idx;
@@ -6932,6 +9420,8 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     }
                 }
 
+                tick_fast_world_progression(&state, room, db, now_ms, cfg.combat.pvp_enabled);
+
                 // Persist damage, effects and respawns in the same transaction
                 // as the kill reward, before any combat packet is delivered.
                 if !in_arena {
@@ -6951,6 +9441,13 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         ch["mp"] = json!(p.mp);
                         ch["x"] = json!(p.x);
                         ch["y"] = json!(p.y);
+                        if let Some(patch) =
+                            crate::systems::companion_home::sword_runtime::tick(
+                                &state, ch, p, now_ms,
+                            )
+                        {
+                            patched_players.insert(p.session_id.clone(), patch);
+                        }
                         let effects = combat_effects::serialize(&p.effects, now_ms);
                         ch["effects"] = json!(effects
                             .as_object()
@@ -6964,11 +9461,22 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         }
                     }
                 }
+                crate::systems::hoang_lang_secret::checkpoint_room(&state, db, room, now_ms)?;
+                crate::systems::vault::checkpoint_room(&state, db, room, now_ms)?;
+                crate::systems::ui_spar::checkpoint_room(&state, db, room, now_ms)?;
+                for sid in patched_players.keys().cloned().collect::<Vec<_>>() {
+                    if let Some(p)=room.players.get(&sid) {
+                        patched_players.insert(sid,serialize_player_entity(p));
+                    }
+                }
                 for kill in dot_kills {
                     let killer_account_id = kill.killer_account_id;
-                    if let Some(reward) = crate::systems::combat::grant_dot_kill_in_db(
-                        &state, db, kill, &cfg,
-                    ) {
+                    let credited = crate::systems::combat::credited_accounts(
+                        &state, db, room, &kill.damage_contributors,
+                    );
+                    if let Some(reward) = crate::systems::combat::grant_dot_kill_with_room_credits_in_db(
+                        &state, db, room, kill, &cfg, &credited,
+                    )? {
                         if let Some((sid, player)) = room.players.iter_mut()
                             .find(|(_, player)| player.account_id == killer_account_id)
                         {
@@ -7019,10 +9527,18 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                 Ok(())
                 }).await;
                 if let Err(error) = result {
+                    restore_motion_patches(&state, &room.room_id, pending_motion);
                     tracing::error!(%error, "Could not commit authoritative world tick");
                     continue;
                 }
+                if !pending_motion.is_empty() {
+                    broadcast_room_packet(
+                        &room,
+                        &json!({"_op":"patch", "players": pending_motion}),
+                    );
+                }
                 for (account_id, sid) in removed_sessions {
+                    state.session_devices.remove(&sid);
                     state
                         .active_sessions
                         .remove_if(&account_id, |_, active| active == &sid);
@@ -7032,21 +9548,9 @@ pub async fn run_world_loop(state: Arc<AppState>) {
             crate::systems::arena::tick(&state, &room_arc, now_ms).await;
             crate::systems::social_economy::tick_activities(&state, &room_arc, now_ms).await;
 
-            {
+            if progression_due {
                 let mut room = room_arc.write().await;
                 let result = commit_room_change(&state, &mut room, |db, room| {
-                    crate::systems::cultivation::tick_progression(
-                        &state,
-                        room,
-                        &mut db.characters,
-                        now_ms,
-                    );
-                    crate::systems::companion_home::tick_companions(
-                        &state,
-                        room,
-                        &mut db.characters,
-                        now_ms,
-                    );
                     let map_id = room.map_id.clone();
                     let room_instance = room_garden_instance(&room).map(str::to_owned);
                     for p in room.players.values_mut() {
@@ -7060,6 +9564,10 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 continue;
                             }
                             let online_at = ch["svOnlineTickAt"].as_i64().unwrap_or(now_ms);
+                            let seen_at = ch["lastSeen"].as_i64().unwrap_or(0);
+                            if now_ms.saturating_sub(seen_at) >= 60_000 || seen_at > now_ms {
+                                ch["lastSeen"] = json!(now_ms);
+                            }
                             let minutes = now_ms.saturating_sub(online_at).max(0) / 60_000;
                             if minutes > 0 {
                                 crate::systems::liveops::record_online_minutes(

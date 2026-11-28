@@ -17,6 +17,11 @@ export const soulWindow = { id: "soul", title: () => "Đoạt Hồn", icon: "skx
       text(body, "Tính năng Đoạt Hồn chưa được máy chủ mở.");
       return;
     }
+    if (data.bannerUntil > data.at) {
+      text(body, "Đoạt Hồn Phiên đang có hiệu lực", true);
+      text(body, `Còn ${seconds(data, data.bannerUntil)} giây. Hạ đối thủ trong PK sẽ để lại dấu hồn; đứng trong 4 ô để thu hồn. Một lần bắt thành công hoặc tử trận sẽ mất hiệu lực phiên.`);
+    }
+    if (!data.wait && !data.jail && !data.channel) text(body, "Hồn phách chờ tối đa 30 giây sau khi bị người có phiên hạ. Đoạt Hồn cần 5 giây; đồng đội hoặc người cùng tông Chiêu Hồn trong 10 giây. Giam giữ tối đa 2 phút; hết hạn hoặc được cứu sẽ hồi sinh tại Lạc Phong.");
     if (data.wait) {
       text(body, "Hồn phách đang chờ thu nhận", true);
       text(body, `Còn ${seconds(data, data.wait.until)} giây. Hết thời gian sẽ trở về Lạc Phong.`);
@@ -43,7 +48,7 @@ export const soulWindow = { id: "soul", title: () => "Đoạt Hồn", icon: "skx
       text(box, channel.kind === "capture" ? "Đang thu hồn…" : "Đang Chiêu Hồn…", true);
       text(box, `Còn ${seconds(data, channel.until)} giây · Di chuyển hoặc chịu sát thương từ người chơi sẽ ngắt vận công. Quái đánh không ngắt.`);
     }
-    const markers = data.markers.filter((m) => m.near && (m.canCapture || m.canRescue));
+    const markers = (data.markers ?? []).filter((m) => m.near && (m.canCapture || m.canRescue));
     for (const m of markers) {
       const card = body.add(new Panel(root, { dir: "col", align: "stretch", gap: 8, pad: 12 }, "soul-" + m.id, { r: 8, fill: ink.sky100, border: [1, ink.sky300] }));
       const heading = card.add(new Column(root, { dir: "row", align: "center", gap: 10 }));

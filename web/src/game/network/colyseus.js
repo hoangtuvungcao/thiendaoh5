@@ -108,6 +108,8 @@ function hydratePlayer(raw, existing) {
   target.gem = String(raw.gem ?? target.gem ?? "");
   target.grk = Number(raw.grk ?? target.grk ?? 0);
   target.vip = Number(raw.vip ?? target.vip ?? 0);
+  target.side = raw.side === null ? 0 : Number(raw.side ?? target.side ?? 0);
+  target.wr = raw.wr === null ? 0 : Number(raw.wr ?? target.wr ?? 0);
   target.n = Number(raw.n ?? target.n ?? 1);
   target.name = String(raw.name ?? target.name ?? "");
   target.x = Number(raw.x ?? target.x ?? 11.5);

@@ -19,8 +19,6 @@ use std::sync::Arc;
 use std::time::Duration;
 use uuid::Uuid;
 
-static VOICE_WRITES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
 static AUTH_WRITES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[derive(Debug)]
@@ -125,6 +123,9 @@ async fn publish_auth_session(
 #[cfg(test)]
 #[path = "auth_persistence_tests.rs"]
 mod persistence_tests;
+#[cfg(test)]
+#[path = "voice_cache_tests.rs"]
+mod voice_cache_tests;
 
 fn valid_username(username: &str) -> bool {
     (3..=24).contains(&username.len())
@@ -317,7 +318,7 @@ pub async fn api_servers(
                         "realm": ch.get("realm").and_then(|v| v.as_i64()).unwrap_or(0),
                         "layer": ch.get("layer").and_then(|v| v.as_i64()).unwrap_or(1),
                         "power": ch.get("power").and_then(|v| v.as_i64()).unwrap_or(168),
-                        "lastSeen": Utc::now().timestamp_millis()
+                        "lastSeen": ch["lastSeen"].as_i64().unwrap_or(0).max(0)
                     }));
                 }
             }
@@ -914,24 +915,33 @@ pub async fn api_voice_post(
     let Some(id) = authenticated_account(&headers, &state).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    if body.is_empty() || body.len() > 512 * 1024 {
+    if body.is_empty() || body.len() > crate::voice_cache::MAX_RECORDING_BYTES {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     }
-    // Only the latest bounded recording per account is retained in memory.
-    let _guard = VOICE_WRITES.lock().await;
-    let prefix = format!("voice_{id}_");
-    state.voice_blobs.retain(|key, _| !key.starts_with(&prefix));
-    let id = format!("{prefix}{}", Uuid::new_v4().simple());
-    state.voice_blobs.insert(id.clone(), body.to_vec());
-    Json(json!({"id": id})).into_response()
+    let recording_id = format!("voice_{id}_{}", Uuid::new_v4().simple());
+    let accepted = state.voice_blobs.lock().await.insert(
+        id,
+        recording_id.clone(),
+        &body,
+        std::time::Instant::now(),
+    );
+    if !accepted {
+        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+    }
+    Json(json!({"id": recording_id})).into_response()
 }
 
 pub async fn api_voice_get(Path(id): Path<String>, State(state): State<Arc<AppState>>) -> Response {
-    if let Some(bytes) = state.voice_blobs.get(&id) {
+    let bytes = state
+        .voice_blobs
+        .lock()
+        .await
+        .get(&id, std::time::Instant::now());
+    if let Some(bytes) = bytes {
         (
             StatusCode::OK,
             [(header::CONTENT_TYPE, "audio/webm")],
-            bytes.clone(),
+            bytes,
         )
             .into_response()
     } else {

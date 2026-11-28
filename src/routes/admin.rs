@@ -87,6 +87,7 @@ pub async fn api_admin_server_config_post(
         );
     }
     let _configuration_guard = CONFIGURATION_WRITES.lock().await;
+    let mut config = state.config.write().await;
     let committed = state
         .mutate_persisted_with_documents(
             |db| {
@@ -105,11 +106,8 @@ pub async fn api_admin_server_config_post(
     if let Err(error) = committed {
         return admin_commit_error(error);
     }
-    {
-        let mut config = state.config.write().await;
-        *config = new_cfg.clone();
-        state.set_quest_reward_multiplier(new_cfg.rates.tu_vi_quest_multiplier);
-    }
+    *config = new_cfg.clone();
+    state.set_quest_reward_multiplier(new_cfg.rates.tu_vi_quest_multiplier);
     Json(json!({"ok": true, "config": new_cfg})).into_response()
 }
 
@@ -496,7 +494,8 @@ pub async fn api_admin_character_action(
                             .or_else(|| body.get("qty"))
                             .and_then(|v| v.as_i64())
                             .unwrap_or(1);
-                        add_item_to_inventory(&state, ch, item_id, qty, false);
+                        add_item_to_inventory(&state, ch, item_id, qty, false)
+                            .map_err(|error| reject_admin_change(StatusCode::BAD_REQUEST, error))?;
                     }
                 }
                 "level" => {
@@ -715,7 +714,8 @@ pub async fn api_admin_rates_post(
     Json(body): Json<Value>,
 ) -> impl IntoResponse {
     let _configuration_guard = CONFIGURATION_WRITES.lock().await;
-    let mut updated = state.config.read().await.clone();
+    let mut config = state.config.write().await;
+    let mut updated = config.clone();
     let rate = body
         .get("tuVi")
         .and_then(|v| v.as_f64())
@@ -736,7 +736,7 @@ pub async fn api_admin_rates_post(
     if let Err(error) = committed {
         return admin_commit_error(error);
     }
-    *state.config.write().await = updated;
+    *config = updated;
     Json(json!({"tuVi": rate})).into_response()
 }
 
@@ -753,7 +753,8 @@ pub async fn api_admin_realm_opening_post(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let _configuration_guard = CONFIGURATION_WRITES.lock().await;
-    let mut updated = state.config.read().await.clone();
+    let mut config = state.config.write().await;
+    let mut updated = config.clone();
     updated.world.full_realm_opening = full;
     let committed = state
         .mutate_persisted_with_documents(
@@ -769,7 +770,7 @@ pub async fn api_admin_realm_opening_post(
     if let Err(error) = committed {
         return admin_commit_error(error);
     }
-    *state.config.write().await = updated;
+    *config = updated;
     Json(json!({"full": full})).into_response()
 }
 

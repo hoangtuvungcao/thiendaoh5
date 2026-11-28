@@ -52,8 +52,8 @@ function O(f2) {
   soulIcon.onTap(() => import("../core/windowManagerStore.js").then(({ d: open }) => open("soul", true)));
   const soulRefresh = () => {
     const d2 = window.__tklSoulInfo ?? {}, token = d2.wait ?? d2.jail ?? d2.punishment, near = (d2.markers ?? []).some((m2) => m2.near && (m2.canCapture || m2.canRescue));
-    soulBox.shown = soulIcon.shown = !!(token || near || d2.channel);
-    const until = token?.until ?? token?.next ?? d2.channel?.until;
+    soulBox.shown = soulIcon.shown = !!(token || near || d2.channel || d2.bannerUntil > d2.at);
+    const until = token?.until ?? token?.next ?? d2.channel?.until ?? d2.bannerUntil;
     soulIcon.corner = until ? T(Math.max(0, (until - (d2.at ?? Date.now())) / 1e3)) : near ? `!` : ``;
     N.dirty();
   };

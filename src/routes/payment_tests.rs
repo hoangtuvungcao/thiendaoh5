@@ -4,6 +4,41 @@ use axum::body::to_bytes;
 use std::collections::HashMap;
 use tokio::sync::{mpsc, RwLock};
 
+#[tokio::test]
+async fn canceled_sepay_configuration_waiter_cannot_commit_before_cache_publication() {
+    let state = fixture().await;
+    state.save_db().await.unwrap();
+    let original = serde_json::to_value(&*state.db.read().await).unwrap();
+    let saved = std::fs::read(state.data_dir.join("runtime_db.json")).unwrap();
+    let held_reader = state.sepay_config.read().await;
+    let task_state = state.clone();
+    let task = tokio::spawn(async move {
+        admin_config_post(State(task_state), Json(json!({"topupMultiplier":3}))).await
+    });
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            if state.sepay_config.try_read().is_err() {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("SePay configuration writer must queue");
+    assert_eq!(
+        serde_json::to_value(&*state.db.read().await).unwrap(),
+        original
+    );
+    assert_eq!(
+        std::fs::read(state.data_dir.join("runtime_db.json")).unwrap(),
+        saved
+    );
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    assert_eq!(held_reader.topup_multiplier, 1.0);
+    assert!(!state.data_dir.join("sepay_config.json").exists());
+}
+
 fn cfg() -> SepayConfig {
     SepayConfig {
         enabled: true,
@@ -351,7 +386,7 @@ async fn sepay_snapshot_online_notification_and_disk_rollback() {
         cfg.topup_multiplier = 10.0;
         cfg.first_topup_multiplier = 10.0;
     }
-    state.save_db().await;
+    state.save_db().await.unwrap();
     tokio::fs::create_dir(state.data_dir.join("runtime_db.json.tmp"))
         .await
         .unwrap();

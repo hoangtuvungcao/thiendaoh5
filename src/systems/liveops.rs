@@ -11,6 +11,36 @@ use serde_json::{json, Value};
 use std::sync::{Arc, LazyLock};
 use tokio::sync::mpsc;
 
+#[path = "liveops_event_pool.rs"]
+mod event_pool;
+#[path = "liveops_firsts.rs"]
+mod firsts;
+#[path = "liveops_ranks.rs"]
+mod ranks;
+
+pub(crate) fn record_market_sale(state: &AppState, ch: &mut Value, amount: i64, now: i64) {
+    ranks::record_market_sale(state, ch, amount, now);
+}
+
+pub(crate) fn before_mutation(
+    state: &AppState,
+    db: &mut PersistentDb,
+    now: i64,
+) -> Result<PersistentDb> {
+    event_pool::sweep_expired(state, db, now)?;
+    ranks::before_mutation(state, db, now)
+}
+
+pub(crate) fn after_mutation(
+    state: &AppState,
+    before: &PersistentDb,
+    db: &mut PersistentDb,
+    now: i64,
+) -> Result<()> {
+    firsts::capture(state, before, db, now)?;
+    ranks::after_mutation(state, before, db, now)
+}
+
 static PUBLIC: LazyLock<Value> =
     LazyLock::new(|| crate::catalog::document("liveops_public_data").clone());
 static SHOP: LazyLock<Value> =
@@ -80,7 +110,9 @@ fn event_round<'a>(ch: &'a mut Value, event: &Value, round: i64) -> &'a mut Valu
     object(&mut ch["welfare"]["ev"]);
     let entry = &mut ch["welfare"]["ev"][event["id"].as_str().unwrap_or("")];
     object(entry);
-    if event["weekly"].is_array() && entry["r"].as_i64() != Some(round) {
+    if (event["weekly"].is_array() || event["rotate"].is_object())
+        && entry["r"].as_i64() != Some(round)
+    {
         let old = (event["rotate"].is_object()
             && entry["r"].is_number()
             && (number(&entry["n"]) > 0 || entry["pass"] == true))
@@ -107,6 +139,8 @@ pub(crate) fn record_progress(state: &AppState, ch: &mut Value, key: &str, amoun
     if amount <= 0 {
         return;
     }
+    super::ui_actions::record_festival_progress(state, ch, key, amount, now);
+    super::quest_progress::record_activity(state, ch, key, amount);
     record_event_progress(state, ch, key, amount, now);
     let Some(task) = state.mechanics_raw["dailyTasks"].get(key) else {
         return;
@@ -397,6 +431,7 @@ pub(crate) fn record_online_minutes(state: &AppState, ch: &mut Value, minutes: i
 }
 
 pub(crate) fn record_login(state: &AppState, ch: &mut Value, now: i64) {
+    sweep_missed_rewards(state, ch, now);
     settle_divine_owed(state, ch);
     record_return_login(ch, now);
     record_daily_login(ch, now);
@@ -583,10 +618,18 @@ fn event_entry<'a>(state: &'a AppState, id: &str) -> Option<&'a Value> {
 fn event_progress(ch: &Value, wallet: &Value, event: &Value) -> i64 {
     let id = event["id"].as_str().unwrap_or("");
     match event["kind"].as_str().unwrap_or("") {
-        "task" | "rank" | "login" => number(&ch["welfare"]["ev"][id]["n"]),
+        "task" | "login" | "rank" => number(&ch["welfare"]["ev"][id]["n"]),
         "topup" | "spend" => number(&wallet["events"][id]),
         _ => number(&wallet["events"][id]),
     }
+}
+
+pub(crate) fn ranking_metric(ch: &Value, metric: &str) -> i64 {
+    metric_value(ch, metric)
+}
+
+pub(crate) fn ranking_cosmetic_score(state: &AppState, ch: &Value) -> i64 {
+    ranks::cosmetic_score(state, ch)
 }
 
 fn metric_value(ch: &Value, metric: &str) -> i64 {
@@ -753,12 +796,24 @@ fn bail_claim<T>(message: &str) -> Result<T> {
     Err(anyhow!("{message}"))
 }
 
+#[cfg(test)]
 fn set_event_claim(
     state: &AppState,
     ch: &mut Value,
     wallet: &Value,
     data: &Value,
     now: i64,
+) -> Result<Value> {
+    set_event_claim_with_pool(state, ch, wallet, data, now, None)
+}
+
+fn set_event_claim_with_pool(
+    state: &AppState,
+    ch: &mut Value,
+    wallet: &Value,
+    data: &Value,
+    now: i64,
+    pool: Option<&Value>,
 ) -> Result<Value> {
     let id = data["ev"]
         .as_str()
@@ -767,14 +822,20 @@ fn set_event_claim(
     let event = event_entry(state, id)
         .ok_or_else(|| anyhow!("Không tìm thấy sự kiện."))?
         .clone();
+    ensure!(
+        event["kind"] != "rank"
+            || event["count"]
+                .as_str()
+                .is_some_and(|count| !count.is_empty()),
+        "Bảng xếp hạng này không có mốc tiến độ cá nhân."
+    );
     let (round, _) =
         claim_window(&event, now).ok_or_else(|| anyhow!("Sự kiện chưa mở hoặc đã kết thúc."))?;
     let i = index(data)?;
     ensure!(i < 63, "Mốc sự kiện không hợp lệ.");
-    if event["weekly"]
-        .as_array()
-        .is_some_and(|days| days.len() < 7)
-        || event["rotate"].is_object()
+    if event["weekly"].as_array().is_some_and(|days| {
+        days.len() < 7 || matches!(event["kind"].as_str(), Some("task" | "login" | "rank"))
+    }) || event["rotate"].is_object()
     {
         ensure!(
             ch["welfare"]["ev"][id]["r"].as_i64() == Some(round),
@@ -798,7 +859,11 @@ fn set_event_claim(
         .get(i)
         .ok_or_else(|| anyhow!("Mốc sự kiện không hợp lệ."))?;
     let progress = event_progress(ch, wallet, &event);
-    ensure!(progress >= number(&row["need"]), "Chưa đủ tiến độ sự kiện.");
+    if event["pool"].is_object() {
+        event_pool::require_progress(&event, pool, round, progress, number(&row["need"]))?;
+    } else {
+        ensure!(progress >= number(&row["need"]), "Chưa đủ tiến độ sự kiện.");
+    }
     let entry = &mut ch["welfare"]["ev"][id];
     object(entry);
     let bit = if premium {
@@ -812,6 +877,16 @@ fn set_event_claim(
 }
 
 fn apply_claim(state: &AppState, ch: &mut Value, data: &Value, now: i64) -> Result<Value> {
+    apply_claim_with_pool(state, ch, data, now, None)
+}
+
+fn apply_claim_with_pool(
+    state: &AppState,
+    ch: &mut Value,
+    data: &Value,
+    now: i64,
+    pool: Option<&Value>,
+) -> Result<Value> {
     let k = data["k"].as_str().unwrap_or("");
     let money_event = k == "event"
         && data["ev"]
@@ -844,7 +919,7 @@ fn apply_claim(state: &AppState, ch: &mut Value, data: &Value, now: i64) -> Resu
     }
     if k == "event" {
         let wallet = ch["wallet"].clone();
-        set_event_claim(state, ch, &wallet, data, now)
+        set_event_claim_with_pool(state, ch, &wallet, data, now, pool)
     } else {
         let mut claim = data.clone();
         if k == "fund" {
@@ -979,6 +1054,262 @@ fn back_catch_reward(ch: &Value, i: usize) -> Result<Value> {
             .push(json!({"id":material[1],"qty":material[2][i]}));
     }
     Ok(reward)
+}
+
+/// Public liveops.js Fi preserves missed paid/season/catch-up rewards by mail.
+fn sweep_missed_rewards(state: &AppState, ch: &mut Value, now: i64) {
+    object(&mut ch["welfare"]);
+    let mut owed: Vec<(String, Value)> = Vec::new();
+    let yesterday = day(now - 86_400_000);
+    let oldest = week(now - 28 * 86_400_000);
+    if ch["welfare"]["paySwept"].as_str().unwrap_or("") < yesterday.as_str() {
+        let lower = [
+            ch["welfare"]["payDay"].as_str().unwrap_or(""),
+            ch["welfare"]["paySwept"].as_str().unwrap_or(""),
+            &oldest,
+        ]
+        .into_iter()
+        .max()
+        .unwrap_or("");
+        for (key, paid) in ch["wallet"]["events"]
+            .as_object()
+            .into_iter()
+            .flat_map(|v| v.iter())
+        {
+            let Some(date) = key.strip_prefix("pay:") else {
+                continue;
+            };
+            if date < lower
+                || date > yesterday.as_str()
+                || number(paid) < 20_000
+                || ch["welfare"]["payDay"] == date
+                || ch["welfare"]["paySwept"] == date
+            {
+                continue;
+            }
+            if let Ok(date_value) = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d") {
+                owed.push((
+                    format!("payDay:{date}"),
+                    PUBLIC["payDay"][date_value.weekday().num_days_from_sunday() as usize].clone(),
+                ));
+            }
+        }
+        ch["welfare"]["paySwept"] = json!(yesterday);
+    }
+    let previous_week = week(now - 7 * 86_400_000);
+    if ch["welfare"]["payWkSwept"].as_str().unwrap_or("") < previous_week.as_str() {
+        let current_monday = (now + 25_200_000).div_euclid(86_400_000) * 86_400_000
+            - 25_200_000
+            - i64::from(
+                chrono::DateTime::from_timestamp_millis(now + 25_200_000)
+                    .unwrap()
+                    .weekday()
+                    .num_days_from_monday(),
+            ) * 86_400_000;
+        for offset in (1..=4).rev() {
+            let end = current_monday - (offset - 1) * 7 * 86_400_000 - 1;
+            let wk = week(end);
+            if wk < oldest || wk.as_str() <= ch["welfare"]["payWkSwept"].as_str().unwrap_or("") {
+                continue;
+            }
+            for key in ["payWeek", "payTotal", "spendWeek"] {
+                let saved = &ch["welfare"][if key == "spendWeek" { "spendWk" } else { key }];
+                if saved["wk"]
+                    .as_str()
+                    .is_some_and(|saved| saved > wk.as_str())
+                {
+                    continue;
+                }
+                for i in 0..PUBLIC[key].as_array().map_or(0, Vec::len) {
+                    let mut candidate = ch.clone();
+                    if let Ok(reward) =
+                        apply_claim(state, &mut candidate, &json!({"k":key,"i":i}), end)
+                    {
+                        owed.push((format!("{key}:{wk}:{i}"), reward));
+                    }
+                }
+            }
+        }
+        ch["welfare"]["payWkSwept"] = json!(previous_week);
+    }
+    for event in state.mechanics_raw["liveopsEvents"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let id = event["id"].as_str().unwrap_or("");
+        // Pooled milestones cannot be inferred from one character's progress.
+        // This legacy login sweep has no shared database snapshot; never mail a
+        // personal-only substitute for a server-wide milestone (including a
+        // rotating pool's archived round). Normal claims use atomic pool data.
+        if event["pool"].is_object() {
+            continue;
+        }
+        if event["rotate"].is_object() {
+            let span = number(&event["rotate"]["span"]).max(1) * 7 * 86_400_000;
+            for old in [true, false] {
+                let saved = if old {
+                    ch["welfare"]["ev"][id]["old"].clone()
+                } else {
+                    ch["welfare"]["ev"][id].clone()
+                };
+                let Some(round) = saved["r"].as_i64() else {
+                    continue;
+                };
+                if now
+                    <= round
+                        .saturating_add(span)
+                        .saturating_sub(1)
+                        .saturating_add(86_400_000)
+                {
+                    continue;
+                }
+                let mut claimed = [number(&saved["got"]), number(&saved["pg"])];
+                for (premium, key) in ["tiers", "premium"].into_iter().enumerate() {
+                    if premium == 1 && saved["pass"] != true {
+                        continue;
+                    }
+                    for (i, tier) in event[key]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .enumerate()
+                        .take(63)
+                    {
+                        if number(&saved["n"]) >= number(&tier["need"])
+                            && !mask(&json!(claimed[premium]), i)
+                        {
+                            owed.push((
+                                format!("event:{id}:{round}:{premium}:{i}"),
+                                tier["reward"].clone(),
+                            ));
+                            claimed[premium] |= 1_i64 << i;
+                        }
+                    }
+                }
+                let entry = &mut ch["welfare"]["ev"][id];
+                if old {
+                    entry.as_object_mut().unwrap().remove("old");
+                } else {
+                    entry["got"] = json!(claimed[0]);
+                    entry["pg"] = json!(claimed[1]);
+                    entry["n"] = json!(0);
+                    entry.as_object_mut().unwrap().remove("r");
+                }
+            }
+            continue;
+        }
+        if event["weekly"].is_array() {
+            continue;
+        }
+        let end = event["to"]
+            .as_str()
+            .and_then(|s| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").ok())
+            .map(|t| t.and_utc().timestamp_millis() - 25_200_000 + 59_999)
+            .or_else(|| {
+                let to = event["open"]["to"].as_i64()?;
+                let server_day = super::shop::server_day(now);
+                if server_day == 0 {
+                    return None;
+                }
+                let opening = (now + 25_200_000).div_euclid(86_400_000) * 86_400_000
+                    - 25_200_000
+                    - (server_day - 1) * 86_400_000;
+                let (h, m) = event["open"]["at"]
+                    .as_str()
+                    .unwrap_or("22:00")
+                    .split_once(':')?;
+                Some(
+                    opening
+                        + (to - 1) * 86_400_000
+                        + (h.parse::<i64>().ok()? * 60 + m.parse::<i64>().ok()?) * 60_000
+                        - 1,
+                )
+            });
+        let Some(end) = end.filter(|end| now > end.saturating_add(86_400_000)) else {
+            continue;
+        };
+        for (premium, key) in ["tiers", "premium"].into_iter().enumerate() {
+            for i in 0..event[key].as_array().map_or(0, Vec::len) {
+                let before = ch.clone();
+                match apply_claim(
+                    state,
+                    ch,
+                    &json!({"k":"event","ev":id,"i":i,"p":premium}),
+                    end,
+                ) {
+                    Ok(reward) => owed.push((format!("event:{id}:{end}:{premium}:{i}"), reward)),
+                    Err(_) => *ch = before,
+                }
+            }
+        }
+    }
+    let back = ch["welfare"]["back"].clone();
+    let expired = back["at"]
+        .as_i64()
+        .is_some_and(|at| now >= at.saturating_add(864_000_000));
+    let mut catch = number(&back["owe"]);
+    if expired && back["long"] == true {
+        for (i, need) in PUBLIC["backCatchNeeds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .take(63)
+        {
+            if number(&back["pts"]) >= number(need) && !mask(&back["cg"], i) {
+                catch |= 1_i64 << i;
+            }
+        }
+    }
+    for i in 0..PUBLIC["backCatchNeeds"]
+        .as_array()
+        .map_or(0, Vec::len)
+        .min(63)
+    {
+        if catch & (1_i64 << i) != 0 {
+            if let Ok(reward) = back_catch_reward(ch, i) {
+                owed.push((
+                    format!("backCatch:{}:{i}", back["at"].as_i64().unwrap_or(0)),
+                    reward,
+                ));
+            }
+        }
+    }
+    if catch > 0 {
+        if expired && back["long"] == true {
+            ch["welfare"]["back"]["cg"] = json!(number(&back["cg"]) | catch);
+        }
+        ch["welfare"]["back"].as_object_mut().unwrap().remove("owe");
+    }
+    if !owed.is_empty() && !ch["mail"].is_array() {
+        ch["mail"] = json!([]);
+    }
+    for (receipt, reward) in owed {
+        let id = format!("liveops:{receipt}");
+        let mail = ch["mail"].as_array_mut().unwrap();
+        if mail.iter().any(|row| row["id"] == id) {
+            continue;
+        }
+        let mut row = reward;
+        object(&mut row);
+        for (key, value) in [
+            ("id", json!(id)),
+            ("from", json!("Phúc Lợi")),
+            ("subject", json!("Phần thưởng chưa nhận")),
+            (
+                "body",
+                json!("Phần thưởng đủ điều kiện đã được tự động gửi vào hộp thư."),
+            ),
+            ("at", json!(now)),
+            ("expires", json!(now.saturating_add(30 * 86_400_000))),
+            ("claimed", json!(false)),
+            ("read", json!(false)),
+        ] {
+            row[key] = value;
+        }
+        mail.push(row);
+    }
 }
 
 fn set_loyalty_claim(ch: &mut Value, data: &Value, now: i64) -> Result<Value> {
@@ -1204,13 +1535,20 @@ fn candidates(win: &str, state: &AppState) -> Vec<Value> {
     out
 }
 
-fn claim_many(state: &AppState, ch: &mut Value, win: &str, now: i64) -> Result<Vec<Value>> {
+fn claim_many(
+    state: &AppState,
+    ch: &mut Value,
+    win: &str,
+    now: i64,
+    pools: &std::collections::HashMap<String, Value>,
+) -> Result<Vec<Value>> {
     let mut rewards = Vec::new();
     for req in candidates(win, state) {
         let before = ch.clone();
         // Keep a failed candidate local to that tier. In particular, an
         // unready activity tier must not discard earlier earned rewards.
-        match apply_claim(state, ch, &req, now) {
+        let pool = req["ev"].as_str().and_then(|id| pools.get(id));
+        match apply_claim_with_pool(state, ch, &req, now, pool) {
             Ok(reward) => rewards.push(reward),
             Err(_) => *ch = before,
         }
@@ -1283,14 +1621,17 @@ async fn spin_transact(
     roll: f64,
 ) -> Result<(Value, usize)> {
     state
-        .mutate_persisted(|db| {
-            let ch = db
-                .characters
-                .get_mut(&account_id)
-                .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
-            let selected = spin_wheel(state, ch, now, roll)?;
-            Ok((ch.clone(), selected))
-        })
+        .mutate_persisted_finalized(
+            |db| {
+                let ch = db
+                    .characters
+                    .get_mut(&account_id)
+                    .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
+                let selected = spin_wheel(state, ch, now, roll)?;
+                Ok((Value::Null, selected))
+            },
+            |db, (ch, _)| *ch = db.characters[&account_id].clone(),
+        )
         .await
 }
 
@@ -1301,24 +1642,31 @@ async fn transact(
     now: i64,
 ) -> Result<(Value, Vec<Value>)> {
     state
-        .mutate_persisted(|db: &mut PersistentDb| {
-            let ch = db
-                .characters
-                .get_mut(&account_id)
-                .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
-            let rewards = if req["kind"] == "all" {
-                let win = req["win"].as_str().unwrap_or("welfare");
-                claim_many(state, ch, win, now)?
-            } else {
-                let reward = apply_claim(state, ch, &req["data"], now)?;
-                reward_many(state, ch, std::slice::from_ref(&reward))?;
-                vec![reward]
-            };
-            if req["kind"] == "all" {
-                reward_many(state, ch, &rewards)?;
-            }
-            Ok((ch.clone(), rewards))
-        })
+        .mutate_persisted_finalized(
+            |db: &mut PersistentDb| {
+                // Aggregate under the same commit lock that consumes claim bits and
+                // grants rewards, including offline characters' persisted progress.
+                let pools = event_pool::snapshots(state, db, now);
+                let ch = db
+                    .characters
+                    .get_mut(&account_id)
+                    .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
+                let rewards = if req["kind"] == "all" {
+                    let win = req["win"].as_str().unwrap_or("welfare");
+                    claim_many(state, ch, win, now, &pools)?
+                } else {
+                    let pool = req["data"]["ev"].as_str().and_then(|id| pools.get(id));
+                    let reward = apply_claim_with_pool(state, ch, &req["data"], now, pool)?;
+                    reward_many(state, ch, std::slice::from_ref(&reward))?;
+                    vec![reward]
+                };
+                if req["kind"] == "all" {
+                    reward_many(state, ch, &rewards)?;
+                }
+                Ok((Value::Null, rewards))
+            },
+            |db, (ch, _)| *ch = db.characters[&account_id].clone(),
+        )
         .await
 }
 
@@ -1329,10 +1677,35 @@ pub async fn handle_message(
     msg_type: &str,
     data: &Value,
 ) -> bool {
-    if !matches!(msg_type, "claim" | "claimAll" | "wheelSpin") {
+    if !matches!(
+        msg_type,
+        "claim" | "claimAll" | "wheelSpin" | "eventPool" | "eventRank" | "raceMine" | "firsts"
+    ) {
         return false;
     }
     let now = Utc::now().timestamp_millis();
+    if msg_type == "firsts" {
+        let db = state.db.read().await;
+        if db.characters.contains_key(&account_id) {
+            send_room_msg(tx, "firsts", firsts::view(&db));
+        } else {
+            reject_action(tx, "Không tìm thấy nhân vật.");
+        }
+        return true;
+    }
+    if matches!(msg_type, "eventRank" | "raceMine") {
+        if let Err(error) = ranks::handle_message(state, account_id, tx, msg_type, data, now).await
+        {
+            reject_action(tx, &error.to_string());
+        }
+        return true;
+    }
+    if msg_type == "eventPool" {
+        if let Err(error) = event_pool::send_snapshot(state, account_id, tx, data, now).await {
+            reject_action(tx, &error.to_string());
+        }
+        return true;
+    }
     if msg_type == "wheelSpin" {
         let roll = rand::thread_rng().gen::<f64>();
         match spin_transact(state, account_id, now, roll).await {
@@ -1468,6 +1841,106 @@ mod tests {
         .is_err());
     }
 
+    #[tokio::test]
+    async fn missed_paid_rewards_mail_once_and_failed_save_cannot_consume_the_sweep() {
+        let mut state = crate::state::test_support::state();
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["liveopsEvents"] = json!([]);
+        let now = instant("2026-11-30 10:00");
+        let original = json!({"inventory":[],"wallet":{"khoa":5,"events":{
+            "pay:2026-11-23":20000,"pay:2026-11-28":80000,"spend:2026-11-23":1000
+        }},"welfare":{"payTotal":{"wk":"2026-11-23","got":1}}});
+        state
+            .mutate_persisted(|db| {
+                db.characters.insert(1, original.clone());
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let tmp = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&tmp).await.unwrap();
+        assert!(state
+            .mutate_persisted(|db| {
+                sweep_missed_rewards(&state, db.characters.get_mut(&1).unwrap(), now);
+                Ok(())
+            })
+            .await
+            .is_err());
+        assert_eq!(state.db.read().await.characters[&1], original);
+        tokio::fs::remove_dir(&tmp).await.unwrap();
+        state
+            .mutate_persisted(|db| {
+                sweep_missed_rewards(&state, db.characters.get_mut(&1).unwrap(), now);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let first = state.db.read().await.characters[&1].clone();
+        let ids: Vec<_> = first["mail"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids.len(), 5);
+        for id in [
+            "liveops:payDay:2026-11-23",
+            "liveops:payDay:2026-11-28",
+            "liveops:payWeek:2026-11-23:0",
+            "liveops:payTotal:2026-11-23:1",
+            "liveops:spendWeek:2026-11-23:0",
+        ] {
+            assert!(ids.contains(&id), "missing {id}");
+        }
+        assert_eq!(first["wallet"]["khoa"], 5);
+        assert_eq!(first["welfare"]["payTotal"]["got"], 1);
+        assert_eq!(first["welfare"]["payWkSwept"], "2026-11-23");
+        let restored = AppState::load(state.base_dir.clone()).unwrap();
+        restored
+            .mutate_persisted(|db| {
+                sweep_missed_rewards(&restored, db.characters.get_mut(&1).unwrap(), now);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert_eq!(restored.db.read().await.characters[&1], first);
+    }
+
+    #[test]
+    fn expired_seasons_and_return_catchup_mail_only_unclaimed_earned_tiers() {
+        let mut state = crate::state::test_support::state();
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["liveopsEvents"] = json!([
+            {"id":"season","kind":"task","weekly":[1,2,3,4,5,6,0],"rotate":{"from":"2026-11-02","span":1,"every":2},
+                "tiers":[{"need":1,"reward":{"khoa":10}},{"need":3,"reward":{"khoa":20}}],
+                "premium":[{"need":2,"reward":{"khoa":30}}]},
+            {"id":"fixed","kind":"task","from":"2026-11-01 00:00","to":"2026-11-20 23:59",
+                "tiers":[{"need":1,"reward":{"khoa":5}}]},
+            {"id":"rank","kind":"rank","from":"2026-11-01 00:00","to":"2026-11-20 23:59",
+                "tiers":[{"need":1,"reward":{"khoa":9999}}]}
+        ]);
+        let now = instant("2026-11-30 10:00");
+        let mut ch = json!({"realm":2,"layer":3,"wallet":{},"welfare":{
+            "ev":{"season":{"r":instant("2026-11-09 00:00"),"n":3,"got":1,"pass":true,"pg":0},
+                "fixed":{"n":1},"rank":{"n":999999}},
+            "back":{"at":instant("2026-11-01 10:00"),"long":true,"pts":360,"cg":1}
+        }});
+        sweep_missed_rewards(&state, &mut ch, now);
+        assert_eq!(ch["mail"].as_array().unwrap().len(), 4);
+        assert_eq!(ch["welfare"]["ev"]["season"]["got"], 3);
+        assert_eq!(ch["welfare"]["ev"]["season"]["pg"], 1);
+        assert_eq!(ch["welfare"]["ev"]["season"]["n"], 0);
+        assert!(ch["welfare"]["ev"]["season"]["r"].is_null());
+        assert_eq!(ch["welfare"]["back"]["cg"], 3);
+        assert_eq!(ch["welfare"]["ev"]["fixed"]["got"], 1);
+        assert!(ch["mail"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["khoa"] != 9999));
+        let first = ch.clone();
+        sweep_missed_rewards(&state, &mut ch, now);
+        assert_eq!(ch, first);
+    }
+
     #[test]
     fn online_minutes_and_event_login_use_server_day_and_weekly_round() {
         let mut state = crate::state::test_support::state();
@@ -1595,6 +2068,82 @@ mod tests {
             instant("2026-11-30 10:00")
         )
         .is_err());
+    }
+
+    #[tokio::test]
+    async fn profession_milestones_use_recorded_orders_and_roll_back_claims_with_rewards() {
+        let mut state = crate::state::test_support::state();
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["liveopsEvents"] = json!([
+            {"id":"profession","kind":"rank","count":"smithOrder",
+                "from":"2026-11-27 00:00","to":"2026-11-29 23:59",
+                "rank":{"min":9,"top":[]},
+                "tiers":[{"need":3,"reward":{"khoa":20}}]}
+        ]);
+        let now = instant("2026-11-28 10:00");
+        state
+            .mutate_persisted(|db| {
+                let mut ch = json!({"inventory":[],"mail":[],
+                "wallet":{"khoa":5,"events":{"profession":999999}}});
+                record_event_progress(&state, &mut ch, "smithOrder", 2, now);
+                db.characters.insert(1, ch);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let request = json!({"kind":"one","data":{"k":"event","ev":"profession","i":0,"n":999999,"reward":{"khoa":999999}}});
+        assert!(transact(&state, 1, &request, now).await.is_err());
+        state
+            .mutate_persisted(|db| {
+                record_event_progress(
+                    &state,
+                    db.characters.get_mut(&1).unwrap(),
+                    "smithOrder",
+                    1,
+                    now,
+                );
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let original = state.db.read().await.characters[&1].clone();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        assert!(transact(&state, 1, &request, now).await.is_err());
+        assert_eq!(state.db.read().await.characters[&1], original);
+        std::fs::remove_dir(&blocked).unwrap();
+        let (saved, rewards) = transact(&state, 1, &request, now).await.unwrap();
+        assert_eq!(rewards, vec![json!({"khoa":20})]);
+        assert_eq!(saved["wallet"]["khoa"], 25);
+        assert_eq!(saved["welfare"]["ev"]["profession"]["got"], 1);
+        assert!(transact(&state, 1, &request, now).await.is_err());
+        let restarted = AppState::load(state.base_dir.clone()).unwrap();
+        assert!(transact(&restarted, 1, &request, now).await.is_err());
+        assert_eq!(
+            restarted.db.read().await.characters[&1]["wallet"]["khoa"],
+            25
+        );
+    }
+
+    #[test]
+    fn seven_day_milestones_cannot_spend_previous_round_progress_or_claim_bits() {
+        let mut state = crate::state::test_support::state();
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["liveopsEvents"] = json!([
+            {"id":"profession","kind":"rank","count":"alchemyOrder","weekly":[1,2,3,4,5,6,0],
+                "tiers":[{"need":3,"reward":{"khoa":20}}]}
+        ]);
+        let mut ch = json!({"welfare":{"ev":{"profession":{
+            "r":instant("2026-11-23 00:00"),"n":99999,"got":0}}}});
+        let monday = instant("2026-11-30 10:00");
+        let request = json!({"ev":"profession","i":0});
+        let original = ch.clone();
+        assert!(set_event_claim(&state, &mut ch, &json!({}), &request, monday).is_err());
+        assert_eq!(ch, original);
+        record_event_progress(&state, &mut ch, "alchemyOrder", 2, monday);
+        assert_eq!(ch["welfare"]["ev"]["profession"]["n"], 2);
+        assert!(set_event_claim(&state, &mut ch, &json!({}), &request, monday).is_err());
+        record_event_progress(&state, &mut ch, "alchemyOrder", 1, monday);
+        assert!(set_event_claim(&state, &mut ch, &json!({}), &request, monday).is_ok());
+        assert!(set_event_claim(&state, &mut ch, &json!({}), &request, monday).is_err());
     }
 
     #[tokio::test]

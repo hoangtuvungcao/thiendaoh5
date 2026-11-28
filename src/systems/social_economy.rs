@@ -178,12 +178,33 @@ fn lt_exchange_transaction(
 
 #[path = "social_activities.rs"]
 mod activities;
+#[path = "activity_rewards.rs"]
+pub(crate) mod activity_rewards;
+#[path = "guild_siege.rs"]
+pub(crate) mod guild_siege;
 #[path = "social_market_history.rs"]
 mod market_history;
+#[path = "social_utilities.rs"]
+mod utilities;
 #[path = "social_world.rs"]
 mod world;
 
-pub(crate) use activities::{activity_instance, tick_activities};
+pub(crate) use activities::activity_instance;
+
+pub(crate) fn valid_quiz_courtyard(db: &PersistentDb, ch: &Value, instance: &str) -> bool {
+    utilities::valid_quiz_courtyard(db, ch, instance)
+}
+
+pub(crate) async fn tick_activities(
+    state: &Arc<AppState>,
+    room: &Arc<tokio::sync::RwLock<crate::state::MapRoom>>,
+    now: i64,
+) {
+    utilities::tick(state, room, now).await;
+    super::social_wedding::tick(state, room, now).await;
+    super::tong_van::tick(state, room, now).await;
+    activities::tick_activities(state, room, now).await;
+}
 pub(crate) fn activity_day(now: i64) -> String {
     world::day(now)
 }
@@ -201,11 +222,19 @@ pub(crate) fn record_pvp_kill(
     killer: u64,
     victim: u64,
     now: i64,
-) {
+) -> bool {
+    let previous_claim = db
+        .characters
+        .get(&killer)
+        .and_then(|ch| ch["svBountyKills"][victim.to_string()].as_i64());
     if let Err(error) = world::bounty_kill(state, db, killer, victim, now) {
         tracing::warn!("Cannot settle bounty: {error}");
     }
     activities::record_pvp_kill(db, killer, victim, now);
+    db.characters
+        .get(&killer)
+        .and_then(|ch| ch["svBountyKills"][victim.to_string()].as_i64())
+        .is_some_and(|at| at == now && previous_claim != Some(at))
 }
 
 fn currency_delta(state: &AppState, ch: &mut Value, cur: &str, delta: i64) -> anyhow::Result<()> {
@@ -540,6 +569,9 @@ fn market_transaction(
         .get_mut(&seller_id)
         .ok_or_else(|| anyhow::anyhow!("Không tìm thấy người bán."))?;
     currency_delta(state, seller, cur, price - tax)?;
+    if cur == "ngoc" {
+        crate::systems::liveops::record_market_sale(state, seller, price - tax, now);
+    }
     crate::systems::liveops::record_progress(state, seller, "market", 1, now);
     let buyer = db.characters.get_mut(&account_id).unwrap();
     crate::systems::liveops::record_progress(state, buyer, "market", 1, now);
@@ -640,6 +672,15 @@ pub async fn handle_social_economy_message(
     msg_type: &str,
     data: &Value,
 ) -> bool {
+    if utilities::handle(state, account_id, tx, msg_type, data).await {
+        return true;
+    }
+    if super::social_wedding::handle(state, account_id, tx, msg_type, data).await {
+        return true;
+    }
+    if super::social_bonds::handle(state, account_id, tx, msg_type, data).await {
+        return true;
+    }
     if msg_type == "ltExchangeInfo" {
         let db = state.db.read().await;
         let Some(ch) = db.characters.get(&account_id) else {
@@ -698,6 +739,9 @@ pub async fn handle_social_economy_message(
     if super::liveops::handle_message(state, account_id, tx, msg_type, data).await {
         return true;
     }
+    if super::tong_van::handle(state, account_id, tx, msg_type, data).await {
+        return true;
+    }
     if activities::handle(state, account_id, tx, msg_type, data).await {
         return true;
     }
@@ -739,16 +783,19 @@ pub async fn handle_social_economy_message(
             None
         };
         let outcome = state
-            .mutate_persisted(|db| {
-                market_transaction(
-                    state,
-                    db,
-                    account_id,
-                    msg_type,
-                    data,
-                    chrono::Utc::now().timestamp_millis(),
-                )
-            })
+            .mutate_persisted_finalized(
+                |db| {
+                    market_transaction(
+                        state,
+                        db,
+                        account_id,
+                        msg_type,
+                        data,
+                        chrono::Utc::now().timestamp_millis(),
+                    )
+                },
+                |db, ch| *ch = db.characters[&account_id].clone(),
+            )
             .await;
         match outcome {
             Ok(snapshot) => {
@@ -1083,7 +1130,7 @@ mod tests {
     #[tokio::test]
     async fn lt_exchange_storage_failure_rolls_back_and_can_retry() {
         let mut f = exchange_fixture().await;
-        f.state.save_db().await;
+        f.state.save_db().await.unwrap();
         let before = f.state.db.read().await.characters[&1].clone();
         let path = f.state.data_dir.join("runtime_db.json");
         let disk_before = tokio::fs::read(&path).await.unwrap();
@@ -1278,7 +1325,7 @@ mod tests {
     #[tokio::test]
     async fn lt_thuong_conversion_rolls_back_disk_failure_and_only_then_retries() {
         let mut f = conversion_fixture().await;
-        f.state.save_db().await;
+        f.state.save_db().await.unwrap();
         let before = f.state.db.read().await.characters[&1].clone();
         let path = f.state.data_dir.join("runtime_db.json");
         let disk_before = tokio::fs::read(&path).await.unwrap();

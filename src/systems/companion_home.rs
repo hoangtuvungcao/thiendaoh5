@@ -4,10 +4,79 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::{mpsc, RwLock};
 
+#[path = "cosmetic_stars.rs"]
+mod cosmetic_stars;
 #[path = "garden.rs"]
 mod garden;
 #[path = "companion_lifecycle.rs"]
 mod lifecycle;
+#[path = "sword_runtime.rs"]
+pub(crate) mod sword_runtime;
+
+pub(crate) fn room_pet(ch: &Value) -> String {
+    lifecycle::room_pet(ch)
+}
+
+pub(crate) fn room_ride(ch: &Value) -> String {
+    if !sword_runtime::mounted(ch, chrono::Utc::now().timestamp_millis()) {
+        String::new()
+    } else {
+        ch["sword"]["skin"].as_str().unwrap_or("").to_string()
+    }
+}
+
+fn complete_skill_skin<'a>(state: &AppState, ch: &'a Value) -> Option<&'a str> {
+    let outfit = ch["cos"]["on"]["outfit"]
+        .as_str()
+        .filter(|id| !id.is_empty())?;
+    let entry = state.mechanics_raw["cosmetics"]
+        .as_array()?
+        .iter()
+        .find(|entry| entry["id"] == outfit && entry["slot"] == "outfit")?;
+    if entry["fxSkin"] != true || !cosmetic_unlocked(state, ch, "outfit", outfit) {
+        return None;
+    }
+    let banners = crate::catalog::document("tkl_ky_duyen_public")["banners"].as_array()?;
+    let banner = banners.iter().find(|banner| banner["outfit"] == outfit)?;
+    let slots: &[&str] = if banner["prem"].is_object() {
+        &["outfit", "frame", "bg", "layer", "spirit", "mount"]
+    } else {
+        &["outfit", "frame", "bg", "layer"]
+    };
+    slots
+        .iter()
+        .all(|slot| {
+            let id = if matches!(*slot, "spirit" | "mount") {
+                banner["prem"][*slot].as_str()
+            } else {
+                banner[*slot].as_str()
+            };
+            id.filter(|id| !id.is_empty()).is_some_and(|id| {
+                if *slot == "mount" {
+                    ch["sword"].is_object() && owns(&ch["sword"]["owned"], id)
+                } else {
+                    state.mechanics_raw["cosmetics"]
+                        .as_array()
+                        .and_then(|rows| rows.iter().find(|row| row["id"] == id))
+                        .and_then(|row| row["slot"].as_str())
+                        .is_some_and(|slot| cosmetic_unlocked(state, ch, slot, id))
+                }
+            })
+        })
+        .then_some(outfit)
+}
+
+/// Public skill rendering uses the room entity's `fxs` field for a completed
+/// Kỳ Duyên outfit set, independently of its equipped decorative effects.
+pub(crate) fn room_fxs(state: &AppState, ch: &Value) -> String {
+    if ch["cos"]["fxOff"] == true {
+        return String::new();
+    }
+    complete_skill_skin(state, ch)
+        .or_else(|| ch["cos"]["on"]["fxs"].as_str())
+        .unwrap_or("")
+        .to_string()
+}
 
 pub fn garden_modifiers(ch: &Value) -> std::collections::HashMap<String, f64> {
     let mut sum = garden::modifiers(ch);
@@ -15,6 +84,13 @@ pub fn garden_modifiers(ch: &Value) -> std::collections::HashMap<String, f64> {
         *sum.entry(key).or_default() += value;
     }
     sum
+}
+
+pub(crate) fn cosmetic_modifiers(
+    state: &AppState,
+    ch: &Value,
+) -> std::collections::HashMap<String, f64> {
+    cosmetic_stars::modifiers(state, ch)
 }
 
 pub(crate) fn use_companion_item(
@@ -30,10 +106,12 @@ pub(crate) fn use_companion_item(
 pub(crate) fn tick_companions(
     state: &AppState,
     room: &mut MapRoom,
-    characters: &mut std::collections::HashMap<u64, Value>,
+    db: &mut crate::state::PersistentDb,
     now: i64,
+    pvp_enabled: bool,
 ) {
-    lifecycle::tick(state, room, characters, now);
+    let targets = super::pvp::companion_targets(state, db, room, pvp_enabled, now);
+    lifecycle::tick_with_targets(state, room, &mut db.characters, now, &targets);
 }
 
 /// Extra meditation rate from personal Linh Uẩn, the garden's Tĩnh Thất
@@ -293,7 +371,7 @@ async fn handle_garden(
     } else {
         std::collections::HashMap::new()
     };
-    let result=state.mutate_persisted(|db| {
+    let result=state.mutate_persisted_finalized(|db| {
         let mut actor=db.characters.get(&account_id).cloned().ok_or_else(||anyhow::anyhow!("Không tìm thấy nhân vật."))?;
         garden::normalize(&mut actor,now,&day)?;
         if matches!(msg,"gvHome"|"gvVisit") {
@@ -364,7 +442,7 @@ async fn handle_garden(
         envelope["home"]=json!(room_owner==Some(account_id));envelope["guests"]=json!(guests.len());
         db.characters.insert(account_id,actor.clone());
         Ok((actor,envelope,travel))
-    }).await;
+    }, |db, (actor, _, _)| *actor = db.characters[&account_id].clone()).await;
     match result {
         Ok((snapshot, envelope, travel)) => {
             let visitor_gift = snapshot["gv"]["day"]["visitorGift"]
@@ -400,6 +478,58 @@ fn owns(list: &Value, id: &str) -> bool {
             .unwrap_or(false)
 }
 
+fn appearance_unlocked(ch: &Value, catalog: &Value, id: &str, rule: &str, owned: &Value) -> bool {
+    if id.is_empty() {
+        return true;
+    }
+    let Some(entry) = catalog
+        .as_array()
+        .and_then(|rows| rows.iter().find(|entry| entry["id"] == id))
+    else {
+        return false;
+    };
+    if entry["gender"]
+        .as_str()
+        .is_some_and(|gender| ch["appearance"]["gender"].as_str() != Some(gender))
+    {
+        return false;
+    }
+    match entry[rule]["by"].as_str() {
+        Some("free") => true,
+        Some("realm") => entry[rule]["at"]
+            .as_i64()
+            .is_some_and(|required| ch["realm"].as_i64().unwrap_or(0) >= required),
+        Some("title") => entry[rule]["id"].as_str().is_some_and(|title| {
+            crate::systems::consumables_identity::owns_title(
+                ch,
+                title,
+                chrono::Utc::now().timestamp_millis(),
+            )
+        }),
+        _ => owns(owned, id),
+    }
+}
+
+fn cosmetic_unlocked(state: &AppState, ch: &Value, slot: &str, id: &str) -> bool {
+    if !["outfit", "back", "spirit", "fxs", "bg", "frame"].contains(&slot) {
+        return false;
+    }
+    id.is_empty()
+        || (state.mechanics_raw["cosmetics"]
+            .as_array()
+            .is_some_and(|rows| {
+                rows.iter()
+                    .any(|entry| entry["id"] == id && entry["slot"] == slot)
+            })
+            && appearance_unlocked(
+                ch,
+                &state.mechanics_raw["cosmetics"],
+                id,
+                "src",
+                &ch["cos"]["own"],
+            ))
+}
+
 pub async fn handle_companion_home_message(
     state: &Arc<AppState>,
     room_arc: &Arc<RwLock<MapRoom>>,
@@ -409,6 +539,9 @@ pub async fn handle_companion_home_message(
     msg_type: &str,
     data: &Value,
 ) -> bool {
+    if cosmetic_stars::handle(state, room_arc, session_id, account_id, tx, msg_type, data).await {
+        return true;
+    }
     if lifecycle::handle(state, room_arc, session_id, account_id, tx, msg_type, data).await {
         return true;
     }
@@ -483,7 +616,8 @@ pub async fn handle_companion_home_message(
             send_room_msg(tx, "gvTop", json!({"list":list}));
             true
         }
-        "title" | "avatar" | "cos" | "swordSkin" | "ride" | "petOut" => {
+        "title" | "avatar" | "cos" | "cosFx" | "swordSkin" | "ride" | "petOut" => {
+            let now_ms = chrono::Utc::now().timestamp_millis();
             let id = data
                 .get("id")
                 .or_else(|| data.get("uid"))
@@ -491,22 +625,33 @@ pub async fn handle_companion_home_message(
                 .and_then(Value::as_str)
                 .unwrap_or("");
             let mut room = room_arc.write().await;
-            let Some(snapshot) = crate::ws::commit_character(state, account_id, tx, |ch| {
+            let Some(snapshot) = crate::ws::commit_character_state(state, account_id, tx, |ch| {
+                crate::systems::consumables_identity::expire_titles(ch, now_ms);
                 let valid = match msg_type {
-                    "title" => owns(&ch["titles"]["own"], id),
-                    "avatar" => owns(&ch["avatar"]["own"], id),
+                    "title" => crate::systems::consumables_identity::owns_title(ch, id, now_ms),
+                    "avatar" => appearance_unlocked(
+                        ch,
+                        &state.mechanics_raw["avatars"],
+                        id,
+                        "unlock",
+                        &ch["avatar"]["own"],
+                    ),
                     "cos" => {
                         let slot = data["slot"].as_str().unwrap_or("outfit");
-                        ["outfit", "back", "spirit", "fxs", "bg", "frame"].contains(&slot)
-                            && owns(&ch["cos"]["own"], id)
+                        cosmetic_unlocked(state, ch, slot, id)
                     }
+                    "cosFx" => data["on"]
+                        .as_bool()
+                        .is_some_and(|on| !on || complete_skill_skin(state, ch).is_some()),
                     "swordSkin" => owns(&ch["sword"]["skins"], id),
                     "petOut" => owns(&ch["pets"]["list"], id),
                     "ride" => {
-                        owns(
-                            &ch["sword"]["skins"],
-                            ch["sword"]["skin"].as_str().unwrap_or(""),
-                        ) && ch["sword"].is_object()
+                        (data.get("on").is_none() || data["on"].is_boolean())
+                            && owns(
+                                &ch["sword"]["skins"],
+                                ch["sword"]["skin"].as_str().unwrap_or(""),
+                            )
+                            && ch["sword"].is_object()
                     }
                     _ => false,
                 };
@@ -517,11 +662,18 @@ pub async fn handle_companion_home_message(
                     "title" => ch["titles"]["on"] = json!(id),
                     "avatar" => ch["avatar"]["on"] = json!(id),
                     "cos" => ch["cos"]["on"][data["slot"].as_str().unwrap_or("outfit")] = json!(id),
+                    "cosFx" => {
+                        if !ch["cos"].is_object() {
+                            ch["cos"] = json!({});
+                        }
+                        ch["cos"]["fxOff"] = json!(!data["on"].as_bool().unwrap());
+                    }
                     "swordSkin" => {
                         if ch["sword"].is_object() {
                             ch["sword"]["skin"] = json!(id);
                         }
                     }
+                    "ride" => ch["sword"]["off"] = json!(!data["on"].as_bool().unwrap_or(true)),
                     "petOut" => {
                         if ch["pets"].is_object() {
                             ch["pets"]["out"] = json!(id);
@@ -529,7 +681,7 @@ pub async fn handle_companion_home_message(
                     }
                     _ => {}
                 }
-                Ok(ch.clone())
+                Ok(())
             })
             .await
             else {
@@ -539,23 +691,20 @@ pub async fn handle_companion_home_message(
                 match msg_type {
                     "title" => p.title = id.to_string(),
                     "avatar" => p.avatar = id.to_string(),
-                    "petOut" => p.pet = id.to_string(),
-                    "ride" => {
-                        p.ride = if data["on"].as_bool().unwrap_or(true) {
-                            snapshot["sword"]["skin"].as_str().unwrap_or("").to_string()
-                        } else {
-                            String::new()
+                    "petOut" => p.pet = room_pet(&snapshot),
+                    "ride" | "swordSkin" => p.ride = room_ride(&snapshot),
+                    "cos" => {
+                        match data["slot"].as_str().unwrap_or("outfit") {
+                            "outfit" => p.outfit = id.to_string(),
+                            "back" => p.back = id.to_string(),
+                            "spirit" => p.spirit = id.to_string(),
+                            "bg" => p.bg = id.to_string(),
+                            "frame" => p.frame = id.to_string(),
+                            _ => {}
                         }
+                        p.fxs = room_fxs(state, &snapshot);
                     }
-                    "cos" => match data["slot"].as_str().unwrap_or("outfit") {
-                        "outfit" => p.outfit = id.to_string(),
-                        "back" => p.back = id.to_string(),
-                        "spirit" => p.spirit = id.to_string(),
-                        "fxs" => p.fxs = id.to_string(),
-                        "bg" => p.bg = id.to_string(),
-                        "frame" => p.frame = id.to_string(),
-                        _ => {}
-                    },
+                    "cosFx" => p.fxs = room_fxs(state, &snapshot),
                     _ => {}
                 }
                 let pv = serialize_player_entity(p);
@@ -658,6 +807,225 @@ mod tests {
         assert!(owns(&json!(["owned"]), "owned"));
         assert!(owns(&json!([{"uid":"pet_1"}]), "pet_1"));
         assert!(owns(&json!([]), ""));
+    }
+
+    #[test]
+    fn appearances_validate_slot_gender_and_catalog_unlock_conditions() {
+        let mut state = crate::state::test_support::state();
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["cosmetics"] = json!([
+            {"id":"free","slot":"outfit","gender":"nam","src":{"by":"free"}},
+            {"id":"realm","slot":"frame","src":{"by":"realm","at":3}},
+            {"id":"title","slot":"back","src":{"by":"title","id":"hero"}},
+            {"id":"owned","slot":"bg","src":{"by":"shop"}},
+            {"id":"female","slot":"outfit","gender":"nu","src":{"by":"shop"}}
+        ]);
+        let mut ch = json!({"realm":2,"appearance":{"gender":"nam"},
+            "cos":{"own":["owned","female","unknown"]},"titles":{"own":[]}});
+        assert!(cosmetic_unlocked(&state, &ch, "outfit", "free"));
+        assert!(cosmetic_unlocked(&state, &ch, "bg", "owned"));
+        assert!(!cosmetic_unlocked(&state, &ch, "outfit", "owned"));
+        assert!(!cosmetic_unlocked(&state, &ch, "outfit", "female"));
+        assert!(!cosmetic_unlocked(&state, &ch, "frame", "unknown"));
+        assert!(!cosmetic_unlocked(&state, &ch, "admin", ""));
+        assert!(cosmetic_unlocked(&state, &ch, "frame", ""));
+        assert!(!cosmetic_unlocked(&state, &ch, "frame", "realm"));
+        ch["realm"] = json!(3);
+        assert!(cosmetic_unlocked(&state, &ch, "frame", "realm"));
+        assert!(!cosmetic_unlocked(&state, &ch, "back", "title"));
+        ch["titles"]["own"] = json!(["hero"]);
+        assert!(cosmetic_unlocked(&state, &ch, "back", "title"));
+        let avatars = json!([
+            {"id":"portrait","gender":"nam","unlock":{"by":"realm","at":3}}
+        ]);
+        assert!(appearance_unlocked(
+            &ch,
+            &avatars,
+            "portrait",
+            "unlock",
+            &json!([])
+        ));
+        ch["appearance"]["gender"] = json!("nu");
+        assert!(!appearance_unlocked(
+            &ch,
+            &avatars,
+            "portrait",
+            "unlock",
+            &json!(["portrait"])
+        ));
+    }
+
+    fn skill_skin_character(state: &AppState) -> (Value, String, String) {
+        let banner = crate::catalog::document("tkl_ky_duyen_public")["banners"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|banner| {
+                banner["prem"].is_object()
+                    && state.mechanics_raw["cosmetics"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|row| row["id"] == banner["outfit"] && row["fxSkin"] == true)
+            })
+            .unwrap();
+        let own: Vec<_> = ["outfit", "frame", "bg", "layer"]
+            .into_iter()
+            .map(|slot| banner[slot].clone())
+            .chain([banner["prem"]["spirit"].clone()])
+            .collect();
+        let mut ch = state.initial_char_template.clone();
+        ch["appearance"]["gender"] = banner["gender"].as_str().unwrap_or("nam").into();
+        ch["cos"] = json!({"own":own,"on":{"outfit":banner["outfit"],"fxs":""}});
+        ch["sword"] =
+            json!({"lv":1,"owned":[banner["prem"]["mount"]],"skins":[banner["prem"]["mount"]]});
+        (
+            ch,
+            banner["outfit"].as_str().unwrap().to_string(),
+            banner["prem"]["mount"].as_str().unwrap().to_string(),
+        )
+    }
+
+    #[test]
+    fn skill_skin_requires_the_complete_owned_equipped_set_and_remembers_disabled_state() {
+        let state = crate::state::test_support::state();
+        let (mut ch, outfit, mount) = skill_skin_character(&state);
+        assert_eq!(room_fxs(&state, &ch), outfit);
+        ch["sword"]["owned"] = json!([]);
+        assert_eq!(ch["sword"]["skins"][0], mount);
+        assert_eq!(room_fxs(&state, &ch), "");
+        ch["sword"]["owned"] = json!([mount]);
+        ch["cos"]["own"].as_array_mut().unwrap().pop();
+        assert_eq!(room_fxs(&state, &ch), "");
+        let (mut ch, _, _) = skill_skin_character(&state);
+        ch["cos"]["on"]["outfit"] = json!("");
+        assert_eq!(room_fxs(&state, &ch), "");
+        let (mut ch, _, _) = skill_skin_character(&state);
+        ch["cos"]["fxOff"] = json!(true);
+        assert_eq!(room_fxs(&state, &ch), "");
+    }
+
+    #[tokio::test]
+    async fn skill_skin_toggle_is_authoritative_durable_and_does_not_publish_failed_saves() {
+        let state = crate::state::test_support::state();
+        let (mut ch, outfit, _) = skill_skin_character(&state);
+        ch["cos"]["fxOff"] = json!(true);
+        state.db.write().await.characters.insert(1, ch.clone());
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let room = state.get_or_create_room("vanKhe", 1).await;
+        room.write().await.players.insert(
+            "test".into(),
+            crate::state::test_support::player(1, tx.clone()),
+        );
+        for payload in [json!({}), json!({"on":"true"}), json!({"on":1})] {
+            assert!(
+                handle_companion_home_message(&state, &room, "test", 1, &tx, "cosFx", &payload)
+                    .await
+            );
+            assert_eq!(state.db.read().await.characters[&1], ch);
+            assert!(drain(&mut rx).iter().all(|packet| packet["type"] != "me"));
+        }
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        handle_companion_home_message(&state, &room, "test", 1, &tx, "cosFx", &json!({"on":true}))
+            .await;
+        assert_eq!(state.db.read().await.characters[&1], ch);
+        assert_eq!(room.read().await.players["test"].fxs, "");
+        assert!(drain(&mut rx)
+            .iter()
+            .all(|packet| packet["type"] != "me" && packet["_op"] != "patch"));
+        std::fs::remove_dir(&blocked).unwrap();
+
+        handle_companion_home_message(&state, &room, "test", 1, &tx, "cosFx", &json!({"on":true}))
+            .await;
+        assert_eq!(state.db.read().await.characters[&1]["cos"]["fxOff"], false);
+        assert_eq!(room.read().await.players["test"].fxs, outfit);
+        assert!(drain(&mut rx).iter().any(|packet| packet["type"] == "me"));
+        handle_companion_home_message(&state, &room, "test", 1, &tx, "cosFx", &json!({"on":false}))
+            .await;
+        assert_eq!(room.read().await.players["test"].fxs, "");
+        let persisted: crate::state::PersistentDb =
+            serde_json::from_slice(&std::fs::read(state.data_dir.join("runtime_db.json")).unwrap())
+                .unwrap();
+        assert_eq!(persisted.characters[&1]["cos"]["fxOff"], true);
+        assert_eq!(room_fxs(&state, &persisted.characters[&1]), "");
+    }
+
+    #[tokio::test]
+    async fn appearance_commands_publish_only_after_commit_and_preserve_ride_preference() {
+        let mut state = crate::state::test_support::state();
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["cosmetics"] = json!([
+            {"id":"frame","slot":"frame","src":{"by":"shop"}}
+        ]);
+        let mut ch = state.initial_char_template.clone();
+        ch["cos"] = json!({"own":["frame"],"on":{}});
+        ch["sword"] = json!({"skins":["first","second"],"skin":"first","off":false});
+        state.db.write().await.characters.insert(1, ch.clone());
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let room = state.get_or_create_room("vanKhe", 1).await;
+        let mut player = crate::state::test_support::player(1, tx.clone());
+        player.ride = "first".into();
+        room.write().await.players.insert("test".into(), player);
+
+        for (command, payload) in [
+            ("cos", json!({"slot":"outfit","id":"frame"})),
+            ("cos", json!({"slot":"frame","id":"forged"})),
+            ("ride", json!({"on":"false"})),
+        ] {
+            assert!(
+                handle_companion_home_message(&state, &room, "test", 1, &tx, command, &payload)
+                    .await
+            );
+            assert_eq!(state.db.read().await.characters[&1], ch);
+            assert!(drain(&mut rx)
+                .iter()
+                .all(|packet| packet["type"] != "me" && packet["_op"] != "patch"));
+        }
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        handle_companion_home_message(&state, &room, "test", 1, &tx, "ride", &json!({"on":false}))
+            .await;
+        assert_eq!(state.db.read().await.characters[&1], ch);
+        assert_eq!(room.read().await.players["test"].ride, "first");
+        assert!(drain(&mut rx)
+            .iter()
+            .all(|packet| packet["type"] != "me" && packet["_op"] != "patch"));
+        std::fs::remove_dir(&blocked).unwrap();
+
+        for (command, payload) in [
+            ("ride", json!({"on":false})),
+            ("swordSkin", json!({"id":"second"})),
+            ("cos", json!({"slot":"frame","id":"frame"})),
+        ] {
+            handle_companion_home_message(&state, &room, "test", 1, &tx, command, &payload).await;
+        }
+        let saved = state.db.read().await.characters[&1].clone();
+        assert_eq!(saved["sword"]["skin"], "second");
+        assert_eq!(saved["sword"]["off"], true);
+        assert_eq!(saved["cos"]["on"]["frame"], "frame");
+        assert_eq!(room.read().await.players["test"].ride, "");
+        assert_eq!(room.read().await.players["test"].frame, "frame");
+        let persisted: crate::state::PersistentDb =
+            serde_json::from_slice(&std::fs::read(state.data_dir.join("runtime_db.json")).unwrap())
+                .unwrap();
+        assert_eq!(persisted.characters[&1]["sword"], saved["sword"]);
+        assert_eq!(persisted.characters[&1]["cos"], saved["cos"]);
+        assert!(drain(&mut rx).iter().any(|packet| packet["type"] == "me"));
+    }
+
+    #[test]
+    fn room_companions_use_saved_equips_and_ignore_missing_pets() {
+        assert_eq!(room_pet(&json!({})), "");
+        assert_eq!(room_ride(&json!({})), "");
+        let mut ch = json!({
+            "pets":{"out":"pet-2","list":[{"uid":"pet-1","sp":"ngocTho","lv":3}]},
+            "sword":{"lv":1,"skin":"thanhPhong"}
+        });
+        assert_eq!(room_pet(&ch), "");
+        ch["pets"]["out"] = json!("pet-1");
+        assert_eq!(room_pet(&ch), "pet-1:ngocTho:3:");
+        assert_eq!(room_ride(&ch), "thanhPhong");
+        ch["sword"]["off"] = json!(true);
+        assert_eq!(room_ride(&ch), "");
     }
 
     fn drain(rx: &mut mpsc::UnboundedReceiver<String>) -> Vec<Value> {

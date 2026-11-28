@@ -1,21 +1,19 @@
 use anyhow::{bail, Result};
 
-/// H5 has a PostgreSQL snapshot adapter, but several game paths still mutate
-/// shared memory before calling a best-effort save. Keep production disabled
-/// until all state changes use database transactions with concurrency control.
+/// Validate deployment configuration before opening a database or listener.
+/// Exclusive PostgreSQL authority is enforced separately during startup.
 pub fn validate(app_env: Option<&str>) -> Result<()> {
     match app_env.unwrap_or("development") {
         "development" | "test" => Ok(()),
-        "staging" | "production" => {
-            validate_production_requirements(
-                std::env::var("DATABASE_URL").ok().as_deref(),
-                std::env::var("ADMIN_TOKEN").ok().as_deref(),
-                std::env::var("PUBLIC_ORIGIN").ok().as_deref(),
-                std::env::var("CORS_ALLOWED_ORIGINS").ok().as_deref(),
-            )?;
-            bail!("APP_ENV=production is not supported yet: Thiên Kiếp Lục PostgreSQL persistence is a snapshot bridge; convert all mutations to transactional repository operations and verify migration before production");
+        "staging" | "production" => validate_production_requirements(
+            std::env::var("DATABASE_URL").ok().as_deref(),
+            std::env::var("ADMIN_TOKEN").ok().as_deref(),
+            std::env::var("PUBLIC_ORIGIN").ok().as_deref(),
+            std::env::var("CORS_ALLOWED_ORIGINS").ok().as_deref(),
+        ),
+        other => {
+            bail!("Unsupported APP_ENV={other:?}; use development, test, staging, or production")
         }
-        other => bail!("Unsupported APP_ENV={other:?}; use development, test, or production"),
     }
 }
 
@@ -58,14 +56,21 @@ fn validate_production_requirements(
 }
 
 fn valid_https_origin(value: &str) -> bool {
-    let Some(rest) = value.trim().strip_prefix("https://") else {
+    let value = value.trim();
+    if value.chars().any(char::is_whitespace) || value.contains('\\') {
+        return false;
+    }
+    let Ok(url) = reqwest::Url::parse(value) else {
         return false;
     };
-    !rest.is_empty()
-        && !rest
-            .chars()
-            .any(|c| matches!(c, '/' | '?' | '#' | '@' | '\\' | '\r' | '\n'))
-        && !rest.contains('*')
+    url.scheme() == "https"
+        && url.host_str().is_some_and(|host| !host.contains('*'))
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.path() == "/"
+        && !value.ends_with('/')
 }
 
 #[cfg(test)]
@@ -73,9 +78,9 @@ mod tests {
     use super::{validate, validate_production_requirements};
 
     #[test]
-    fn production_is_blocked_until_all_runtime_writes_are_transactional() {
-        assert!(validate(Some("production")).is_err());
+    fn development_test_and_supported_environment_names_are_validated() {
         assert!(validate(None).is_ok());
+        assert!(validate(Some("development")).is_ok());
         assert!(validate(Some("test")).is_ok());
         assert!(validate(Some("prod")).is_err());
     }
@@ -97,5 +102,19 @@ mod tests {
             Some("*"),
         )
         .is_err());
+        for origin in [
+            "https://game example",
+            "https://game.example:bad",
+            "https://user@game.example",
+            "https://game.example/path",
+            "https://game.example/",
+            "https://*.example",
+            "https://game.example#x",
+            "https://game.example?x",
+            "https://game.example\\path",
+        ] {
+            assert!(!super::valid_https_origin(origin), "{origin}");
+        }
+        assert!(super::valid_https_origin("https://[::1]:8443"));
     }
 }

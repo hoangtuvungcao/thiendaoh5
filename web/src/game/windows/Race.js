@@ -37,6 +37,7 @@ import { i as Pt } from "../core/pops.js";
 import { i as Ft, n as It, r as Lt } from "../shared/drawPop.js";
 import { t as Rt } from "../shared/prizes.js";
 import { i as J, n as Y, r as X, t as zt } from "../shared/stage.v4.js";
+import { rankScopeNotice } from "../data/rankScope.js";
 function Bt(t2) {
   return e({ tab: t2, sel: { open: null, race: null }, grp: { open: null, race: null }, fAll: false, view: `prize`, one: T.dev === `phone` });
 }
@@ -183,6 +184,12 @@ function ln(e2) {
 }
 function un(e2, t2, n2) {
   let r2 = e2.root, i2 = ln(n2);
+  const scopeNote = t2.add(new B(r2, { dir: `col`, align: `stretch` }));
+  W(scopeNote, () => rankScopeNotice(I.ranks[n2.id], M(n2, j.sec)), () => {
+    const notice = rankScopeNotice(I.ranks[n2.id], M(n2, j.sec));
+    if (notice) scopeNote.add(new K(r2, { maxWPct: 1, pad: [2, 4] },
+      { px: r2.fs(`xs`), weight: 600, color: V.sub }, notice, 1.3));
+  }, (error) => e2.crash(error));
   if (!i2) return;
   if (T.short) {
     t2.add(new K(r2, { maxWPct: 1, pad: [0, 4] }, { px: r2.fs(`xs`), weight: 600, color: V.body }, i2, 1.3));

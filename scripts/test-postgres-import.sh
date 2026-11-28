@@ -37,5 +37,6 @@ if [[ "$ready" != 1 ]]; then
   exit 2
 fi
 
-THIENDAOH5_TEST_DATABASE_URL="postgres://th5_test:th5_test@127.0.0.1:${port}/thiendaoh5_test?sslmode=disable" \
-  cargo test --bin thiendaoh5-server postgres_import_is_atomic_and_idempotent -- --nocapture
+export THIENDAOH5_TEST_DATABASE_URL="postgres://th5_test:th5_test@127.0.0.1:${port}/thiendaoh5_test?sslmode=disable"
+cargo test --bin thiendaoh5-server postgres_import_is_atomic_and_idempotent -- --nocapture
+cargo test --bin thiendaoh5-server authority::tests:: -- --nocapture --test-threads=1

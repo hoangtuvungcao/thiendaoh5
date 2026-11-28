@@ -128,6 +128,13 @@ pub fn level_factor(skill: &Value, level: i64, step: f64, divisor: f64) -> f64 {
     1.0 + step * (level.min(soft) - 1) as f64 + step / divisor * (level - soft).max(0) as f64
 }
 
+/// Water domains can slow cooldown recovery below the ordinary base rate.
+/// Keep both reduction and slowdown bounded even with an edited catalog.
+pub(crate) fn cooldown_multiplier(base: f64, timed: f64) -> f64 {
+    let finite = |n: f64| if n.is_finite() { n } else { 0.0 };
+    1.0 - (finite(base) + finite(timed)).clamp(-0.5, 0.9)
+}
+
 pub fn apply(
     state: &AppState,
     effects: &mut Effects,
@@ -169,13 +176,24 @@ pub fn apply_from(
     };
     let old = effects.get(id).filter(|e| e.until > now);
     let max_stacks = def["maxStacks"].as_i64().unwrap_or(1).max(1);
-    let added_stacks = spec["stacks"].as_i64().unwrap_or(1).max(1);
-    let stacks = old
-        .map(|e| e.stacks)
-        .unwrap_or(0)
-        .saturating_add(added_stacks)
-        .min(max_stacks);
-    let mut dot_sources = old.map(|e| e.dot_sources.clone()).unwrap_or_default();
+    let added_stacks = spec["stacks"].as_i64().unwrap_or(1).clamp(1, max_stacks);
+    let strongest = def["strongest"] == true;
+    if strongest && old.is_some_and(|effect| effect.stacks > added_stacks) {
+        return false;
+    }
+    let stacks = if strongest {
+        added_stacks
+    } else {
+        old.map(|e| e.stacks)
+            .unwrap_or(0)
+            .saturating_add(added_stacks)
+            .min(max_stacks)
+    };
+    let mut dot_sources = if strongest {
+        Vec::new()
+    } else {
+        old.map(|e| e.dot_sources.clone()).unwrap_or_default()
+    };
     if def["dot"].as_bool().unwrap_or(false) {
         if let (Some(mut source), Some(power)) = (
             dot_source,
@@ -195,6 +213,8 @@ pub fn apply_from(
         * level_factor(&active, level, 0.08, 12.0);
     let until = if def["extend"].as_bool().unwrap_or(false) {
         old.map(|e| e.until).unwrap_or(now).saturating_add(duration)
+    } else if strongest && old.is_some_and(|effect| effect.stacks == stacks) {
+        old.unwrap().until.max(now.saturating_add(duration))
     } else {
         now.saturating_add(duration)
     };
@@ -476,6 +496,36 @@ pub fn tick_with_modifiers(
     base_damage_taken_pct: f64,
     now: i64,
 ) -> TickOutcome {
+    tick_with_damage_resolver(
+        state,
+        effects,
+        hp,
+        max_hp,
+        base_heal_pct,
+        now,
+        |_, amount, effects, hp| {
+            let dealt = absorb_with_base(state, effects, amount, base_damage_taken_pct, now)
+                .min(*hp)
+                .max(0);
+            *hp -= dealt;
+            Ok(dealt)
+        },
+    )
+    .expect("ordinary timed damage cannot fail")
+}
+
+/// Resolve each due contribution through the caller's authoritative damage
+/// rules. Event bosses may have a health floor, a damage budget or an expired
+/// admission; applying ordinary HP loss first would bypass those rules.
+pub fn tick_with_damage_resolver(
+    state: &AppState,
+    effects: &mut Effects,
+    hp: &mut i64,
+    max_hp: i64,
+    base_heal_pct: f64,
+    now: i64,
+    mut resolve: impl FnMut(u64, i64, &mut Effects, &mut i64) -> anyhow::Result<i64>,
+) -> anyhow::Result<TickOutcome> {
     let mut outcome = TickOutcome::default();
     effects.retain(|_, e| {
         let live = e.until > now;
@@ -485,7 +535,7 @@ pub fn tick_with_modifiers(
     if *hp <= 0 {
         outcome.changed |= !effects.is_empty();
         effects.clear();
-        return outcome;
+        return Ok(outcome);
     }
     let heal_mod = (1.0 + base_heal_pct + modifier(state, effects, "healPct", now)).max(0.0);
     for e in effects.values_mut() {
@@ -540,11 +590,8 @@ pub fn tick_with_modifiers(
     due.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
     for (effect_id, account_id, source_name, raw) in due {
         let amount = raw.round().clamp(1.0, i64::MAX as f64) as i64;
-        let dealt = absorb_with_base(state, effects, amount, base_damage_taken_pct, now)
-            .min(*hp)
-            .max(0);
+        let dealt = resolve(account_id, amount, effects, hp)?.max(0);
         if dealt > 0 {
-            *hp -= dealt;
             outcome.dots.push(DotTick {
                 effect_id,
                 source_account_id: account_id,
@@ -558,7 +605,7 @@ pub fn tick_with_modifiers(
             break;
         }
     }
-    outcome
+    Ok(outcome)
 }
 
 pub fn cleanse(state: &AppState, effects: &mut Effects) {
@@ -568,6 +615,30 @@ pub fn cleanse(state: &AppState, effects: &mut Effects) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn water_domain_slows_cooldown_even_without_positive_base_reduction() {
+        let state = crate::state::test_support::state();
+        let mut effects = Effects::new();
+        apply(
+            &state,
+            &mut effects,
+            &json!({"id":"dvThuy","to":"target","durationMs":1500,"stacks":5}),
+            1,
+            1000,
+            1000,
+        );
+        let timed = modifier(&state, &effects, "cdr", 1100);
+        assert!((cooldown_multiplier(0.0, timed) - 1.1).abs() < 1e-9);
+        assert!((cooldown_multiplier(0.2, timed) - 0.9).abs() < 1e-9);
+        assert_eq!(cooldown_multiplier(0.0, -10.0), 1.5);
+        assert!((cooldown_multiplier(10.0, 0.0) - 0.1).abs() < 1e-9);
+        assert_eq!(cooldown_multiplier(f64::NAN, f64::INFINITY), 1.0);
+        assert_eq!(
+            cooldown_multiplier(0.0, modifier(&state, &effects, "cdr", 2500)),
+            1.0
+        );
+    }
 
     #[test]
     fn sinh_sinh_checks_healer_ownership_and_strict_recipient_health_boundary() {
@@ -790,6 +861,94 @@ mod tests {
         assert!(expired.dots.is_empty());
         assert_eq!(hp, 1000);
         assert!(expiring.is_empty());
+    }
+
+    #[test]
+    fn timed_damage_resolver_scores_health_floor_without_clamping_to_visible_hp() {
+        let state = crate::state::test_support::state();
+        let mut effects = Effects::new();
+        apply_from(
+            &state,
+            &mut effects,
+            &json!({"id":"bleed","to":"target","durationMs":4000,"power":0.08}),
+            1,
+            0,
+            1000,
+            Some(source(42, 100.0, 0.0)),
+        );
+        let mut hp = 1;
+        let mut scored = 0;
+        let tick = tick_with_damage_resolver(
+            &state,
+            &mut effects,
+            &mut hp,
+            500,
+            0.0,
+            2000,
+            |account, proposed, _, hp| {
+                assert_eq!(account, 42);
+                assert_eq!(proposed, 8);
+                scored += proposed;
+                *hp = hp.saturating_sub(proposed).max(1);
+                Ok(proposed)
+            },
+        )
+        .unwrap();
+        assert_eq!(hp, 1);
+        assert_eq!(scored, 8);
+        assert_eq!(tick.dots[0].damage, 8);
+        assert!(effects.contains_key("bleed"));
+        assert!(tick_with_damage_resolver(
+            &state,
+            &mut effects,
+            &mut hp,
+            500,
+            0.0,
+            2000,
+            |_, _, _, _| panic!("a due contribution is consumed exactly once")
+        )
+        .unwrap()
+        .dots
+        .is_empty());
+    }
+
+    #[test]
+    fn timed_damage_resolver_denial_preserves_health_and_can_propagate_storage_errors() {
+        let state = crate::state::test_support::state();
+        let mut effects = Effects::new();
+        apply_from(
+            &state,
+            &mut effects,
+            &json!({"id":"bleed","to":"target","durationMs":4000,"power":0.08}),
+            1,
+            0,
+            1000,
+            Some(source(42, 100.0, 0.0)),
+        );
+        let mut hp = 100;
+        let denied = tick_with_damage_resolver(
+            &state,
+            &mut effects,
+            &mut hp,
+            500,
+            0.0,
+            2000,
+            |_, _, _, _| Ok(0),
+        )
+        .unwrap();
+        assert_eq!(hp, 100);
+        assert!(denied.dots.is_empty());
+        assert!(tick_with_damage_resolver(
+            &state,
+            &mut effects,
+            &mut hp,
+            500,
+            0.0,
+            3000,
+            |_, _, _, _| anyhow::bail!("fixture storage failure")
+        )
+        .is_err());
+        assert_eq!(hp, 100);
     }
 
     #[test]

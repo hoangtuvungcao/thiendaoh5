@@ -30,7 +30,14 @@ fn relation_id<'a>(ch: &'a Value, key: &str) -> &'a str {
 }
 
 pub(crate) fn protected_map(state: &AppState, room: &MapRoom) -> bool {
-    if room.map_id == super::arena::MAP {
+    if room.map_id == "tongMonDia" {
+        return true;
+    }
+    if room.map_id == super::arena::MAP
+        || super::guild_contest::is_contest_map(&room.map_id)
+        || super::social_economy::guild_siege::is_map(&room.map_id)
+        || super::war::is_map(&room.map_id)
+    {
         return false;
     }
     let Some(map) = state.maps.get(&room.map_id) else {
@@ -111,6 +118,92 @@ fn offensive(def: &Value) -> bool {
             .is_some_and(|a| a.iter().any(|s| s["to"] == "target"))
 }
 
+#[allow(clippy::too_many_arguments)]
+fn admitted_pair(
+    state: &AppState,
+    db: &crate::state::PersistentDb,
+    room: &MapRoom,
+    source_sid: &str,
+    source_ch: &Value,
+    target_sid: &str,
+    target_ch: &Value,
+    pvp_enabled: bool,
+    now: i64,
+) -> bool {
+    let (Some(source), Some(target)) = (room.players.get(source_sid), room.players.get(target_sid))
+    else {
+        return false;
+    };
+    let admission = super::arena::can_attack(room, source_sid, target_sid, now).or_else(|| {
+        crate::ws::guild_events::event_player_attack(
+            state,
+            db,
+            room,
+            source.account_id,
+            target.account_id,
+            now,
+        )
+    });
+    (!protected_map(state, room)
+        || super::ui_spar::can_attack(db, room, source.account_id, target.account_id, now)
+            == Some(true))
+        && admission
+            .unwrap_or_else(|| pvp_enabled && can_attack(source_ch, target_ch, false, false, false))
+}
+
+/// Pets may follow the owner's explicit player target. The autonomous target
+/// fallback remains monster-only in the companion lifecycle.
+pub(crate) fn companion_targets(
+    state: &AppState,
+    db: &crate::state::PersistentDb,
+    room: &MapRoom,
+    pvp_enabled: bool,
+    now: i64,
+) -> HashMap<String, (String, f64, f64, f64)> {
+    room.players
+        .iter()
+        .filter_map(|(sid, source)| {
+            if source.account_id == 0 || source.hp <= 0 || source.dead_at != 0 {
+                return None;
+            }
+            let target_sid = source.target_id.as_ref().filter(|id| *id != sid)?;
+            let target = room.players.get(target_sid)?;
+            let source_ch = super::arena::fighter_character(room, sid)
+                .or_else(|| db.characters.get(&source.account_id).cloned())?;
+            let target_ch = super::arena::fighter_character(room, target_sid)
+                .or_else(|| db.characters.get(&target.account_id).cloned())?;
+            if target.hp <= 0
+                || target.dead_at != 0
+                || !valid_player(state, room, source, &source_ch)
+                || !valid_player(state, room, target, &target_ch)
+                || (target.x - source.x).hypot(target.y - source.y) > 12.0
+                || !admitted_pair(
+                    state,
+                    db,
+                    room,
+                    sid,
+                    &source_ch,
+                    target_sid,
+                    &target_ch,
+                    pvp_enabled,
+                    now,
+                )
+            {
+                return None;
+            }
+            Some((
+                sid.clone(),
+                (
+                    format!("pvp:{target_sid}"),
+                    target.x,
+                    target.y,
+                    target.hp as f64 / target.max_hp.max(1) as f64,
+                ),
+            ))
+        })
+        .collect()
+}
+
 pub async fn execute_pvp_skill(
     state: &Arc<AppState>,
     room_arc: &Arc<RwLock<MapRoom>>,
@@ -147,6 +240,7 @@ pub async fn execute_pvp_skill(
             target_arg,
             now,
         );
+        super::ui_spar::checkpoint_room(state, db, pending, now)?;
         super::arena::checkpoint_in_db(db, pending, now);
         Ok(handled)
     })
@@ -181,9 +275,6 @@ fn execute_pvp_skill_in_db(
     let Some(target_id) = target_id.filter(|id| room.players.contains_key(id)) else {
         return false;
     };
-    if room.map_id != super::arena::MAP && !pvp_enabled {
-        return true;
-    }
     let basic = state.find_basic_skill_for_sect(&p.sect);
     let skill_id = if requested_skill.is_empty() {
         basic.as_str()
@@ -218,7 +309,11 @@ fn execute_pvp_skill_in_db(
     let is_basic = def["basic"].is_object();
     if p.hp <= 0
         || p.dead_at != 0
-        || protected_map(state, &room)
+        || (protected_map(state, &room)
+            && room.players.get(&target_id).is_none_or(|target| {
+                super::ui_spar::can_attack(db, room, account_id, target.account_id, now)
+                    != Some(true)
+            }))
         || effects::flag(state, &p.effects, "stun", now)
         || (!is_basic
             && (def["type"] == "passive" || effects::flag(state, &p.effects, "silence", now)))
@@ -248,8 +343,21 @@ fn execute_pvp_skill_in_db(
     else {
         return true;
     };
-    let eligible = super::arena::can_attack(&room, sid, &target_id, now)
-        .unwrap_or_else(|| can_attack(&source_ch, &target_ch, false, false, false));
+    let admission = super::arena::can_attack(&room, sid, &target_id, now).or_else(|| {
+        crate::ws::guild_events::event_player_attack(
+            state,
+            db,
+            &room,
+            account_id,
+            target_account,
+            now,
+        )
+    });
+    if !pvp_enabled && admission != Some(true) {
+        return true;
+    }
+    let eligible =
+        admission.unwrap_or_else(|| can_attack(&source_ch, &target_ch, false, false, false));
     if !valid_player(state, &room, &room.players[sid], &source_ch)
         || !valid_player(state, &room, &room.players[&target_id], &target_ch)
         || !eligible
@@ -296,10 +404,13 @@ fn execute_pvp_skill_in_db(
         reject_action(tx, "Không đủ linh lực.");
         return true;
     }
-    let cdr = (number(&source_ch["stats"], "cdr")
-        + effects::modifier(state, &p.effects, "cdr", now))
-    .clamp(0.0, 0.9);
-    let cooldown = ((number(def, "cooldownMs") * (1.0 - cdr)).round() as i64).max(global);
+    let cooldown = ((number(def, "cooldownMs")
+        * effects::cooldown_multiplier(
+            number(&source_ch["stats"], "cdr"),
+            effects::modifier(state, &p.effects, "cdr", now),
+        ))
+    .round() as i64)
+        .max(global);
     let remaining_mp = p.mp - mp_cost;
     let mut skill_cooldowns = p.skill_cooldowns.clone();
     skill_cooldowns.insert(skill_id.into(), now.saturating_add(cooldown));
@@ -312,9 +423,18 @@ fn execute_pvp_skill_in_db(
             if room.map_id == super::arena::MAP {
                 id.as_str() == sid
             } else {
-                db.characters
-                    .get(&p.account_id)
-                    .is_none_or(|target| can_support(&source_ch, target))
+                db.characters.get(&p.account_id).is_some_and(|target| {
+                    valid_player(state, &room, p, target)
+                        && crate::ws::guild_events::event_can_support(
+                            state,
+                            db,
+                            &room,
+                            account_id,
+                            p.account_id,
+                            now,
+                        )
+                        .unwrap_or_else(|| can_support(&source_ch, target))
+                })
             }
         })
         .map(|(id, p)| {
@@ -419,7 +539,7 @@ fn execute_pvp_skill_in_db(
             execute_at: now.saturating_add(delay.saturating_mul(n as i64)),
         });
     }
-    apply_pvp_hits_in_transaction(
+    apply_pvp_hits_with_policy_in_transaction(
         state,
         &mut room,
         db,
@@ -434,6 +554,7 @@ fn execute_pvp_skill_in_db(
         combo,
         Some(&target_id),
         now,
+        pvp_enabled,
     );
     true
 }
@@ -447,6 +568,7 @@ pub async fn execute_pvp_pulse(
     let mut room = room_arc.write().await;
     match crate::ws::commit_room_change(state, &mut room, |db, pending| {
         let handled = execute_pvp_pulse_in_db(state, pending, db, pulse, pvp_enabled);
+        super::ui_spar::checkpoint_room(state, db, pending, Utc::now().timestamp_millis())?;
         super::arena::checkpoint_in_db(db, pending, Utc::now().timestamp_millis());
         Ok(handled)
     })
@@ -467,6 +589,24 @@ pub(crate) fn execute_pvp_pulse_in_db(
     pulse: &SkillPulse,
     pvp_enabled: bool,
 ) -> bool {
+    execute_pvp_pulse_in_db_at(
+        state,
+        room,
+        db,
+        pulse,
+        pvp_enabled,
+        Utc::now().timestamp_millis(),
+    )
+}
+
+fn execute_pvp_pulse_in_db_at(
+    state: &AppState,
+    room: &mut MapRoom,
+    db: &mut crate::state::PersistentDb,
+    pulse: &SkillPulse,
+    pvp_enabled: bool,
+    now: i64,
+) -> bool {
     let Some(target) = pulse
         .target
         .as_deref()
@@ -474,10 +614,6 @@ pub(crate) fn execute_pvp_pulse_in_db(
     else {
         return false;
     };
-    if room.map_id != super::arena::MAP && !pvp_enabled {
-        return true;
-    }
-    let now = Utc::now().timestamp_millis();
     let Some(base_def) = state.skills_catalog.get(&pulse.skill_id) else {
         return true;
     };
@@ -519,7 +655,7 @@ pub(crate) fn execute_pvp_pulse_in_db(
                 .unwrap_or(1)
         })
         .max(1);
-    apply_pvp_hits_in_transaction(
+    apply_pvp_hits_with_policy_in_transaction(
         state,
         room,
         db,
@@ -534,6 +670,7 @@ pub(crate) fn execute_pvp_pulse_in_db(
         combo,
         Some(target),
         now,
+        pvp_enabled,
     );
     true
 }
@@ -599,14 +736,26 @@ pub async fn apply_pvp_hits(
     primary: Option<&str>,
     now: i64,
 ) -> bool {
-    if room.map_id != super::arena::MAP && !state.config.read().await.combat.pvp_enabled {
-        return false;
-    }
+    let pvp_enabled = state.config.read().await.combat.pvp_enabled;
     let committed = crate::ws::commit_room_change(state, room, |db, pending| {
-        let hit = apply_pvp_hits_in_transaction(
-            state, pending, db, sid, account_id, _skill_id, def, skill_lv, x, y, dir, combo_step,
-            primary, now,
+        let hit = apply_pvp_hits_with_policy_in_transaction(
+            state,
+            pending,
+            db,
+            sid,
+            account_id,
+            _skill_id,
+            def,
+            skill_lv,
+            x,
+            y,
+            dir,
+            combo_step,
+            primary,
+            now,
+            pvp_enabled,
         );
+        super::ui_spar::checkpoint_room(state, db, pending, now)?;
         super::arena::checkpoint_in_db(db, pending, now);
         Ok(hit)
     })
@@ -637,7 +786,38 @@ pub(crate) fn apply_pvp_hits_in_transaction(
     primary: Option<&str>,
     now: i64,
 ) -> bool {
-    if protected_map(state, room) || !offensive(def) {
+    apply_pvp_hits_with_policy_in_transaction(
+        state, room, db, sid, account_id, _skill_id, def, skill_lv, x, y, dir, combo_step, primary,
+        now, true,
+    )
+}
+
+/// Ordinary PvP needs the configured switch for every individual AoE victim;
+/// an event admission grants only its own target pair, never the whole map.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_pvp_hits_with_policy_in_transaction(
+    state: &AppState,
+    room: &mut MapRoom,
+    db: &mut crate::state::PersistentDb,
+    sid: &str,
+    account_id: u64,
+    _skill_id: &str,
+    def: &Value,
+    skill_lv: i64,
+    x: f64,
+    y: f64,
+    dir: f64,
+    combo_step: u32,
+    primary: Option<&str>,
+    now: i64,
+    pvp_enabled: bool,
+) -> bool {
+    let protected = protected_map(state, room);
+    let source_spar = db
+        .characters
+        .get(&account_id)
+        .is_some_and(|ch| super::ui_spar::active(ch, now));
+    if (protected && !source_spar) || !offensive(def) {
         return false;
     }
     let Some(source) = room
@@ -697,6 +877,11 @@ pub(crate) fn apply_pvp_hits_in_transaction(
         12.0,
     );
     let power = number(def, "power")
+        * def["_petDivinePvpScale"]
+            .as_f64()
+            .filter(|n| n.is_finite())
+            .unwrap_or(1.)
+            .clamp(0., 1.)
         * scale
         * if is_basic && finisher {
             def["basic"]["finisher"].as_f64().unwrap_or(1.0)
@@ -709,45 +894,86 @@ pub(crate) fn apply_pvp_hits_in_transaction(
         0.0
     };
     let source_level = level(&source_ch);
-    let mut targets = {
+    let mut eligible_targets = {
         room.players
             .iter()
             .filter_map(|(id, p)| {
                 let ch = super::arena::fighter_character(room, id)
                     .or_else(|| db.characters.get(&p.account_id).cloned())?;
-                let eligible = super::arena::can_attack(room, sid, id, now)
-                    .unwrap_or_else(|| can_attack(&source_ch, &ch, false, false, false));
                 if id == sid
                     || p.hp <= 0
                     || p.dead_at != 0
                     || !valid_player(state, room, p, &ch)
-                    || !eligible
+                    || !admitted_pair(state, db, room, sid, &source_ch, id, &ch, pvp_enabled, now)
                 {
                     return None;
                 }
-                let inside = if is_basic || shape == "single" {
-                    primary == Some(id.as_str())
-                        && (p.x - px).hypot(p.y - py) <= number(def, "range") + 0.35
-                } else if matches!(shape, "circle" | "line" | "cone" | "ring") {
-                    let (cx, cy) = if shape == "circle" && def["shape"]["at"] != "self" {
-                        (x, y)
-                    } else {
-                        (px, py)
-                    };
-                    combat::shape_contains(&def["shape"], cx, cy, dir, p.x, p.y, 0.35)
-                } else {
-                    false
-                };
-                inside.then(|| (id.clone(), ch))
+                Some((id.clone(), ch))
             })
             .collect::<Vec<_>>()
     };
-    targets.sort_by(|a, b| a.0.cmp(&b.0));
+    eligible_targets.sort_by(|a, b| a.0.cmp(&b.0));
+    let pet_eligible = if def["_companion"] == true {
+        eligible_targets
+            .iter()
+            .map(|(id, _)| {
+                let target = &room.players[id];
+                (format!("pvp:{id}"), target.x, target.y)
+            })
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    let targets = eligible_targets
+        .into_iter()
+        .filter(|(id, _)| {
+            let p = &room.players[id];
+            let inside = if is_basic || shape == "single" {
+                primary == Some(id.as_str())
+                    && (p.x - px).hypot(p.y - py) <= number(def, "range") + 0.35
+            } else if matches!(shape, "circle" | "line" | "cone" | "ring") {
+                let (cx, cy) = if shape == "circle" && def["shape"]["at"] != "self" {
+                    (x, y)
+                } else {
+                    (px, py)
+                };
+                combat::shape_contains(&def["shape"], cx, cy, dir, p.x, p.y, 0.35)
+            } else {
+                false
+            };
+            inside
+        })
+        .collect::<Vec<_>>();
+    let war_multipliers: HashMap<_, _> = targets
+        .iter()
+        .map(|(id, _)| {
+            (
+                id.clone(),
+                super::war::damage_multiplier(
+                    db,
+                    room,
+                    account_id,
+                    room.players[id].account_id,
+                    now,
+                ),
+            )
+        })
+        .collect();
     let mut events = Vec::new();
     let mut total_lost = 0i64;
     let mut reflected = 0i64;
+    let mut reflection_sources = Vec::new();
+    let mut reflection_killer = None;
+    let mut applied_player_hits = Vec::new();
     let mut changed = Vec::new();
-    for (id, ch) in targets {
+    let mut pet_primary_landed = false;
+    let mut actual_pet_drained = 0;
+    // Own the caster while borrowing each defender so both sides' Jade
+    // effects can change in the same combat transaction. A single mutable
+    // character snapshot also keeps proc cooldowns shared across AoE hits.
+    let mut source_player = room.players.remove(sid).unwrap();
+    let mut source_jade_character = source_ch.clone();
+    for (id, mut ch) in targets {
         let Some(p) = room.players.get_mut(&id) else {
             continue;
         };
@@ -768,6 +994,9 @@ pub(crate) fn apply_pvp_hits_in_transaction(
             events.push(json!({"k":"hit","from":sid,"to":id,"dmg":0,"dodged":true,"dodge":true,"crit":false}));
             continue;
         }
+        if primary == Some(id.as_str()) {
+            pet_primary_landed = true;
+        }
         let target_element = state
             .sects_catalog
             .get(&p.sect)
@@ -782,7 +1011,7 @@ pub(crate) fn apply_pvp_hits_in_transaction(
             1.0
         };
         let defense_key = if magical { "res" } else { "def" };
-        let defense = number(&ch["stats"], defense_key)
+        let target_defense = number(&ch["stats"], defense_key)
             * (1.0
                 + effects::modifier(
                     state,
@@ -790,14 +1019,16 @@ pub(crate) fn apply_pvp_hits_in_transaction(
                     if magical { "resPct" } else { "defPct" },
                     now,
                 ))
-            .max(0.0)
-            * (1.0 - skill_pen.clamp(0.0, 1.0));
+            .max(0.0);
+        let defense = target_defense * (1.0 - skill_pen.clamp(0.0, 1.0));
         let crit_mult = if critical {
             effects::critical_multiplier(stat("critDmg"), target_stat("critDmgRes"))
         } else {
             1.0
         };
-        let pvp = (1.0 + stat("pvpDmgPct")).max(0.0) * (1.0 + target_stat("pvpTakenPct")).max(0.1);
+        let pvp = (1.0 + stat("pvpDmgPct")).max(0.0)
+            * (1.0 + target_stat("pvpTakenPct")).max(0.1)
+            * war_multipliers.get(&id).copied().unwrap_or(1.0);
         let balance = sect_balance(state, &source_sect, source_level)
             / sect_balance(state, &p.sect, level(&ch)).max(0.01);
         let sect_resist = if p.sect == "tinhLien"
@@ -834,10 +1065,33 @@ pub(crate) fn apply_pvp_hits_in_transaction(
             now,
         );
         let lost = residual.min(p.hp).max(0);
+        let before_hp = p.hp;
         p.hp = (p.hp - residual).max(0);
+        if super::ui_spar::note_hit(db, account_id, p.account_id, before_hp, p.hp, now)
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "Cannot record sparring hit");
+                super::ui_spar::active(&ch, now)
+            })
+        {
+            p.hp = p.hp.max(1);
+        }
         p.meditate = false;
+        if lost > 0 {
+            if !super::ui_spar::active(&ch, now) {
+                super::soul::player_damage(db, p);
+            }
+            if room.map_id != super::arena::MAP {
+                if let Some(character) = db.characters.get_mut(&p.account_id) {
+                    character["lastHurtAt"] = json!(now);
+                }
+            }
+        }
         total_lost = total_lost.saturating_add(lost);
-        reflected = reflected.saturating_add(effects::reflected_damage(lost, reflect, false));
+        if lost > 0 {
+            applied_player_hits.push((account_id, p.account_id, lost));
+        }
+        let mut target_reflected = effects::reflected_damage(lost, reflect, false);
+        let mut pet_root_changed = false;
         if p.hp > 0 && (!is_basic || finisher) {
             for spec in def["effects"]
                 .as_array()
@@ -849,7 +1103,7 @@ pub(crate) fn apply_pvp_hits_in_transaction(
                 if rand::thread_rng()
                     .gen_bool(spec["chance"].as_f64().unwrap_or(1.0).clamp(0.0, 1.0))
                 {
-                    effects::apply_from(
+                    let applied = effects::apply_from(
                         state,
                         &mut p.effects,
                         &spec,
@@ -865,21 +1119,165 @@ pub(crate) fn apply_pvp_hits_in_transaction(
                             stacks: 0,
                         }),
                     );
+                    if applied && spec["id"] == "stun" {
+                        pet_root_changed |= super::ui_actions::divine_pet_player_landed(
+                            state,
+                            def,
+                            &mut p.effects,
+                            &mut ch,
+                            now,
+                        );
+                    }
                 }
             }
         }
         events.push(json!({"k":"hit","from":sid,"to":id,"dmg":residual,"absorbed":damage.saturating_sub(residual).max(0),
             "crit":critical,"el":combat::normalize_base_element(element),"elem":element}));
-        mark_dead(p, &source_name, now, &mut events);
+        let before_jade = ch["jadeProc"].clone();
+        if damage > 0 {
+            // Hurt procs protect subsequent damage; a defender killed by the
+            // direct hit cannot gain protection or return to life.
+            combat::jade::apply_hurt_procs(
+                state,
+                &mut ch,
+                p,
+                &mut source_player.effects,
+                stat("effRes"),
+                now,
+            );
+            let proc = combat::jade::apply_hit_procs(
+                state,
+                &mut source_jade_character,
+                &mut source_player,
+                &mut p.effects,
+                combat::jade::HitContext {
+                    critical,
+                    attack,
+                    bonus_multiplier: effects::defense_multiplier(
+                        target_defense,
+                        source_level,
+                        stat("pen"),
+                    ) * element_mult
+                        * (1.0 + root_bonus(&source_ch))
+                        * (1.0 + stat("dmgPct")).max(0.1)
+                        * pvp
+                        * balance
+                        * sect_resist,
+                    dot_pct: stat("dotPct"),
+                    eff_hit: stat("effHit"),
+                    target_eff_res: eff_res,
+                    now,
+                },
+            );
+            if proc.healed > 0 {
+                events.push(json!({"k":"heal","to":sid,"amount":proc.healed,"by":"jade"}));
+            }
+            // Lien Kich is a leaf hit: no second skill/critical multiplier,
+            // proc dispatch or damage-taken pass. Its actual lost HP enters
+            // the ordinary drain, reflection and PvP death bookkeeping.
+            if proc.bonus_damage > 0 && p.hp > 0 {
+                let residual = effects::absorb_with_base(
+                    state,
+                    &mut p.effects,
+                    proc.bonus_damage,
+                    number(&ch["stats"], "dmgTakenPct"),
+                    now,
+                );
+                let lost = residual.min(p.hp).max(0);
+                let before_hp = p.hp;
+                p.hp = p.hp.saturating_sub(lost);
+                if super::ui_spar::note_hit(db, account_id, p.account_id, before_hp, p.hp, now)
+                    .unwrap_or_else(|error| {
+                        tracing::warn!(%error, "Cannot record sparring bonus hit");
+                        super::ui_spar::active(&ch, now)
+                    })
+                {
+                    p.hp = p.hp.max(1);
+                }
+                if lost > 0 {
+                    if !super::ui_spar::active(&ch, now) {
+                        super::soul::player_damage(db, p);
+                    }
+                    if room.map_id != super::arena::MAP {
+                        if let Some(character) = db.characters.get_mut(&p.account_id) {
+                            character["lastHurtAt"] = json!(now);
+                        }
+                    }
+                }
+                total_lost = total_lost.saturating_add(lost);
+                if lost > 0 {
+                    applied_player_hits.push((account_id, p.account_id, lost));
+                }
+                target_reflected = target_reflected
+                    .saturating_add(effects::reflected_damage(lost, reflect, false));
+                events.push(json!({"k":"hit","from":sid,"to":id,"dmg":lost,
+                    "absorbed":proc.bonus_damage.saturating_sub(residual).max(0),
+                    "crit":false,"by":"jade","proc":"lienKich",
+                    "el":combat::normalize_base_element(element),"elem":element}));
+            }
+        }
+        if !super::ui_spar::active(&ch, now) {
+            mark_dead(p, &source_name, now, &mut events);
+        }
+        let target_account = p.account_id;
+        if target_reflected > 0 {
+            reflected = reflected.saturating_add(target_reflected);
+            reflection_sources.push((target_account, target_reflected));
+        }
+        if ch["jadeProc"] != before_jade || pet_root_changed {
+            let character = if room.map_id == super::arena::MAP {
+                super::arena::fighter_character_mut(room, &id)
+            } else {
+                db.characters.get_mut(&target_account)
+            };
+            if let Some(character) = character {
+                character["jadeProc"] = ch["jadeProc"].clone();
+                if pet_root_changed {
+                    character["svPetDivineRootUntil"] = ch["svPetDivineRootUntil"].clone();
+                }
+            }
+        }
         changed.push(id);
     }
+    room.players.insert(sid.into(), source_player);
+    if source_jade_character["jadeProc"] != source_ch["jadeProc"] {
+        let character = if room.map_id == super::arena::MAP {
+            super::arena::fighter_character_mut(room, sid)
+        } else {
+            db.characters.get_mut(&account_id)
+        };
+        if let Some(character) = character {
+            character["jadeProc"] = source_jade_character["jadeProc"].clone();
+        }
+    }
     if total_lost > 0 {
+        let drained = if let Some(p) = room.players.get(sid) {
+            let input = super::shared_drain::Input {
+                ordinary_damage: 0,
+                limited_damage: total_lost,
+                owner_lifesteal: stat("lifesteal"),
+                heal_modifier: 1.0 + stat("healPct"),
+                hp: p.hp,
+                max_hp: p.max_hp,
+                against_player: true,
+                dot: false,
+            };
+            // Real owners keep this across arena entry/exit and reconnects.
+            // The account-zero arena opponent uses checkpointed duel runtime.
+            let owner = if account_id == 0 {
+                super::arena::fighter_character_mut(room, sid)
+            } else {
+                db.characters.get_mut(&account_id)
+            };
+            owner
+                .map(|owner| super::shared_drain::apply(owner, def, input, now))
+                .unwrap_or_default()
+        } else {
+            super::shared_drain::Outcome::default()
+        };
+        actual_pet_drained = drained.pet_healed;
         if let Some(p) = room.players.get_mut(sid) {
-            let heal = ((total_lost as f64)
-                * (stat("lifesteal") + number(def, "drain")).clamp(0.0, 1.0)
-                * (1.0 + stat("healPct")).max(0.0))
-            .round() as i64;
-            p.hp = p.hp.saturating_add(heal).min(p.max_hp);
+            p.hp = p.hp.saturating_add(drained.healed).min(p.max_hp);
             p.effects.retain(|id, _| {
                 !state.mechanics_raw["effects"][id]["consumeOnHit"]
                     .as_bool()
@@ -893,9 +1291,90 @@ pub(crate) fn apply_pvp_hits_in_transaction(
                     number(&source_ch["stats"], "dmgTakenPct"),
                     now,
                 );
-                p.hp = p.hp.saturating_sub(residual).max(0);
+                if residual >= p.hp && p.hp > 0 {
+                    // Reflection stays one mitigated batch. Assign its lethal
+                    // share in the same deterministic order as the real hits,
+                    // after allocating the batch's absorption proportionally.
+                    let lethal_share =
+                        ((i128::from(p.hp) * i128::from(reflected) + i128::from(residual) - 1)
+                            / i128::from(residual)) as i64;
+                    let mut cumulative = 0i64;
+                    for (reflector, amount) in &reflection_sources {
+                        cumulative = cumulative.saturating_add(*amount);
+                        if cumulative >= lethal_share {
+                            reflection_killer = Some(*reflector);
+                            break;
+                        }
+                    }
+                }
+                let actual_reflection = residual.min(p.hp).max(0);
+                // Allocate the one mitigated batch exactly once, including
+                // nonlethal reflected damage used for authoritative assists.
+                let mut cumulative = 0i128;
+                let mut allocated = 0i64;
+                for (reflector, amount) in &reflection_sources {
+                    cumulative += i128::from(*amount);
+                    let next = ((cumulative * i128::from(actual_reflection))
+                        / i128::from(reflected.max(1))) as i64;
+                    let share = next.saturating_sub(allocated);
+                    allocated = next;
+                    if share > 0 {
+                        applied_player_hits.push((*reflector, account_id, share));
+                    }
+                }
+                let before_hp = p.hp;
+                p.hp = p.hp.saturating_sub(actual_reflection);
+                let reflector = reflection_killer
+                    .or_else(|| reflection_sources.first().map(|r| r.0))
+                    .unwrap_or(0);
+                if super::ui_spar::note_hit(db, reflector, account_id, before_hp, p.hp, now)
+                    .unwrap_or_else(|error| {
+                        tracing::warn!(%error, "Cannot record sparring reflection");
+                        source_spar
+                    })
+                {
+                    p.hp = p.hp.max(1);
+                    reflection_killer = None;
+                }
+                if residual > 0 {
+                    if !source_spar {
+                        super::soul::player_damage(db, p);
+                    }
+                    if room.map_id != super::arena::MAP {
+                        if let Some(character) = db.characters.get_mut(&p.account_id) {
+                            character["lastHurtAt"] = json!(now);
+                        }
+                    }
+                }
                 events.push(json!({"k":"hit","to":sid,"dmg":residual,"by":"reflect"}));
-                mark_dead(p, "Phản đòn", now, &mut events);
+                if !source_spar {
+                    mark_dead(p, "Phản đòn", now, &mut events);
+                }
+            }
+        }
+    }
+    if let Some(primary) = primary {
+        super::ui_actions::divine_pet_after_player_attack(
+            room,
+            &mut source_jade_character,
+            sid,
+            account_id,
+            def,
+            &format!("pvp:{primary}"),
+            &pet_eligible,
+            pet_primary_landed,
+            actual_pet_drained,
+            now,
+        );
+        if source_jade_character["svPetDivineBloodAt"] != source_ch["svPetDivineBloodAt"] {
+            let character = if room.map_id == super::arena::MAP {
+                super::arena::fighter_character_mut(room, sid)
+            } else {
+                db.characters.get_mut(&account_id)
+            };
+            if let Some(character) = character {
+                character["svPetDivineBloodAt"] =
+                    source_jade_character["svPetDivineBloodAt"].clone();
             }
         }
     }
@@ -904,18 +1383,61 @@ pub(crate) fn apply_pvp_hits_in_transaction(
     changed.sort();
     changed.dedup();
     let mut patches = serde_json::Map::new();
-    if room.map_id != super::arena::MAP && total_lost > 0 {
+    for (attacker, victim, applied) in applied_player_hits {
+        if let Err(error) =
+            crate::ws::guild_events::record_player_damage(db, room, attacker, victim, applied, now)
+        {
+            tracing::warn!("Cannot record authoritative PvP damage: {error}");
+        }
+        if let Some(ch) = db.characters.get_mut(&attacker) {
+            super::hoang_lang_secret::end_protection(ch, now);
+        }
+    }
+    let spar_accounts: std::collections::HashSet<_> = room
+        .players
+        .values()
+        .filter(|p| {
+            db.characters
+                .get(&p.account_id)
+                .is_some_and(|ch| super::ui_spar::active(ch, now))
+        })
+        .map(|p| p.account_id)
+        .collect();
+    if let Err(error) = super::ui_spar::checkpoint_room(state, db, room, now) {
+        tracing::error!(%error, "Cannot settle sparring before PvP rewards");
+        return false;
+    }
+    if room.map_id != super::arena::MAP && total_lost > 0 && !source_spar {
         if let Some(ch) = db.characters.get_mut(&account_id) {
             super::cultivation::gain_combat_energy(ch, now);
         }
-        let victims: Vec<_> = room
+        let mut kills: Vec<_> = room
             .players
             .iter()
             .filter(|(id, p)| id.as_str() != sid && p.dead_at == now && changed.contains(id))
-            .map(|(_, p)| p.account_id)
+            .map(|(_, p)| (account_id, p.account_id))
             .collect();
-        for victim in victims {
-            super::social_economy::record_pvp_kill(state, db, account_id, victim, now);
+        if let Some(killer) = reflection_killer {
+            kills.push((killer, account_id));
+        }
+        for (killer, victim) in kills {
+            if spar_accounts.contains(&killer) || spar_accounts.contains(&victim) {
+                continue;
+            }
+            if !crate::ws::guild_events::record_pvp_kill(state, db, room, killer, victim, now) {
+                let bounty_claimed =
+                    super::social_economy::record_pvp_kill(state, db, killer, victim, now);
+                super::rankings::record_overworld_kill(
+                    state,
+                    db,
+                    room,
+                    killer,
+                    victim,
+                    now,
+                    bounty_claimed,
+                );
+                super::soul::record_pvp_death(state, db, room, killer, victim, now);
+            }
         }
     }
     for id in changed {
@@ -1009,9 +1531,927 @@ mod tests {
         (state, room, tx, rx)
     }
 
+    async fn equip_proc_fixture(state: &AppState) {
+        let mut db = state.db.write().await;
+        let source = db.characters.get_mut(&1).unwrap();
+        source["equipment"]["jade"] = json!({"id":"macNgoc_3","tam":["sat"]});
+        // Debuff chance scales to 100%, making this integration check
+        // deterministic while exercising the production Jade dispatcher.
+        source["stats"]["effHit"] = json!(100);
+        let target = db.characters.get_mut(&2).unwrap();
+        target["equipment"]["jade"] = json!({"id":"macNgoc_8","tam":["linh","ho"]});
+        target["stats"]["effHit"] = json!(100);
+    }
+
+    fn pet_definition(state: &AppState, divine: &str) -> Value {
+        json!({"id":state.find_basic_skill_for_sect("thaiHu"),"_companion":true,
+            "_petDivine":{"id":divine,"rank":4,"power":0.5},
+            "power":0.5,"shape":{"kind":"single"},"range":12,"element":"kim"})
+    }
+
+    #[tokio::test]
+    async fn companion_player_target_requires_explicit_live_admitted_pair() {
+        let (state, room, _, _rx) = fixture().await;
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        let now = 1_800_000_000_000;
+        assert!(companion_targets(&state, &db, &room, true, now).is_empty());
+        room.players.get_mut("attacker").unwrap().target_id = Some("victim".into());
+        let selected = companion_targets(&state, &db, &room, true, now);
+        assert_eq!(selected["attacker"].0, "pvp:victim");
+        assert!(companion_targets(&state, &db, &room, false, now).is_empty());
+        db.characters.get_mut(&1).unwrap()["pk"]["mode"] = json!("peace");
+        assert!(companion_targets(&state, &db, &room, true, now).is_empty());
+        db.characters.get_mut(&1).unwrap()["pk"]["mode"] = json!("party");
+        db.characters.get_mut(&1).unwrap()["party"] = json!("same");
+        db.characters.get_mut(&2).unwrap()["party"] = json!("same");
+        assert!(companion_targets(&state, &db, &room, true, now).is_empty());
+        db.characters.get_mut(&1).unwrap()["party"] = json!("");
+        db.characters.get_mut(&2).unwrap()["party"] = json!("");
+        room.players.get_mut("victim").unwrap().x = 23.5;
+        assert!(companion_targets(&state, &db, &room, true, now).contains_key("attacker"));
+        room.players.get_mut("victim").unwrap().x = 23.5001;
+        assert!(companion_targets(&state, &db, &room, true, now).is_empty());
+        room.players.get_mut("victim").unwrap().x = 12.;
+        state.active_sessions.insert(2, "replacement".into());
+        assert!(companion_targets(&state, &db, &room, true, now).is_empty());
+        state.active_sessions.insert(2, "victim".into());
+        db.characters.get_mut(&2).unwrap()["map"] = json!("other");
+        assert!(companion_targets(&state, &db, &room, true, now).is_empty());
+        room.map_id = "tongMonDia".into();
+        for ch in db.characters.values_mut() {
+            ch["map"] = json!("tongMonDia");
+        }
+        assert!(companion_targets(&state, &db, &room, true, now).is_empty());
+    }
+
+    #[test]
+    fn companion_pvp_drain_shares_basis_and_halves_owner_and_pet() {
+        let input = super::super::shared_drain::Input {
+            limited_damage: 1_000,
+            owner_lifesteal: 0.2,
+            heal_modifier: 1.,
+            hp: 100,
+            max_hp: 10_000,
+            against_player: true,
+            ..Default::default()
+        };
+        let mut owner = json!({});
+        let pet = json!({"_companion":true,"drain":0.4});
+        let out = super::super::shared_drain::apply(&mut owner, &pet, input, 5_000);
+        assert_eq!(
+            (out.healed, out.pet_healed, out.damage_basis),
+            (150, 100, 500)
+        );
+        let out = super::super::shared_drain::apply(&mut owner, &pet, input, 5_001);
+        assert_eq!((out.healed, out.pet_healed, out.damage_basis), (0, 0, 0));
+    }
+
+    #[tokio::test]
+    async fn native_player_drain_persists_one_owner_pet_basis_per_window() {
+        let (state, room, _, _rx) = fixture().await;
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        let now = 1_800_000_000_000;
+        let mut def = pet_definition(&state, "");
+        def["drain"] = json!(0.45);
+        let character = db.characters.get_mut(&1).unwrap();
+        character["stats"]["patk"] = json!(1_000_000);
+        character["stats"]["matk"] = json!(1_000_000);
+        character["stats"]["lifesteal"] = json!(99.);
+        character["stats"]["hit"] = json!(100.);
+        room.players.get_mut("attacker").unwrap().hp = 1_000;
+        let victim = room.players.get_mut("victim").unwrap();
+        victim.hp = 100_000_000;
+        victim.max_hp = 100_000_000;
+        db.characters.get_mut(&2).unwrap()["stats"]["maxHp"] = json!(100_000_000);
+        for at in [now, now + 1] {
+            assert!(apply_pvp_hits_with_policy_in_transaction(
+                &state,
+                &mut room,
+                &mut db,
+                "attacker",
+                1,
+                "pet-test",
+                &def,
+                1,
+                12.,
+                16.5,
+                0.,
+                1,
+                Some("victim"),
+                at,
+                true
+            ));
+            assert_eq!(room.players["attacker"].hp, 1_188);
+            assert_eq!(
+                db.characters[&1]["svDrainBudget"]["events"],
+                json!([[now, 500]])
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn companion_pvp_ice_requires_real_stun_and_persists_target_global_gate() {
+        let (state, room, _, _rx) = fixture().await;
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        let now = 1_800_000_000_000;
+        let mut def = pet_definition(&state, "hanBang");
+        def["effects"] = json!([{"id":"stun","to":"target","durationMs":3000,"chance":0.}]);
+        let hit = |room: &mut MapRoom, db: &mut crate::state::PersistentDb, def: &Value, at| {
+            apply_pvp_hits_with_policy_in_transaction(
+                &state,
+                room,
+                db,
+                "attacker",
+                1,
+                "pet-test",
+                def,
+                1,
+                12.,
+                16.5,
+                0.,
+                1,
+                Some("victim"),
+                at,
+                true,
+            )
+        };
+        assert!(hit(&mut room, &mut db, &def, now));
+        assert!(!room.players["victim"].effects.contains_key("root"));
+        assert!(db.characters[&2]["svPetDivineRootUntil"].is_null());
+        def["effects"][0]["chance"] = json!(1.);
+        assert!(hit(&mut room, &mut db, &def, now + 1));
+        assert!(room.players["victim"].effects.contains_key("stun"));
+        assert_eq!(room.players["victim"].effects["root"].until, now + 351);
+        assert_eq!(db.characters[&2]["svPetDivineRootUntil"], now + 10_001);
+        room.players
+            .get_mut("victim")
+            .unwrap()
+            .effects
+            .remove("root");
+        assert!(hit(&mut room, &mut db, &def, now + 2));
+        assert!(!room.players["victim"].effects.contains_key("root"));
+        assert_eq!(db.characters[&2]["svPetDivineRootUntil"], now + 10_001);
+        db.characters.get_mut(&2).unwrap()["svPetDivineRootUntil"] = json!(0);
+        db.characters.get_mut(&2).unwrap()["stats"]["dodge"] = json!(1000);
+        assert!(!hit(&mut room, &mut db, &def, now + 3));
+        assert!(!room.players["victim"].effects.contains_key("root"));
+        assert_eq!(db.characters[&2]["svPetDivineRootUntil"], 0);
+    }
+
+    #[tokio::test]
+    async fn companion_pvp_fire_splash_uses_admitted_targets_and_native_captured_leaves() {
+        let (state, room, _, _rx) = fixture().await;
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        let now = 1_800_000_000_000;
+        for (aid, sid, name, x, party) in [
+            (3, "friend", "Friend", 12.1, "allies"),
+            (4, "eligible", "Eligible", 13., ""),
+        ] {
+            let mut ch = db.characters[&2].clone();
+            ch["name"] = json!(name);
+            ch["party"] = json!(party);
+            db.characters.insert(aid, ch);
+            let mut p = room.players["victim"].clone();
+            p.account_id = aid;
+            p.session_id = sid.into();
+            p.name = name.into();
+            p.x = x;
+            room.players.insert(sid.into(), p);
+        }
+        db.characters.get_mut(&1).unwrap()["party"] = json!("allies");
+        let mut def = pet_definition(&state, "lietDiem");
+        def["_petDivineFireProc"] = json!(true);
+        assert!(apply_pvp_hits_with_policy_in_transaction(
+            &state,
+            &mut room,
+            &mut db,
+            "attacker",
+            1,
+            "pet-test",
+            &def,
+            1,
+            12.,
+            16.5,
+            0.,
+            1,
+            Some("victim"),
+            now,
+            true,
+        ));
+        assert_eq!(room.skill_pulses.len(), 2);
+        assert_eq!(room.skill_pulses[0].target.as_deref(), Some("pvp:victim"));
+        assert_eq!(room.skill_pulses[1].target.as_deref(), Some("pvp:eligible"));
+        for pulse in &room.skill_pulses {
+            let captured = pulse.definition.as_ref().unwrap();
+            assert_eq!(captured["_petDivinePvpScale"], 0.5);
+            assert_eq!(captured["_petDivineSecondary"], true);
+        }
+        assert_eq!(room.players["friend"].hp, 10_000);
+        let pulse = room.skill_pulses.remove(0);
+        room.skill_pulses.clear();
+        let before = room.players["victim"].hp;
+        assert!(execute_pvp_pulse_in_db_at(
+            &state,
+            &mut room,
+            &mut db,
+            &pulse,
+            true,
+            now + 1
+        ));
+        assert!(room.players["victim"].hp < before);
+        assert!(room.skill_pulses.is_empty(), "a divine leaf cannot recurse");
+    }
+
+    #[tokio::test]
+    async fn companion_pvp_blood_requires_pet_healing_and_its_leaf_cannot_drain() {
+        let (state, room, _, _rx) = fixture().await;
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        let now = 1_800_000_000_000;
+        let mut def = pet_definition(&state, "hapHuyet");
+        def["drain"] = json!(0.45);
+        room.players.get_mut("attacker").unwrap().hp = 9999;
+        db.characters.get_mut(&1).unwrap()["stats"]["lifesteal"] = json!(1.);
+        let hit = |room: &mut MapRoom, db: &mut crate::state::PersistentDb, at| {
+            apply_pvp_hits_with_policy_in_transaction(
+                &state,
+                room,
+                db,
+                "attacker",
+                1,
+                "pet-test",
+                &def,
+                1,
+                12.,
+                16.5,
+                0.,
+                1,
+                Some("victim"),
+                at,
+                true,
+            )
+        };
+        assert!(hit(&mut room, &mut db, now));
+        assert!(
+            room.skill_pulses.is_empty(),
+            "owner-only healing does not proc blood"
+        );
+        db.characters.get_mut(&1).unwrap()["stats"]["lifesteal"] = json!(0.);
+        room.players.get_mut("attacker").unwrap().hp = 9000;
+        assert!(hit(&mut room, &mut db, now + 1));
+        assert!(room.players["attacker"].hp > 9000);
+        assert_eq!(room.skill_pulses.len(), 1);
+        assert_eq!(db.characters[&1]["svPetDivineBloodAt"], now + 10_001);
+        let pulse = room.skill_pulses.remove(0);
+        assert_eq!(pulse.definition.as_ref().unwrap()["_petNoDrain"], true);
+        db.characters.get_mut(&1).unwrap()["stats"]["lifesteal"] = json!(1.);
+        let hp = room.players["attacker"].hp;
+        assert!(execute_pvp_pulse_in_db_at(
+            &state,
+            &mut room,
+            &mut db,
+            &pulse,
+            true,
+            now + 2
+        ));
+        assert_eq!(room.players["attacker"].hp, hp);
+        assert!(room.skill_pulses.is_empty());
+    }
+
+    #[tokio::test]
+    async fn contest_combat_uses_live_admission_instead_of_peace_pk_and_tracks_real_hurt() {
+        let (state, room, tx, _rx) = fixture().await;
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-29T13:30:00+07:00")
+            .unwrap()
+            .timestamp_millis();
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        db.guilds = vec![
+            json!({"id":"g1","name":"One","members":[{"aid":1,"since":now-172800000}]}),
+            json!({"id":"g2","name":"Two","members":[{"aid":2,"since":now-172800000}]}),
+        ];
+        for (account, guild, sid) in [(1, "g1", "attacker"), (2, "g2", "victim")] {
+            let ch = db.characters.get_mut(&account).unwrap();
+            ch["realm"] = json!(3);
+            ch["guild"] = json!(guild);
+            ch["pk"]["mode"] = json!("peace");
+            ch["stats"]["hit"] = json!(100);
+            super::super::guild_contest::action(
+                &state,
+                &mut db,
+                account,
+                "contestJoin",
+                &json!({"id":"tienMinh"}),
+                now,
+            )
+            .unwrap();
+            state.active_sessions.insert(account, sid.into());
+        }
+        room.map_id = "tienMinhDai".into();
+        room.room_id = "room_tienMinhDai_t1_1".into();
+        room.players.get_mut("attacker").unwrap().target_id = Some("victim".into());
+        assert_eq!(
+            companion_targets(&state, &db, &room, false, now)["attacker"].0,
+            "pvp:victim",
+            "the same event admission permits an explicitly selected pet target"
+        );
+        let skill = state.find_basic_skill_for_sect("thaiHu");
+        let before = room.players["victim"].hp;
+        assert!(execute_pvp_skill_in_db(
+            &state,
+            &mut room,
+            &mut db,
+            false,
+            "attacker",
+            1,
+            &tx,
+            &skill,
+            Some("victim".into()),
+            now
+        ));
+        assert!(room.players["victim"].hp < before);
+        assert_eq!(db.characters[&2]["lastHurtAt"], now);
+        assert_eq!(db.characters[&1]["pk"]["mode"], "peace");
+        assert_eq!(db.characters[&2]["pk"]["mode"], "peace");
+        let before = room.players["victim"].hp;
+        state.active_sessions.insert(2, "replacement".into());
+        assert!(companion_targets(&state, &db, &room, false, now + 2000).is_empty());
+        assert!(execute_pvp_skill_in_db(
+            &state,
+            &mut room,
+            &mut db,
+            false,
+            "attacker",
+            1,
+            &tx,
+            &skill,
+            Some("victim".into()),
+            now + 2000
+        ));
+        assert_eq!(room.players["victim"].hp, before);
+        state.active_sessions.insert(2, "victim".into());
+        db.characters.get_mut(&2).unwrap()["guild"] = json!("g1");
+        assert!(execute_pvp_skill_in_db(
+            &state,
+            &mut room,
+            &mut db,
+            false,
+            "attacker",
+            1,
+            &tx,
+            &skill,
+            Some("victim".into()),
+            now + 4000
+        ));
+        assert_eq!(room.players["victim"].hp, before);
+    }
+
+    #[tokio::test]
+    async fn contest_multihit_pulses_keep_event_admission_when_global_pvp_is_disabled() {
+        let (state, room, tx, _rx) = fixture().await;
+        state.config.write().await.combat.pvp_enabled = false;
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-29T13:30:00+07:00")
+            .unwrap()
+            .timestamp_millis();
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        db.guilds = vec![
+            json!({"id":"g1","name":"One","members":[{"aid":1,"since":now-172800000}]}),
+            json!({"id":"g2","name":"Two","members":[{"aid":2,"since":now-172800000}]}),
+        ];
+        for (account, guild, sid) in [(1, "g1", "attacker"), (2, "g2", "victim")] {
+            let ch = db.characters.get_mut(&account).unwrap();
+            ch["realm"] = json!(3);
+            ch["guild"] = json!(guild);
+            ch["pk"]["mode"] = json!("peace");
+            ch["stats"]["hit"] = json!(100);
+            super::super::guild_contest::action(
+                &state,
+                &mut db,
+                account,
+                "contestJoin",
+                &json!({"id":"tienMinh"}),
+                now,
+            )
+            .unwrap();
+            state.active_sessions.insert(account, sid.into());
+        }
+        room.map_id = "tienMinhDai".into();
+        room.room_id = "room_tienMinhDai_t1_1".into();
+        assert!(execute_pvp_skill_in_db(
+            &state,
+            &mut room,
+            &mut db,
+            false,
+            "attacker",
+            1,
+            &tx,
+            "th_vanKiem",
+            Some("victim".into()),
+            now,
+        ));
+        assert_eq!(room.skill_pulses.len(), 7);
+        let pulse = room.skill_pulses[0].clone();
+        let mana = room.players["attacker"].mp;
+        let cooldown = room.players["attacker"].skill_cooldowns["th_vanKiem"];
+        let before = room.players["victim"].hp;
+        let impact = |pending: &mut MapRoom, db: &mut crate::state::PersistentDb, at| {
+            execute_pvp_pulse_in_db_at(&state, pending, db, &pulse, false, at)
+        };
+        assert!(impact(&mut room, &mut db, now + 200));
+        let after = room.players["victim"].hp;
+        assert!(
+            after < before,
+            "the event's queued strike must deal real damage"
+        );
+
+        state.active_sessions.insert(1, "replacement".into());
+        assert!(impact(&mut room, &mut db, now + 300));
+        assert_eq!(room.players["victim"].hp, after);
+        state.active_sessions.insert(1, "attacker".into());
+        state.active_sessions.insert(2, "replacement".into());
+        assert!(impact(&mut room, &mut db, now + 400));
+        assert_eq!(room.players["victim"].hp, after);
+        state.active_sessions.insert(2, "victim".into());
+
+        db.characters.get_mut(&2).unwrap()["guild"] = json!("g1");
+        assert!(impact(&mut room, &mut db, now + 500));
+        assert_eq!(room.players["victim"].hp, after);
+        db.characters.get_mut(&2).unwrap()["guild"] = json!("g2");
+        db.characters.get_mut(&2).unwrap()["instance"] = json!("t2");
+        assert!(impact(&mut room, &mut db, now + 600));
+        assert_eq!(room.players["victim"].hp, after);
+        db.characters.get_mut(&2).unwrap()["instance"] = json!("t1");
+        assert!(impact(&mut room, &mut db, now + 900_001));
+        assert_eq!(room.players["victim"].hp, after);
+        assert_eq!(room.players["attacker"].mp, mana);
+        assert_eq!(
+            room.players["attacker"].skill_cooldowns["th_vanKiem"],
+            cooldown
+        );
+
+        room.map_id = "huyetTrach".into();
+        room.room_id = "room_huyetTrach_1".into();
+        for ch in db.characters.values_mut() {
+            ch["map"] = json!("huyetTrach");
+            ch["instance"] = json!("");
+            ch["pk"]["mode"] = json!("party");
+        }
+        assert!(impact(&mut room, &mut db, now + 700));
+        assert_eq!(
+            room.players["victim"].hp, after,
+            "ordinary PK remains disabled"
+        );
+        assert!(execute_pvp_pulse_in_db_at(
+            &state,
+            &mut room,
+            &mut db,
+            &pulse,
+            true,
+            now + 800
+        ));
+        assert!(room.players["victim"].hp < after);
+        assert_eq!(room.players["attacker"].mp, mana);
+    }
+
+    #[tokio::test]
+    async fn tong_van_zone_admits_only_its_own_aoe_victims_with_ordinary_pvp_disabled() {
+        let (mut state, room, tx, _rx) = fixture().await;
+        let probe = "__tong_van_pvp_probe";
+        Arc::get_mut(&mut state).unwrap().skills_catalog.insert(
+            probe.into(),
+            json!({"id":probe,"name":"Cart zone probe","sect":"thaiHu","type":"active",
+                "power":1.0,"mp":10,"cooldownMs":1000,"range":20,"needTarget":true,
+                "shape":{"kind":"circle","at":"self","radius":30},
+                "hits":2,"hitDelayMs":100,"effects":[]}),
+        );
+        state.config.write().await.combat.pvp_enabled = false;
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-29T13:30:00+07:00")
+            .unwrap()
+            .timestamp_millis();
+        let mut room = room.write().await;
+        let mut db = state.db.write().await;
+        db.guilds = vec![
+            json!({"id":"g1","name":"One","members":[{"aid":1,"since":now-172800000}]}),
+            json!({"id":"g2","name":"Two","members":[{"aid":2,"since":now-172800000}]}),
+            json!({"id":"g3","name":"Three","members":[{"aid":3,"since":now-172800000}]}),
+        ];
+        let mut outside_character = db.characters[&2].clone();
+        outside_character["name"] = json!("Outside");
+        db.characters.insert(3, outside_character);
+        room.map_id = "huyetTrach".into();
+        room.room_id = "room_huyetTrach_1".into();
+        for player in room.players.values_mut() {
+            player.layer = 4;
+        }
+        for (account, guild, sid) in [
+            (1, "g1", "attacker"),
+            (2, "g2", "victim"),
+            (3, "g3", "outside"),
+        ] {
+            let ch = db.characters.get_mut(&account).unwrap();
+            ch["guild"] = json!(guild);
+            ch["map"] = json!("huyetTrach");
+            ch["instance"] = json!("");
+            ch["layer"] = json!(4);
+            // Ordinary flags deliberately permit hostility: the disabled
+            // switch must still protect a bystander beyond the cart radius.
+            ch["pk"]["mode"] = json!("party");
+            ch["stats"]["hit"] = json!(100);
+            ch["skills"][probe] = json!(1);
+            state.active_sessions.insert(account, sid.into());
+        }
+        let mut outsider = test_support::player(3, tx.clone());
+        outsider.session_id = "outside".into();
+        outsider.name = "Outside".into();
+        outsider.realm = 1;
+        outsider.layer = 4;
+        outsider.x = 24.5;
+        outsider.y = 16.5;
+        outsider.hp = 10_000;
+        outsider.max_hp = 10_000;
+        room.players.insert("outside".into(), outsider);
+        super::super::tong_van::seed_active_cart_for_pvp_test(
+            &mut db,
+            1,
+            "huyetTrach",
+            12.0,
+            16.5,
+            now,
+        );
+        assert_eq!(
+            crate::ws::guild_events::event_player_attack(&state, &db, &room, 1, 2, now),
+            Some(true),
+        );
+        assert_ne!(
+            crate::ws::guild_events::event_player_attack(&state, &db, &room, 1, 3, now),
+            Some(true),
+        );
+        assert!(execute_pvp_skill_in_db(
+            &state,
+            &mut room,
+            &mut db,
+            false,
+            "attacker",
+            1,
+            &tx,
+            probe,
+            Some("victim".into()),
+            now,
+        ));
+        assert!(room.players["victim"].hp < 10_000);
+        assert_eq!(room.players["outside"].hp, 10_000);
+        assert_eq!(room.skill_pulses.len(), 1);
+        let pulse = room.skill_pulses[0].clone();
+        let mana = room.players["attacker"].mp;
+        let cooldown = room.players["attacker"].skill_cooldowns[probe];
+        let before = room.players["victim"].hp;
+        let impact = |pending: &mut MapRoom, db: &mut crate::state::PersistentDb, at| {
+            execute_pvp_pulse_in_db_at(&state, pending, db, &pulse, false, at)
+        };
+        assert!(impact(&mut room, &mut db, now + 200));
+        let after = room.players["victim"].hp;
+        assert!(after < before);
+        assert_eq!(room.players["outside"].hp, 10_000);
+
+        // The outside target is within the skill's cast and AoE geometry.
+        // Admission must reject it before charging a new cast.
+        assert!(execute_pvp_skill_in_db(
+            &state,
+            &mut room,
+            &mut db,
+            false,
+            "attacker",
+            1,
+            &tx,
+            probe,
+            Some("outside".into()),
+            now + 2_000,
+        ));
+        assert_eq!(room.players["victim"].hp, after);
+        assert_eq!(room.players["outside"].hp, 10_000);
+        assert_eq!(room.players["attacker"].mp, mana);
+        assert_eq!(room.players["attacker"].skill_cooldowns[probe], cooldown);
+        assert_eq!(room.skill_pulses.len(), 1);
+
+        db.characters.get_mut(&2).unwrap()["guild"] = json!("g1");
+        assert!(impact(&mut room, &mut db, now + 300));
+        assert_eq!(room.players["victim"].hp, after);
+        db.characters.get_mut(&2).unwrap()["guild"] = json!("g2");
+        state.active_sessions.insert(2, "replacement".into());
+        assert!(impact(&mut room, &mut db, now + 400));
+        assert_eq!(room.players["victim"].hp, after);
+        state.active_sessions.insert(2, "victim".into());
+        room.players.get_mut("victim").unwrap().x = 25.0;
+        assert!(impact(&mut room, &mut db, now + 500));
+        assert_eq!(room.players["victim"].hp, after);
+        room.players.get_mut("victim").unwrap().x = 12.0;
+        room.players.get_mut("attacker").unwrap().x = 25.0;
+        assert!(impact(&mut room, &mut db, now + 600));
+        assert_eq!(room.players["victim"].hp, after);
+        room.players.get_mut("attacker").unwrap().x = 11.5;
+        db.liveops_state.clear();
+        assert!(impact(&mut room, &mut db, now + 700));
+        assert_eq!(room.players["victim"].hp, after);
+        assert_eq!(room.players["outside"].hp, 10_000);
+        assert_eq!(room.players["attacker"].mp, mana);
+    }
+
+    #[tokio::test]
+    async fn contest_mutual_reflection_kill_commits_both_deaths_once_and_rolls_back() {
+        let (state, room, _, mut rx) = fixture().await;
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-29T13:30:00+07:00")
+            .unwrap()
+            .timestamp_millis();
+        let round_key;
+        {
+            let mut db = state.db.write().await;
+            db.guilds = vec![
+                json!({"id":"g1","name":"One","members":[{"aid":1,"since":now-172800000}]}),
+                json!({"id":"g2","name":"Two","members":[{"aid":2,"since":now-172800000}]}),
+            ];
+            for (account, guild, sid) in [(1, "g1", "attacker"), (2, "g2", "victim")] {
+                let ch = db.characters.get_mut(&account).unwrap();
+                ch["realm"] = json!(3);
+                ch["guild"] = json!(guild);
+                ch["pk"]["mode"] = json!("peace");
+                ch["hp"] = json!(1);
+                ch["stats"]["hit"] = json!(100);
+                super::super::guild_contest::action(
+                    &state,
+                    &mut db,
+                    account,
+                    "contestJoin",
+                    &json!({"id":"tienMinh"}),
+                    now,
+                )
+                .unwrap();
+                state.active_sessions.insert(account, sid.into());
+            }
+            db.characters.get_mut(&2).unwrap()["stats"]["reflect"] = json!(1.0);
+            let (key, round) = db
+                .liveops_state
+                .iter_mut()
+                .find(|(_, round)| round["id"] == "tienMinh" && round["members"]["1"].is_object())
+                .unwrap();
+            round_key = key.clone();
+            round["members"]["1"]["pts"] = json!(100.0);
+            round["members"]["2"]["pts"] = json!(100.0);
+        }
+        let mut room = room.write().await;
+        room.map_id = "tienMinhDai".into();
+        room.room_id = "room_tienMinhDai_t1_1".into();
+        for player in room.players.values_mut() {
+            player.hp = 1;
+        }
+        state.save_db().await.unwrap();
+        let before = state.db.read().await.clone();
+        let def = json!({"power":100,"shape":{"kind":"single"},"range":5,"element":"kim"});
+        let hit = |db: &mut crate::state::PersistentDb, pending: &mut MapRoom| {
+            Ok(apply_pvp_hits_in_transaction(
+                &state,
+                pending,
+                db,
+                "attacker",
+                1,
+                "reflection-regression",
+                &def,
+                1,
+                12.0,
+                16.5,
+                0.0,
+                1,
+                Some("victim"),
+                now,
+            ))
+        };
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        assert!(crate::ws::commit_room_change(&state, &mut room, hit)
+            .await
+            .is_err());
+        assert_eq!(*state.db.read().await, before);
+        assert!(room
+            .players
+            .values()
+            .all(|player| player.hp == 1 && player.dead_at == 0));
+        assert!(
+            rx.try_recv().is_err(),
+            "failed save must withhold deaths and score packets"
+        );
+        std::fs::remove_dir(&blocked).unwrap();
+
+        assert!(crate::ws::commit_room_change(&state, &mut room, hit)
+            .await
+            .unwrap());
+        assert!(room
+            .players
+            .values()
+            .all(|player| player.hp == 0 && player.dead_at == now));
+        let saved = state.db.read().await.clone();
+        let round = &saved.liveops_state[&round_key];
+        for account in ["1", "2"] {
+            assert_eq!(round["members"][account]["deaths"], 1);
+        }
+        assert_eq!(round["members"]["1"]["pts"].as_f64(), Some(99.0));
+        assert_eq!(round["members"]["2"]["pts"].as_f64(), Some(101.0));
+        for account in [1, 2] {
+            assert_eq!(saved.characters[&account]["hp"], 0);
+            for key in ["wallet", "inventory", "svSoul"] {
+                assert_eq!(
+                    saved.characters[&account][key],
+                    before.characters[&account][key]
+                );
+            }
+        }
+        let mut deaths = 0;
+        while let Ok(packet) = rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            deaths += usize::from(packet["type"] == "died");
+        }
+        assert_eq!(deaths, 2);
+        assert!(!crate::ws::commit_room_change(&state, &mut room, hit)
+            .await
+            .unwrap());
+        assert_eq!(state.db.read().await.liveops_state, saved.liveops_state);
+        let reopened = AppState::load(state.base_dir.clone()).unwrap();
+        assert_eq!(reopened.db.read().await.liveops_state[&round_key], *round);
+        assert_eq!(reopened.db.read().await.characters[&1]["hp"], 0);
+        assert_eq!(reopened.db.read().await.characters[&2]["hp"], 0);
+    }
+
+    #[tokio::test]
+    async fn jade_pvp_hit_and_hurt_procs_commit_once_and_rollback_with_damage() {
+        let (state, room, _, mut rx) = fixture().await;
+        equip_proc_fixture(&state).await;
+        state.save_db().await.unwrap();
+        let before = state.db.read().await.characters.clone();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        let now = Utc::now().timestamp_millis();
+        let def = json!({"power":1,"shape":{"kind":"single"},"range":5,"element":"kim"});
+        let mut room = room.write().await;
+        assert!(
+            !apply_pvp_hits(
+                &state,
+                &mut room,
+                "attacker",
+                1,
+                "test",
+                &def,
+                1,
+                12.0,
+                16.5,
+                0.0,
+                1,
+                Some("victim"),
+                now,
+            )
+            .await
+        );
+        assert_eq!(state.db.read().await.characters, before);
+        assert_eq!(room.players["victim"].hp, 10000);
+        assert!(room.players["victim"].effects.is_empty());
+        assert!(room.players["attacker"].effects.is_empty());
+        assert!(rx.try_recv().is_err());
+        std::fs::remove_dir(blocked).unwrap();
+
+        assert!(
+            apply_pvp_hits(
+                &state,
+                &mut room,
+                "attacker",
+                1,
+                "test",
+                &def,
+                1,
+                12.0,
+                16.5,
+                0.0,
+                1,
+                Some("victim"),
+                now,
+            )
+            .await
+        );
+        assert!(room.players["victim"].hp < 10000);
+        let bleed_until = room.players["victim"].effects["bleed"].until;
+        let weaken_until = room.players["attacker"].effects["weaken"].until;
+        let saved = state.db.read().await.characters.clone();
+        assert_eq!(saved[&1]["jadeProc"]["huyetKhe"], now + 6000);
+        assert_eq!(saved[&2]["jadeProc"]["phanChan"], now + 15000);
+        let reopened = AppState::load(state.base_dir.clone()).unwrap();
+        assert_eq!(
+            reopened.db.read().await.characters[&1]["jadeProc"],
+            saved[&1]["jadeProc"]
+        );
+        assert_eq!(
+            reopened.db.read().await.characters[&2]["jadeProc"],
+            saved[&2]["jadeProc"]
+        );
+        assert!(
+            apply_pvp_hits(
+                &state,
+                &mut room,
+                "attacker",
+                1,
+                "test",
+                &def,
+                1,
+                12.0,
+                16.5,
+                0.0,
+                1,
+                Some("victim"),
+                now + 1,
+            )
+            .await
+        );
+        assert_eq!(room.players["victim"].effects["bleed"].until, bleed_until);
+        assert_eq!(
+            room.players["attacker"].effects["weaken"].until,
+            weaken_until
+        );
+        assert_eq!(
+            state.db.read().await.characters[&1]["jadeProc"],
+            saved[&1]["jadeProc"]
+        );
+        assert_eq!(
+            state.db.read().await.characters[&2]["jadeProc"],
+            saved[&2]["jadeProc"]
+        );
+    }
+
+    #[tokio::test]
+    async fn jade_pvp_dodge_and_lethal_hits_do_not_dispatch_defender_procs() {
+        let (state, room, _, _) = fixture().await;
+        equip_proc_fixture(&state).await;
+        state.db.write().await.characters.get_mut(&2).unwrap()["stats"]["dodge"] = json!(1);
+        let now = Utc::now().timestamp_millis();
+        let def = json!({"power":100,"shape":{"kind":"single"},"range":5,"element":"kim"});
+        let mut room = room.write().await;
+        assert!(
+            !apply_pvp_hits(
+                &state,
+                &mut room,
+                "attacker",
+                1,
+                "test",
+                &def,
+                1,
+                12.0,
+                16.5,
+                0.0,
+                1,
+                Some("victim"),
+                now,
+            )
+            .await
+        );
+        assert!(state.db.read().await.characters[&1]["jadeProc"].is_null());
+        assert!(state.db.read().await.characters[&2]["jadeProc"].is_null());
+        assert!(room.players["victim"].effects.is_empty());
+        assert!(room.players["attacker"].effects.is_empty());
+
+        state.db.write().await.characters.get_mut(&2).unwrap()["stats"]["dodge"] = json!(0);
+        room.players.get_mut("victim").unwrap().hp = 1;
+        assert!(
+            apply_pvp_hits(
+                &state,
+                &mut room,
+                "attacker",
+                1,
+                "test",
+                &def,
+                1,
+                12.0,
+                16.5,
+                0.0,
+                1,
+                Some("victim"),
+                now + 1,
+            )
+            .await
+        );
+        assert_eq!(room.players["victim"].hp, 0);
+        assert_eq!(room.players["victim"].dead_at, now + 1);
+        assert!(room.players["victim"].effects.is_empty());
+        assert!(!room.players["attacker"].effects.contains_key("weaken"));
+        let db = state.db.read().await;
+        assert_eq!(db.characters[&2]["hp"], 0);
+        assert!(db.characters[&2]["jadeProc"].is_null());
+        assert_eq!(db.characters[&1]["jadeProc"]["huyetKhe"], now + 6001);
+    }
+
     #[tokio::test]
     async fn pvp_storage_failure_preserves_costs_vitals_and_suppresses_hit_packets() {
         let (state, room, tx, mut rx) = fixture().await;
+        state.db.write().await.characters.get_mut(&1).unwrap()["stats"]["lifesteal"] = json!(0.3);
+        room.write().await.players.get_mut("attacker").unwrap().hp = 9000;
         state.save_db().await.unwrap();
         let before = serde_json::to_value(&*state.db.read().await).unwrap();
         let persisted = std::fs::read(state.data_dir.join("runtime_db.json")).unwrap();
@@ -1058,7 +2498,7 @@ mod tests {
             .await
         );
         assert_eq!(current.players["attacker"].mp, original_mp);
-        assert_eq!(current.players["attacker"].hp, 10000);
+        assert_eq!(current.players["attacker"].hp, 9000);
         assert_eq!(current.players["victim"].hp, 10000);
         assert!(rx.try_recv().is_err());
         drop(current);
@@ -1154,6 +2594,81 @@ mod tests {
         )
         .unwrap();
         assert_eq!(restarted.db.read().await.characters, committed);
+    }
+
+    #[tokio::test]
+    async fn mixed_pvp_support_ignores_missing_or_stale_room_recipients() {
+        for stale in ["instance", "session", "map", "missing"] {
+            let (mut state, room, tx, _rx) = fixture().await;
+            let definition = Arc::get_mut(&mut state)
+                .unwrap()
+                .skills_catalog
+                .get_mut("th_loiDinh")
+                .unwrap();
+            definition["heal"] = json!(0.2);
+            definition["shape"]["radius"] = json!(4.0);
+            definition["effects"] = json!([
+                {"id":"shield","to":"allies","durationMs":8000,"shieldPct":0.1}
+            ]);
+            let mut ally = state.db.read().await.characters[&1].clone();
+            ally["name"] = json!("Ally");
+            ally["hp"] = json!(2111);
+            ally["mp"] = json!(2222);
+            ally["party"] = json!("support-party");
+            state.db.write().await.characters.get_mut(&1).unwrap()["party"] =
+                json!("support-party");
+            match stale {
+                "instance" => ally["instance"] = json!("w-other-instance"),
+                "map" => ally["map"] = json!("vanKhe"),
+                "session" => {
+                    state.active_sessions.insert(3, "new-session".into());
+                }
+                _ => {}
+            }
+            // Compare combat effects against an already-current quest save;
+            // the shared transaction hook also normalizes periodic metadata.
+            super::super::quest_progress::refresh(&state, &mut ally);
+            if stale != "missing" {
+                state.db.write().await.characters.insert(3, ally);
+            }
+            let before = state.db.read().await.characters.get(&3).cloned();
+            {
+                let mut current = room.write().await;
+                let mut player = current.players["attacker"].clone();
+                player.account_id = 3;
+                player.session_id = "ally".into();
+                player.name = "Ally".into();
+                player.hp = 1000;
+                player.mp = 1000;
+                player.x = 11.0;
+                current.players.insert("ally".into(), player);
+            }
+
+            execute_pvp_skill(
+                &state,
+                &room,
+                "attacker",
+                1,
+                &tx,
+                "th_loiDinh",
+                Some("victim".into()),
+            )
+            .await;
+
+            let current = room.read().await;
+            assert!(
+                current.players["victim"].hp < 10000,
+                "attack must land: {stale}"
+            );
+            assert_eq!(current.players["ally"].hp, 1000, "{stale}");
+            assert_eq!(current.players["ally"].mp, 1000, "{stale}");
+            assert!(current.players["ally"].effects.is_empty(), "{stale}");
+            assert_eq!(
+                state.db.read().await.characters.get(&3),
+                before.as_ref(),
+                "{stale}"
+            );
+        }
     }
 
     #[test]
@@ -1464,6 +2979,110 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn overworld_lethal_hit_commits_bounty_and_rank_once_and_rolls_back_together() {
+        let (state, room, _tx, mut rx) = fixture().await;
+        let now = Utc::now().timestamp_millis();
+        let def = json!({"power":100,"shape":{"kind":"single"},"range":5,"element":"kim"});
+        let before_stones;
+        {
+            let mut db = state.db.write().await;
+            db.characters.get_mut(&2).unwrap()["pkColor"] = json!(1);
+            let mut owner = db.characters[&1].clone();
+            owner["name"] = json!("BountyOwner");
+            owner["svBounties"] = json!([{"target":2,"total":137,"endsAt":now+60_000}]);
+            db.characters.insert(3, owner);
+            before_stones = db.characters[&1]["linhThach"].as_i64().unwrap_or(0);
+        }
+        room.write().await.players.get_mut("victim").unwrap().hp = 1;
+        state.save_db().await.unwrap();
+        let before = serde_json::to_value(&*state.db.read().await).unwrap();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        {
+            let mut r = room.write().await;
+            assert!(
+                !apply_pvp_hits(
+                    &state,
+                    &mut r,
+                    "attacker",
+                    1,
+                    "test",
+                    &def,
+                    1,
+                    12.0,
+                    16.5,
+                    0.0,
+                    1,
+                    Some("victim"),
+                    now
+                )
+                .await
+            );
+            assert_eq!(r.players["victim"].hp, 1);
+        }
+        assert_eq!(
+            serde_json::to_value(&*state.db.read().await).unwrap(),
+            before
+        );
+        assert!(rx.try_recv().is_err());
+        std::fs::remove_dir(blocked).unwrap();
+        {
+            let mut r = room.write().await;
+            assert!(
+                apply_pvp_hits(
+                    &state,
+                    &mut r,
+                    "attacker",
+                    1,
+                    "test",
+                    &def,
+                    1,
+                    12.0,
+                    16.5,
+                    0.0,
+                    1,
+                    Some("victim"),
+                    now + 80
+                )
+                .await
+            );
+            assert_eq!(r.players["victim"].hp, 0);
+            assert!(
+                !apply_pvp_hits(
+                    &state,
+                    &mut r,
+                    "attacker",
+                    1,
+                    "test",
+                    &def,
+                    1,
+                    12.0,
+                    16.5,
+                    0.0,
+                    1,
+                    Some("victim"),
+                    now + 160
+                )
+                .await
+            );
+        }
+        let committed = state.db.read().await.characters.clone();
+        assert_eq!(committed[&1]["record"]["pkKills"], 1);
+        assert_eq!(
+            committed[&1]["record"]["hiepKills"], 1,
+            "red victim plus paid bounty counts as one justice kill"
+        );
+        assert_eq!(committed[&1]["linhThach"], before_stones + 137);
+        assert!(committed[&3]["svBounties"].as_array().unwrap().is_empty());
+        let restarted = AppState::load_with_catalog_overrides(
+            state.base_dir.clone(),
+            crate::catalog::test_documents(),
+        )
+        .unwrap();
+        assert_eq!(restarted.db.read().await.characters, committed);
+    }
+
+    #[tokio::test]
     async fn shields_absorb_damage_and_reflection_uses_only_lost_hp_and_can_kill() {
         let (state, room, _, mut rx) = fixture().await;
         let now = Utc::now().timestamp_millis();
@@ -1533,7 +3152,10 @@ mod tests {
             }
         }
         assert_eq!(death, 2);
-        assert_eq!(state.db.read().await.characters[&2]["hp"], 0);
+        let db = state.db.read().await;
+        assert_eq!(db.characters[&2]["hp"], 0);
+        assert_eq!(db.characters[&1]["record"]["pkKills"], 1);
+        assert_eq!(db.characters[&2]["record"]["pkKills"], 1);
     }
 
     /// Exercise committed casts and the scheduled-pulse dispatcher with an

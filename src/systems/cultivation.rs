@@ -1,17 +1,52 @@
 use super::inventory_smith::{character_level, hourly_linh_thach, insert_owned_item, pay_cost};
 use crate::state::{AppState, MapRoom};
-use crate::ws::{broadcast_room_packet, reject_action, send_room_msg, serialize_player_entity};
+use crate::ws::{
+    broadcast_room_packet, character_matches_room, reject_action, send_room_msg,
+    serialize_player_entity,
+};
 use rand::Rng;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::{mpsc, RwLock};
 
+#[path = "growth_benchmark.rs"]
+mod growth_benchmark;
 #[path = "progression_late.rs"]
 mod late;
+#[path = "companion_nurture.rs"]
+mod nurture;
+#[path = "ordinary_actions.rs"]
+mod ordinary;
+#[cfg(test)]
+#[path = "ordinary_action_boundary_tests.rs"]
+mod ordinary_boundary_tests;
 #[path = "progression.rs"]
 mod progression;
+#[cfg(test)]
+#[path = "cultivation_liveops_progress_tests.rs"]
+mod tu_luyen_progress_tests;
 
 pub(crate) use late::{gain_combat_energy, tick as tick_progression};
+
+pub(crate) fn ensure_sword_unlock(ch: &mut Value) -> bool {
+    ordinary::ensure_sword_unlock(ch)
+}
+
+pub(crate) fn sword_ride_speed_bonus(ch: &Value) -> f64 {
+    ordinary::sword_ride_speed_bonus(ch)
+}
+
+pub(crate) fn sword_remount_ms(ch: &Value) -> i64 {
+    ordinary::sword_remount_ms(ch)
+}
+
+pub(crate) fn sword_regen_multiplier(ch: &Value) -> f64 {
+    ordinary::sword_regen_multiplier(ch)
+}
+
+pub(crate) fn sword_teleport_cost(ch: &Value, base: i64) -> i64 {
+    ordinary::sword_teleport_cost(ch, base)
+}
 
 fn owned_material(ch: &Value, id: &str) -> i64 {
     ch["inventory"]
@@ -46,6 +81,12 @@ fn cultivation_action(
     roll: &mut dyn FnMut(f64) -> bool,
 ) -> anyhow::Result<()> {
     let realm = ch["realm"].as_i64().unwrap_or(0);
+    if msg == "nurture" {
+        return nurture::action(state, ch, data, chrono::Utc::now().timestamp_millis());
+    }
+    if ordinary::action(state, ch, msg, data, chrono::Utc::now().timestamp_millis())? {
+        return Ok(());
+    }
     if !ch["tuLuyen"].is_object() {
         ch["tuLuyen"] = json!({});
     }
@@ -80,15 +121,89 @@ fn cultivation_action(
                 .as_array()
                 .is_some_and(|a| a.iter().any(|d| d["id"].as_str() == Some(id)))
         };
+        let slots = [12, 18, 36]
+            .iter()
+            .filter(|v| character_level(ch) >= **v)
+            .count();
         match msg {
+            // Public tongVan.v5.js Fu/Iu/Ru/zu: each page stores an active
+            // loadout, while manual levels remain shared across all pages.
+            "cpPage" | "cpBuyPage" => {
+                const PRICES: [i64; 3] = [0, 300, 600];
+                let mut pages = if cp["pages"].is_null() {
+                    vec![cp["on"].clone()]
+                } else {
+                    cp["pages"]
+                        .as_array()
+                        .filter(|pages| {
+                            (1..=PRICES.len()).contains(&pages.len())
+                                && pages.iter().all(Value::is_array)
+                        })
+                        .cloned()
+                        .ok_or_else(|| {
+                            anyhow::anyhow!("Trạng thái trang công pháp không hợp lệ.")
+                        })?
+                };
+                let current = if cp["cur"].is_null() {
+                    0
+                } else {
+                    cp["cur"]
+                        .as_u64()
+                        .filter(|i| *i < pages.len() as u64)
+                        .ok_or_else(|| anyhow::anyhow!("Trang công pháp hiện tại không hợp lệ."))?
+                        as usize
+                };
+                if msg == "cpBuyPage" {
+                    let price = PRICES
+                        .get(pages.len())
+                        .copied()
+                        .ok_or_else(|| anyhow::anyhow!("Đã mở tối đa trang công pháp."))?;
+                    let balance = ch["wallet"]["ngoc"]
+                        .as_i64()
+                        .filter(|balance| *balance >= price)
+                        .ok_or_else(|| anyhow::anyhow!("Không đủ Tiên Ngọc."))?;
+                    ch["wallet"]["ngoc"] = json!(balance - price);
+                    pages.push(cp["on"].clone());
+                } else {
+                    let target = data["i"]
+                        .as_u64()
+                        .filter(|i| *i < pages.len() as u64 && *i != current as u64)
+                        .ok_or_else(|| {
+                            anyhow::anyhow!("Trang công pháp không hợp lệ hoặc đang sử dụng.")
+                        })? as usize;
+                    pages[current] = cp["on"].clone();
+                    let mut seen = std::collections::HashSet::new();
+                    let mut on: Vec<Value> = pages[target]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .take(slots)
+                        .map(|entry| {
+                            entry
+                                .as_str()
+                                .filter(|id| {
+                                    valid_id(id)
+                                        && cp["lv"][*id].as_i64().unwrap_or(0) > 0
+                                        && seen.insert((*id).to_string())
+                                })
+                                .map_or_else(|| json!(""), |id| json!(id))
+                        })
+                        .collect();
+                    if on.first().is_some_and(|id| id == "") {
+                        on.retain(|id| id != "");
+                    }
+                    while on.last().is_some_and(|id| id == "") {
+                        on.pop();
+                    }
+                    cp["on"] = json!(on);
+                    cp["cur"] = json!(target);
+                }
+                cp["pages"] = json!(pages);
+            }
             "cpEquip" => {
                 let on = data["on"]
                     .as_array()
                     .ok_or_else(|| anyhow::anyhow!("Danh sách công pháp không hợp lệ."))?;
-                let slots = [12, 18, 36]
-                    .iter()
-                    .filter(|v| character_level(ch) >= **v)
-                    .count();
                 anyhow::ensure!(on.len() <= slots, "Chưa mở đủ ô công pháp.");
                 let mut unique = std::collections::HashSet::new();
                 for value in on {
@@ -107,6 +222,10 @@ fn cultivation_action(
                 while trimmed.last().is_some_and(|v| v == "") {
                     trimmed.pop();
                 }
+                anyhow::ensure!(
+                    trimmed.first().is_none_or(|id| id != ""),
+                    "Ô công pháp chính không được để trống."
+                );
                 cp["on"] = json!(trimmed);
             }
             "cpSwap" => {
@@ -270,6 +389,13 @@ fn cultivation_action(
                         }
                         attempts += 1;
                     }
+                    super::liveops::record_progress(
+                        state,
+                        ch,
+                        "tuLuyen",
+                        attempts,
+                        chrono::Utc::now().timestamp_millis(),
+                    );
                 }
                 "kmRefine" => {
                     anyhow::ensure!(opened == 9, "Cần khai thông đủ chín huyệt trước.");
@@ -495,7 +621,22 @@ pub(crate) fn cultivation_modifiers(
     for (key, value) in late::modifiers(ch) {
         *sum.entry(key).or_default() += value;
     }
+    for (key, value) in nurture::modifiers(ch) {
+        *sum.entry(key).or_default() += value;
+    }
+    for (key, value) in super::menh_luan::modifiers(ch) {
+        *sum.entry(key).or_default() += value;
+    }
+    for (key, value) in super::vault::modifiers(ch, chrono::Utc::now().timestamp_millis()) {
+        *sum.entry(key).or_default() += value;
+    }
+    for (key, value) in ordinary::sword_modifiers(ch) {
+        *sum.entry(key).or_default() += value;
+    }
     for (key, value) in super::companion_home::garden_modifiers(ch) {
+        *sum.entry(key).or_default() += value;
+    }
+    for (key, value) in super::companion_home::cosmetic_modifiers(state, ch) {
         *sum.entry(key).or_default() += value;
     }
     sum
@@ -543,6 +684,10 @@ pub async fn handle_cultivation_message(
     msg_type: &str,
     data: &Value,
 ) -> bool {
+    if msg_type == "growBench" {
+        growth_benchmark::handle(state, account_id, tx).await;
+        return true;
+    }
     if super::skill_pipeline::handle_bien_thuc(state, account_id, tx, msg_type, data).await {
         return true;
     }
@@ -551,6 +696,8 @@ pub async fn handle_cultivation_message(
         "cpLearn"
             | "cpUp"
             | "cpEquip"
+            | "cpPage"
+            | "cpBuyPage"
             | "cpSwap"
             | "cpSalvage"
             | "mtUp"
@@ -558,17 +705,51 @@ pub async fn handle_cultivation_message(
             | "kmOpen"
             | "kmRefine"
             | "kmTalent"
+            | "nurture"
     ) || progression::handles(msg_type)
         || late::handles(msg_type)
+        || ordinary::handles(msg_type)
     {
-        let alive = room_arc
-            .read()
-            .await
-            .players
-            .get(session_id)
-            .is_some_and(|p| p.account_id == account_id && p.hp > 0 && p.dead_at == 0);
+        // Hold ordinary bag actions against the current room while their
+        // payment commits, so combat/travel cannot invalidate the free state.
+        let ordinary_room = if ordinary::handles(msg_type) {
+            Some(room_arc.read().await)
+        } else {
+            None
+        };
+        let alive = if let Some(room) = ordinary_room.as_ref() {
+            room.players
+                .get(session_id)
+                .is_some_and(|p| p.account_id == account_id && p.hp > 0 && p.dead_at == 0)
+        } else {
+            room_arc
+                .read()
+                .await
+                .players
+                .get(session_id)
+                .is_some_and(|p| p.account_id == account_id && p.hp > 0 && p.dead_at == 0)
+        };
         if !alive {
             reject_action(tx, "Không thể tu luyện khi tử trận.");
+            return true;
+        }
+        if ordinary_room.as_ref().is_some_and(|room| {
+            room.players.get(session_id).is_some_and(|p| {
+                matches!(p.action.as_str(), "dead" | "breakthrough" | "tribulation")
+            })
+        }) {
+            reject_action(tx, "Đang bận, không thể thực hiện.");
+            return true;
+        }
+        if msg_type == "nurture"
+            && room_arc
+                .read()
+                .await
+                .players
+                .get(session_id)
+                .is_some_and(|p| matches!(p.action.as_str(), "breakthrough" | "tribulation"))
+        {
+            reject_action(tx, "Đang bận, không thể bồi dưỡng.");
             return true;
         }
         let day = (chrono::Utc::now() + chrono::Duration::hours(7))
@@ -576,26 +757,50 @@ pub async fn handle_cultivation_message(
             .to_string();
         let now = chrono::Utc::now().timestamp_millis();
         let result = state
-            .mutate_persisted(|db| {
-                let ch = db
-                    .characters
-                    .get_mut(&account_id)
-                    .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
-                let ngoc_before = ch["wallet"]["ngoc"].as_i64().unwrap_or(0);
-                cultivation_action(state, ch, msg_type, data, &day, &mut |p| {
-                    rand::thread_rng().gen_bool(p.clamp(0.0, 1.0))
-                })?;
-                let ngoc_spent =
-                    ngoc_before.saturating_sub(ch["wallet"]["ngoc"].as_i64().unwrap_or(0));
-                super::liveops::record_spend(state, ch, ngoc_spent, now);
-                let lt_crit = ch
-                    .as_object_mut()
-                    .and_then(|ch| ch.remove("_ltCrit"))
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(0);
-                state.recalculate_character_stats(ch);
-                Ok((ch.clone(), lt_crit))
-            })
+            .mutate_persisted_finalized(
+                |db| {
+                    let ch = db
+                        .characters
+                        .get_mut(&account_id)
+                        .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+                    if let Some(room) = ordinary_room.as_ref() {
+                        anyhow::ensure!(
+                            state
+                                .active_sessions
+                                .get(&account_id)
+                                .is_none_or(|active| active.value() == session_id),
+                            "Phiên nhân vật đã thay đổi."
+                        );
+                        anyhow::ensure!(character_matches_room(ch, room), "Bản đồ đã thay đổi.");
+                    }
+                    let ngoc_before = ch["wallet"]["ngoc"].as_i64().unwrap_or(0);
+                    cultivation_action(state, ch, msg_type, data, &day, &mut |p| {
+                        rand::thread_rng().gen_bool(p.clamp(0.0, 1.0))
+                    })?;
+                    if let Some(player) = ordinary_room
+                        .as_ref()
+                        .and_then(|room| room.players.get(session_id))
+                    {
+                        ch["hp"] = json!(player.hp);
+                        ch["mp"] = json!(player.mp);
+                    }
+                    let ngoc_spent =
+                        ngoc_before.saturating_sub(ch["wallet"]["ngoc"].as_i64().unwrap_or(0));
+                    super::liveops::record_spend(state, ch, ngoc_spent, now);
+                    let lt_crit = ch
+                        .as_object_mut()
+                        .and_then(|ch| ch.remove("_ltCrit"))
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0);
+                    state.recalculate_character_stats(ch);
+                    Ok((ch.clone(), lt_crit))
+                },
+                |db, (ch, _)| {
+                    if let Some(committed) = db.characters.get(&account_id) {
+                        *ch = committed.clone();
+                    }
+                },
+            )
             .await;
         match result {
             Ok((ch, lt_crit)) => {
@@ -785,15 +990,173 @@ mod tests {
         )
         .is_err());
         assert!(run(&state, &mut ch, "cpEquip", json!({"on":["unknown"]}), true).is_err());
-        run(
+        assert!(run(
             &state,
             &mut ch,
             "cpEquip",
             json!({"on":["","kimSat"]}),
             true,
         )
+        .is_err());
+        run(
+            &state,
+            &mut ch,
+            "cpEquip",
+            json!({"on":["kimSat", ""]}),
+            true,
+        )
         .unwrap();
-        assert_eq!(ch["tuLuyen"]["cp"]["on"], json!(["", "kimSat"]));
+        assert_eq!(ch["tuLuyen"]["cp"]["on"], json!(["kimSat"]));
+    }
+
+    #[test]
+    fn cp_pages_charge_public_prices_and_restore_independent_loadouts() {
+        let state = crate::state::test_support::state();
+        let mut ch = json!({
+            "realm":2,"layer":1,"wallet":{"ngoc":1000},
+            "tuLuyen":{"cp":{"lv":{"kimSat":3,"mocHo":2},"on":["kimSat"]}}
+        });
+        run(&state, &mut ch, "cpBuyPage", json!({"price":0}), true).unwrap();
+        assert_eq!(ch["wallet"]["ngoc"], 700);
+        assert_eq!(
+            ch["tuLuyen"]["cp"]["pages"],
+            json!([["kimSat"], ["kimSat"]])
+        );
+        run(&state, &mut ch, "cpEquip", json!({"on":["mocHo"]}), true).unwrap();
+        run(
+            &state,
+            &mut ch,
+            "cpPage",
+            json!({"i":1,"on":["unknown"]}),
+            true,
+        )
+        .unwrap();
+        assert_eq!(ch["tuLuyen"]["cp"]["cur"], 1);
+        assert_eq!(ch["tuLuyen"]["cp"]["on"], json!(["kimSat"]));
+        assert_eq!(ch["tuLuyen"]["cp"]["pages"][0], json!(["mocHo"]));
+        assert_eq!(ch["tuLuyen"]["cp"]["lv"], json!({"kimSat":3,"mocHo":2}));
+        run(&state, &mut ch, "cpBuyPage", json!({}), true).unwrap();
+        assert_eq!(ch["wallet"]["ngoc"], 100);
+        assert_eq!(ch["tuLuyen"]["cp"]["pages"].as_array().unwrap().len(), 3);
+        run(&state, &mut ch, "cpPage", json!({"i":0}), true).unwrap();
+        assert_eq!(ch["tuLuyen"]["cp"]["on"], json!(["mocHo"]));
+        for (msg, req) in [
+            ("cpBuyPage", json!({})),
+            ("cpPage", json!({"i":0})),
+            ("cpPage", json!({"i":3})),
+            ("cpPage", json!({"i":-1})),
+            ("cpPage", json!({"i":1.5})),
+            ("cpPage", json!({"i":"1"})),
+        ] {
+            let before = ch.clone();
+            assert!(run(&state, &mut ch, msg, req, true).is_err());
+            assert_eq!(ch, before);
+        }
+    }
+
+    #[test]
+    fn cp_pages_validate_gates_balances_and_sanitize_saved_loadouts() {
+        let state = crate::state::test_support::state();
+        let mut ch = json!({
+            "realm":2,"layer":1,"wallet":{"ngoc":299},
+            "tuLuyen":{"cp":{"lv":{"kimSat":3,"mocHo":2},"on":["kimSat"]}}
+        });
+        let before = ch.clone();
+        assert!(run(&state, &mut ch, "cpBuyPage", json!({}), true).is_err());
+        assert_eq!(ch, before);
+        ch["wallet"]["ngoc"] = json!(900);
+        ch["realm"] = json!(0);
+        let before = ch.clone();
+        assert!(run(&state, &mut ch, "cpBuyPage", json!({}), true).is_err());
+        assert_eq!(ch, before);
+        ch["realm"] = json!(2);
+        ch["tuLuyen"]["cp"]["pages"] = json!([["kimSat"], ["unknown", "mocHo", "kimSat"]]);
+        run(&state, &mut ch, "cpPage", json!({"i":1}), true).unwrap();
+        // At level 18 only two slots are open; unavailable leading entries
+        // are removed and cannot suppress the valid primary manual.
+        assert_eq!(ch["tuLuyen"]["cp"]["on"], json!(["mocHo"]));
+        ch["tuLuyen"]["cp"]["pages"][0] = json!(["kimSat", "kimSat"]);
+        run(&state, &mut ch, "cpPage", json!({"i":0}), true).unwrap();
+        assert_eq!(ch["tuLuyen"]["cp"]["on"], json!(["kimSat"]));
+        for malformed in [json!([]), json!([null]), json!([["kimSat"], 1])] {
+            ch["tuLuyen"]["cp"]["pages"] = malformed;
+            let before = ch.clone();
+            assert!(run(&state, &mut ch, "cpBuyPage", json!({}), true).is_err());
+            assert_eq!(ch, before);
+        }
+    }
+
+    #[tokio::test]
+    async fn cp_pages_persist_before_ack_and_spending_and_rollback_together() {
+        let state = crate::state::test_support::state();
+        let mut ch = state
+            .build_new_character(1, "Test", "thaiHu", &json!({}), "kim")
+            .await;
+        ch["realm"] = json!(2);
+        ch["layer"] = json!(1);
+        ch["wallet"]["ngoc"] = json!(1000);
+        ch["tuLuyen"]["cp"] = json!({"lv":{"kimSat":1},"on":["kimSat"]});
+        state.db.write().await.characters.insert(1, ch);
+        state.mutate_persisted(|_| Ok(())).await.unwrap();
+        let room = state.get_or_create_room("vanKhe", 1).await;
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        room.write().await.players.insert(
+            "test".into(),
+            crate::state::test_support::player(1, tx.clone()),
+        );
+        let before = state.db.read().await.characters[&1].clone();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        assert!(
+            handle_cultivation_message(&state, &room, "test", 1, &tx, "cpBuyPage", &json!({}))
+                .await
+        );
+        assert_eq!(state.db.read().await.characters[&1], before);
+        while let Ok(packet) = rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            assert_ne!(packet["type"], "me");
+        }
+        std::fs::remove_dir(blocked).unwrap();
+        for (pages, balance, spent) in [(2, 700, 300), (3, 100, 900), (3, 100, 900)] {
+            assert!(
+                handle_cultivation_message(&state, &room, "test", 1, &tx, "cpBuyPage", &json!({}))
+                    .await
+            );
+            let committed = state.db.read().await.characters[&1].clone();
+            assert_eq!(
+                committed["tuLuyen"]["cp"]["pages"]
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                pages
+            );
+            assert_eq!(committed["wallet"]["ngoc"], balance);
+            let recorded: i64 = committed["wallet"]["events"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(key, _)| key.starts_with("spend:"))
+                .map(|(_, value)| value.as_i64().unwrap())
+                .sum();
+            assert_eq!(recorded, spent);
+            let saved: crate::state::PersistentDb = serde_json::from_slice(
+                &std::fs::read(state.data_dir.join("runtime_db.json")).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(saved.characters[&1], committed);
+        }
+        assert!(
+            handle_cultivation_message(&state, &room, "test", 1, &tx, "cpPage", &json!({"i":1}))
+                .await
+        );
+        assert_eq!(
+            state.db.read().await.characters[&1]["tuLuyen"]["cp"]["cur"],
+            1
+        );
+        let saved: crate::state::PersistentDb =
+            serde_json::from_slice(&std::fs::read(state.data_dir.join("runtime_db.json")).unwrap())
+                .unwrap();
+        assert_eq!(saved.characters[&1]["tuLuyen"]["cp"]["cur"], 1);
     }
 
     #[test]
@@ -879,6 +1242,9 @@ mod tests {
     fn scalar_secret_manual_unlocks_verified_choices_and_bonuses() {
         let state = crate::state::test_support::state();
         let mut ch = json!({"realm":3,"layer":1,"sect":"thaiHu","linhThach":50_000,"inventory":[{"id":"matTichTrang","qty":40}],"tuLuyen":{"mt":2}});
+        let mut control = ch.clone();
+        control["tuLuyen"] = json!({});
+        let baseline = cultivation_modifiers(&state, &control);
         run(&state, &mut ch, "mtUp", json!({}), true).unwrap();
         assert_eq!(ch["tuLuyen"]["mt"], 3);
         assert_eq!(ch["linhThach"], 20_000);
@@ -886,7 +1252,9 @@ mod tests {
         let mods = cultivation_modifiers(&state, &ch);
         assert_eq!(mods["crit"], 0.015);
         run(&state, &mut ch, "mtQuyet", json!({"i":0,"t":2}), true).unwrap();
-        assert_eq!(cultivation_modifiers(&state, &ch)["dmgPct"], 0.024);
+        let damage_delta = cultivation_modifiers(&state, &ch)["dmgPct"]
+            - baseline.get("dmgPct").copied().unwrap_or(0.0);
+        assert!((damage_delta - 0.024).abs() < 1e-12);
         assert!(run(&state, &mut ch, "mtQuyet", json!({"i":1,"t":0}), true).is_err());
         assert!(run(&state, &mut ch, "mtUp", json!({}), true).is_err());
     }
@@ -895,15 +1263,27 @@ mod tests {
     fn only_active_manuals_and_public_meridian_fields_affect_stats() {
         let state = crate::state::test_support::state();
         let mut ch = json!({"realm":2,"layer":1,"sect":"thaiHu","attrs":{},"equipment":{},"tuLuyen":{"cp":{"lv":{"kimSat":12,"mocHo":12},"on":["kimSat"]},"km":{"n":[9,0,0,0,0,0,0,0],"tal":{"0":0}}}});
+        let mut control = ch.clone();
+        control["tuLuyen"] = json!({});
+        let baseline = cultivation_modifiers(&state, &control);
         let mods = cultivation_modifiers(&state, &ch);
         assert_eq!(mods["patkPct"], 0.02);
-        assert!((mods["maxHpPct"] - 0.055).abs() < 1e-12);
+        let health_delta = mods["maxHpPct"] - baseline.get("maxHpPct").copied().unwrap_or(0.0);
+        assert!((health_delta - 0.055).abs() < 1e-12);
+        // Stat refresh also unlocks the level-15 sword and its passive bonuses.
+        // Compare refreshed characters so only the selected manuals differ.
+        state.recalculate_character_stats(&mut control);
         state.recalculate_character_stats(&mut ch);
         let active = ch["stats"]["patk"].as_i64().unwrap();
         ch["tuLuyen"]["cp"]["on"] = json!([]);
         state.recalculate_character_stats(&mut ch);
         assert!(ch["stats"]["patk"].as_i64().unwrap() < active);
-        assert_eq!(ch["stats"]["dmgPct"], 0.0);
+        assert!(
+            (ch["stats"]["dmgPct"].as_f64().unwrap()
+                - control["stats"]["dmgPct"].as_f64().unwrap())
+            .abs()
+                < 1e-12
+        );
     }
 
     #[tokio::test]

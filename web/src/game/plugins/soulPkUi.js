@@ -10,6 +10,14 @@ export function installSoulPkUi(room) {
     if (data.enabled === false) clearInterval(timer);
     window.__tklSoulInfo = data;
     window.dispatchEvent(new Event("tkl-soul-status"));
+    const hold = data.wait ?? data.jail;
+    const key = hold ? `${hold.id}:${data.wait ? "wait" : "jail"}` : "";
+    if (key && key !== seenKey) {
+      import("../core/windowManagerStore.js").then(({ d: open }) => {
+        if (active === room && (window.__tklSoulInfo.wait ?? window.__tklSoulInfo.jail)?.id === hold.id) open("soul", true);
+      });
+    }
+    seenKey = key;
   });
   timer = setInterval(() => {
     if (active !== room) {
@@ -31,4 +39,5 @@ export function installSoulPkUi(room) {
     }
   });
   window.__tklSoulCommand = (name, p = {}) => active?.send(name, p);
+  room.send("soulInfo");
 }

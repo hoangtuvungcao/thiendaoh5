@@ -9,6 +9,7 @@ node_modules/
 /web/android/build/
 /web/android/app/build/
 /web/android/local.properties
+/web/native-validation-*/
 
 # Operator-owned SePay credentials must never be committed
 /data/sepay_config.json
@@ -29,3 +30,4 @@ node_modules/
 .env
 .env.*
 !.env.example
+/.secrets/

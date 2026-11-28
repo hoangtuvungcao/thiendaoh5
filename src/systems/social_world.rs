@@ -213,7 +213,7 @@ fn partner_info(db: &PersistentDb, actor: &Value, live_maps: &HashMap<u64, Strin
     let love = actor["svPartner"]["love"].as_i64().unwrap_or(0).max(0);
     json!({
         "partner":public_partner,
-        "wedding":actor["svPartner"]["wedding"].as_i64().unwrap_or(0),
+        "wedding":actor["svPartner"]["wedding"].as_i64().filter(|tier| (1..=3).contains(tier)).unwrap_or(0),
         "love":love,
         "loveLv":1 + love / 100,
         "daily":actor["svPartner"]["daily"],
@@ -806,7 +806,7 @@ fn advanced_transaction(
                     for (id, n) in [(who, name(&other)), (target, name(&actor))] {
                         let ch = db.characters.get_mut(&id).unwrap();
                         ch["partner"] = json!(n);
-                        ch["svPartner"] = json!({"since":now,"love":0,"wedding":now,"milestones":0,"day":today,"daily":false,"gift":false});
+                        ch["svPartner"] = json!({"since":now,"love":0,"wedding":0,"milestones":0,"day":today,"daily":false,"gift":false});
                         ch["ring"] = json!({"lv":1});
                     }
                 } else {
@@ -1416,7 +1416,7 @@ mod advanced_lifecycle_tests {
             db.characters.insert(1, master);
             db.characters.insert(2, beta);
         }
-        state.save_db().await;
+        state.save_db().await.unwrap();
         let now = 1_800_000_000_000_i64;
         state
             .mutate_persisted(|db| {

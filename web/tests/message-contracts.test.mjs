@@ -97,3 +97,18 @@ test('rank rows retain the public value field used by the rank UI', () => {
   assert.equal(state.rank.power[0].val, undefined);
   assert.deepEqual(state.rankMe.power, { pos: 2, value: 9000 });
 });
+
+test('event rank replies retain server scope and history metadata', () => {
+  const R = { ranks: {} };
+  const { handler } = loadHandler(netSource, 'Ec = (e2) => {', 'Ec', { R });
+  const rows = [{ pos: 1, name: 'DaoHuu', value: 9 }];
+  handler({ ev: 'localRace', at: 123, rows, cuts: [9], n: 1, me: { pos: 1, v: 9 },
+    scope: 'local', r: 100, recorded: true, settled: false });
+  assert.equal(R.ranks.localRace.scope, 'local');
+  assert.equal(R.ranks.localRace.recorded, true);
+  assert.equal(R.ranks.localRace.r, 100);
+  assert.equal(R.ranks.localRace.settled, false);
+  assert.deepEqual(R.ranks.localRace.rows, rows);
+  handler({ ev: 'unrecorded', rows: [], scope: 'local', recorded: false });
+  assert.equal(R.ranks.unrecorded.recorded, false);
+});

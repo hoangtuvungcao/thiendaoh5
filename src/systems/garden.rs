@@ -945,6 +945,7 @@ pub(super) fn action(
     if g["ord"]["day"] != day {
         g["ord"] = daily_orders(aid, day, ch, &g)?;
     }
+    let mut quest_event = None;
     match msg {
         "gvOpen" | "gvHome" => {
             if data["seen"].as_bool().unwrap_or(false) {
@@ -1025,6 +1026,7 @@ pub(super) fn action(
                 }
                 g["plots"][i] = plot;
             }
+            quest_event = Some(("plant", seen.len() as i64));
         }
         "gvCare" => {
             let i = idx(data, "plot", 12)?;
@@ -1069,6 +1071,7 @@ pub(super) fn action(
                 harvested += 1;
             }
             anyhow::ensure!(harvested > 0, "Chưa có dược liệu chín để thu hoạch.");
+            quest_event = Some(("harvest", harvested));
             crate::systems::liveops::record_progress(state, ch, "giaVien", harvested, now);
         }
         "gvThuc" => {
@@ -1202,6 +1205,7 @@ pub(super) fn action(
                 g["fur"][i]["sub"] = json!(id);
             }
             g["pity"] = json!(pity);
+            quest_event = Some(("brew", n));
         }
         "gvTake" => {
             let mut ready = 0;
@@ -1458,6 +1462,9 @@ pub(super) fn action(
     }
     g["ps"] = json!(feng_shui(&g));
     ch["gv"] = g;
+    if let Some((action, amount)) = quest_event {
+        crate::systems::quest_progress::record_amount(state, ch, "gv", Some(action), amount);
+    }
     Ok(())
 }
 

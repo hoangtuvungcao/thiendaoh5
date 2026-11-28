@@ -3,6 +3,8 @@ import { updateItemCountOnly as localBagCount } from "../plugins/bagPerformance.
 import { purchaseRequestId, shopEntryAvailable } from "../core/shopPurchase.js";
 import { socketPreview as localSocketPreview, wornItem as localWornItem, gearPreview as localGearPreview } from "../core/localGemPreview.js";
 import { i as localPreviewHero } from "../core/gameSessionStore.js";
+import { tideView as localTideView } from "../core/tideView.js";
+import { t as localTideLines } from "../hud/lines.js";
 const __vite__mapDeps = () => [];
 import { r as e } from "../core/rolldownRuntime.js";
 import { $ as t, U as n, V as r, at as i, rt as a, tt as o } from "../core/client.js";
@@ -1269,12 +1271,39 @@ function Ud() {
       !n3 && Gn.fieldLeader.offers.length && (P.bossesTab = `shop`), N(`bosses`, true);
     } }, tip: gs() });
   }
-  let i2 = !j.instance && Nt[j.mapId] && Pr(Nt[j.mapId]) && vo.msg?.phase === `live` ? vo.msg : null;
+  let i2 = !j.instance && Nt[j.mapId] && Pr(Nt[j.mapId]) ? localTideView(vo.msg, z.sec, j.mapId, localTideLines.line) : null;
   if (i2) {
     let t3 = Rr.find((e3) => e3.pts > i2.pts)?.pts, n3 = I(i2.endsAt, z.sec), r3 = i2.tran ? { text: E(`ui.tide.tranLine`, { x: Math.round(i2.tran.x), y: Math.round(i2.tran.y), secs: i2.tran.left }).replace(/(\d) (?=\p{L})/gu, `$1 `), at: { map: j.mapId, x: i2.tran.x, y: i2.tran.y, label: E(`ui.tide.variant.tran`) } } : null;
-    e2.push({ key: `tide`, glyph: `wolf-howl`, tone: `navy`, accent: `var(--gold-500)`, title: `${E(`ui.tide.title`)} · ${E(`ui.tide.variant.${Wr(i2.startsAt)}`)}`, secs: n3, warn: n3 <= 60, sub: r3 ? r3.text : t3 === void 0 ? E(`ui.tide.allDone`) : E(`ui.tide.next`, { n: D(t3) }), subTone: r3 ? `gold` : t3 === void 0 ? `success` : void 0, stats: [{ icon: `stars-stack`, value: D(i2.pts), tip: L(E(`ui.contest.capMyPts`)) }, ...i2.rank ? [{ icon: `podium-winner`, value: String(i2.rank), tip: E(`ui.rank.yourRank`) }] : [], ...i2.tran ? [{ icon: `flag-objective`, value: `${Math.round(i2.tran.prog * 100)}%`, tip: E(`ui.actCard.tran`) }] : []], progress: t3 === void 0 ? 1 : i2.pts / t3, progressIcon: `locked-chest`, progressEnd: true, progressDone: t3 === void 0, progressText: t3 === void 0 ? void 0 : D(t3), lines: [...r3 && t3 !== void 0 ? [{ text: E(`ui.tide.next`, { n: D(t3) }) }] : [], { text: E(`ui.activity.tideLive`, { time: Aa(n3) }) }, ...i2.top?.length ? [{ text: E(`ui.tide.top`, { list: i2.top.map((e3, t4) => `${t4 + 1}. ${e3.name} ${D(e3.pts)}`).join(` · `) }) }] : []], go: r3 ? { label: E(`ui.bosses.go`), icon: `footprint`, run: () => $o(r3.at) } : { label: E(`ui.activity.tab.cal`), icon: `wolf-howl`, run: () => {
-      P.activityTab = `cal`, N(`activity`, true);
-    } } });
+    const leader = i2.leader;
+    const bossText = leader ? `${R.monster(leader.kind)} · ${Math.round(leader.pct * 100)}% · ${Aa(leader.left)}` : ``;
+    const bossAt = leader && Number.isFinite(leader.x) && Number.isFinite(leader.y)
+      ? { map: j.mapId, x: leader.x, y: leader.y, label: R.monster(leader.kind) } : null;
+    const goAt = r3?.at ?? bossAt;
+    e2.push({
+      key: `tide`, glyph: `wolf-howl`, tone: `navy`, accent: `var(--gold-500)`,
+      title: `${E(`ui.tide.title`)} · ${E(`ui.tide.variant.${i2.variant ?? Wr(i2.startsAt)}`)}`,
+      secs: n3, warn: n3 <= 60,
+      sub: r3 ? r3.text : bossText || (t3 === void 0 ? E(`ui.tide.allDone`) : E(`ui.tide.next`, { n: D(t3) })),
+      subTone: r3 || bossText ? `gold` : t3 === void 0 ? `success` : void 0,
+      stats: [
+        { icon: `stars-stack`, value: D(i2.pts), tip: L(E(`ui.contest.capMyPts`)) },
+        ...i2.rank ? [{ icon: `podium-winner`, value: String(i2.rank), tip: E(`ui.rank.yourRank`) }] : [],
+        ...i2.tran ? [{ icon: `flag-objective`, value: `${Math.round(i2.tran.prog * 100)}%`, tip: E(`ui.tide.variant.tran`) }]
+          : i2.tranDone > 0 ? [{ icon: `flag-objective`, value: D(i2.tranDone), tip: E(`ui.actCard.tran`) }] : [],
+      ],
+      progress: t3 === void 0 ? 1 : i2.pts / t3, progressIcon: `locked-chest`, progressEnd: true,
+      progressDone: t3 === void 0, progressText: t3 === void 0 ? void 0 : D(t3),
+      lines: [
+        ...(r3 || bossText) && t3 !== void 0 ? [{ text: E(`ui.tide.next`, { n: D(t3) }) }] : [],
+        ...bossText ? [{ text: bossText }] : [],
+        { text: E(`ui.activity.tideLive`, { time: Aa(n3) }) },
+        ...i2.top?.length ? [{ text: E(`ui.tide.top`, { list: i2.top.map((e3, t4) => `${t4 + 1}. ${e3.name} ${D(e3.pts)}`).join(` · `) }) }] : [],
+      ],
+      go: goAt ? { label: E(`ui.bosses.go`), icon: `footprint`, run: () => $o(goAt) }
+        : { label: E(`ui.activity.tab.cal`), icon: `wolf-howl`, run: () => {
+          P.activityTab = `cal`, N(`activity`, true);
+        } },
+    });
   }
   A.trial?.lk ? e2.push(Kd(A.trial.lk, A.trial.ends)) : A.trial && e2.push({ key: `trial`, glyph: `lightning-helix`, accent: `var(--purple-600)`, title: E(`ui.trial.title`), sub: E(`ui.trial.sub`), subTone: `danger`, secs: I(A.trial.ends, z.sec), warn: true, progress: null, tip: E(`ui.trial.tip`) });
   let a2 = A.treasure;

@@ -19,6 +19,9 @@ use std::{
 };
 use tokio::sync::{mpsc, RwLock};
 
+#[path = "companion_equipment.rs"]
+mod equipment;
+
 fn catalog() -> &'static Value {
     crate::catalog::document("tkl_companion_public")
 }
@@ -48,6 +51,19 @@ fn active(ch: &Value) -> Option<&Value> {
         .iter()
         .find(|p| p["uid"] == uid)
 }
+pub(super) fn room_pet(ch: &Value) -> String {
+    active(ch)
+        .map(|p| {
+            format!(
+                "{}:{}:{}:{}",
+                p["uid"].as_str().unwrap_or(""),
+                p["sp"].as_str().unwrap_or(""),
+                p["lv"].as_i64().unwrap_or(1),
+                p["look"].as_str().unwrap_or("")
+            )
+        })
+        .unwrap_or_default()
+}
 fn cap(p: &Value) -> usize {
     1 + usize::from(p["apt"].as_i64().unwrap_or(1) >= 3)
         + usize::from(p["apt"].as_i64().unwrap_or(1) >= 5)
@@ -65,6 +81,44 @@ fn busy(ch: &Value, p: &Value) -> bool {
         || ch["pets"]["guard"]
             .as_array()
             .is_some_and(|v| v.contains(&p["uid"]))
+}
+
+// Shipped tinhVuc Us/Hs: harmless setters and dismissal remain usable while
+// dead/busy; summons require life, resource-consuming growth requires free state.
+fn action_policy(cmd: &str) -> &'static str {
+    match cmd {
+        "petOut" | "petDeploy" | "petName" | "petGuard" | "petLock" | "swordKq" | "allyList"
+        | "allyDismiss" => "any",
+        "allyCall" => "alive",
+        _ => "free",
+    }
+}
+
+fn check_action_policy(ch: &Value, cmd: &str) -> Result<()> {
+    let policy = action_policy(cmd);
+    if policy == "any" {
+        return Ok(());
+    }
+    ensure!(
+        ch["hp"].as_i64().unwrap_or(1) > 0 && ch["action"] != "dead",
+        "Đang tử trận."
+    );
+    if policy == "free" {
+        ensure!(
+            !matches!(ch["action"].as_str(), Some("breakthrough" | "tribulation")),
+            "Đang bận, không thể thực hiện."
+        );
+        ensure!(
+            match &ch["trial"] {
+                Value::Null | Value::Bool(false) => true,
+                Value::Number(n) => n.as_f64() == Some(0.0),
+                Value::String(s) => s.is_empty(),
+                _ => false,
+            },
+            "Không thể thực hiện trong thử luyện."
+        );
+    }
+    Ok(())
 }
 fn book(ch: &mut Value, sp: &str) {
     if !ch["pets"]["book"].as_array().unwrap().contains(&json!(sp)) {
@@ -296,7 +350,7 @@ fn transaction(
         .get_mut(&who)
         .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
     normalize(ch);
-    ensure!(ch["hp"].as_i64().unwrap_or(1) > 0, "Đang tử trận.");
+    check_action_policy(ch, cmd)?;
     if cmd == "petGift" {
         ensure!(
             character_level(ch) >= 9 && ch["pets"]["gift"] != true,
@@ -315,7 +369,13 @@ fn transaction(
         ensure!(bal >= price, "Không đủ Ngọc.");
         ch["wallet"]["ngoc"] = json!(bal - price);
         ch["pets"]["extra"] = json!(extra + 1);
+        super::super::liveops::record_spend(state, ch, price, now);
     } else if cmd == "swordKq" {
+        let level = ch["sword"]["lv"]
+            .as_i64()
+            .filter(|level| (1..=9_007_199_254_740_991).contains(level))
+            .ok_or_else(|| anyhow!("Chưa mở Phi Kiếm."))?;
+        ensure!(character_level(ch) >= 15, "Phi kiếm mở từ cấp 15.");
         let tier = data["tier"]
             .as_u64()
             .filter(|n| *n < 5)
@@ -325,19 +385,18 @@ fn transaction(
             .filter(|n| *n < 3)
             .ok_or_else(|| anyhow!("Kiếm Quyết không hợp lệ."))?;
         ensure!(
-            tier <= ((ch["sword"]["lv"].as_i64().unwrap_or(1) - 1) / 10).clamp(0, 4) as u64,
+            tier <= ((level - 1) / 10).min(4) as u64,
             "Chưa mở bậc Kiếm Quyết."
         );
-        object(&mut ch["sword"]);
         if !ch["sword"]["kq"].is_array() {
             ch["sword"]["kq"] = json!([null, null, null, null, null]);
         }
-        if ch["sword"]["kq"][tier as usize]
-            .as_u64()
-            .is_some_and(|v| v != pick)
-        {
-            pay_cost(ch, 0, &[("kiemTinh", 10)])?;
-        }
+        // Public kqNote: choosing and changing Kiếm Quyết is free. Old
+        // characters may have a shorter choice array; extend before indexing.
+        ch["sword"]["kq"]
+            .as_array_mut()
+            .unwrap()
+            .resize(5, Value::Null);
         ch["sword"]["kq"][tier as usize] = json!(pick);
     } else if cmd == "petRelease" {
         let uids = data["uids"]
@@ -604,6 +663,9 @@ pub(super) async fn handle(
     cmd: &str,
     data: &Value,
 ) -> bool {
+    if equipment::handle(state, room_arc, sid, who, tx, cmd, data).await {
+        return true;
+    }
     let pet = matches!(
         cmd,
         "petGift"
@@ -627,11 +689,19 @@ pub(super) async fn handle(
         return false;
     }
     let now = chrono::Utc::now().timestamp_millis();
-    let room = room_arc.read().await;
-    let Some(p) = room
+    let policy = action_policy(cmd);
+    let mut room = room_arc.write().await;
+    let Some(player) = room
         .players
         .get(sid)
-        .filter(|p| p.account_id == who && p.hp > 0 && p.dead_at == 0)
+        .filter(|p| {
+            p.account_id == who
+                && p.session_id == sid
+                && p.tx.same_channel(tx)
+                && !p.tx.is_closed()
+                && (policy == "any" || (p.hp > 0 && p.dead_at == 0 && p.action != "dead"))
+        })
+        .cloned()
     else {
         reject_action(tx, "Phiên nhân vật không hợp lệ.");
         return true;
@@ -643,53 +713,117 @@ pub(super) async fn handle(
     {
         return true;
     }
-    let valid = state
-        .db
-        .read()
-        .await
-        .characters
-        .get(&who)
-        .is_some_and(|c| character_matches_room(c, &room));
-    let _ = p;
-    drop(room);
-    if !valid {
-        reject_action(tx, "Bản đồ đã thay đổi.");
-        return true;
-    }
     if cmd == "allyList" {
         let db = state.db.read().await;
+        let Some(ch) = db
+            .characters
+            .get(&who)
+            .filter(|ch| character_matches_room(ch, &room))
+        else {
+            reject_action(tx, "Bản đồ đã thay đổi.");
+            return true;
+        };
         send_room_msg(
             tx,
             "allies",
-            json!({"list":ally_rows(&db,who),"active":db.characters[&who]["svAlly"],"day":db.characters[&who]["allyDay"]}),
+            json!({"list":ally_rows(&db,who),"active":ch["svAlly"],"day":ch["allyDay"]}),
         );
         return true;
     }
-    let result=state.mutate_persisted(|db|{
-        if pet{return transaction(state,db,who,cmd,data,now);}
-        let today=super::super::social_economy::activity_day(now);if cmd=="allyDismiss"{db.characters.get_mut(&who).unwrap()["svAlly"]=Value::Null;return Ok(db.characters[&who].clone());}
-        let name=data["name"].as_str().unwrap_or("");let target=db.characters.iter().find(|(id,c)|**id!=who&&c["name"]==name).map(|(id,c)|(*id,c.clone())).ok_or_else(||anyhow!("Không tìm thấy đạo hữu."))?;let actor=&db.characters[&who];let kind=relation(actor,&target.1).ok_or_else(||anyhow!("Chỉ có thể mời bạn bè, đạo lữ hoặc đồng môn."))?;ensure!(target.1["map"]!=actor["map"]||target.1["instance"]!=actor["instance"]||!state.active_sessions.contains_key(&target.0),"Đạo hữu đang ở cùng khu vực; hãy chiến đấu cùng tổ đội.");let ch=db.characters.get_mut(&who).unwrap();if ch["allyDay"]["day"]!=today{ch["allyDay"]=json!({"day":today,"used":0,"partner":false});}let used=ch["allyDay"]["used"].as_i64().unwrap_or(0);ensure!(used<3||(kind=="partner"&&ch["allyDay"]["partner"]!=true),"Đã dùng hết ba lượt đồng hành hôm nay.");if used>=3{ch["allyDay"]["partner"]=json!(true);}else{ch["allyDay"]["used"]=json!(used+1);}ch["svAlly"]=json!({"aid":target.0,"name":name,"sect":target.1["sect"],"realm":target.1["realm"],"layer":target.1["layer"],"kind":kind,"ends":now+900000});Ok(ch.clone())
-    }).await;
+    if policy == "free" && matches!(player.action.as_str(), "breakthrough" | "tribulation") {
+        reject_action(tx, "Đang bận, không thể thực hiện.");
+        return true;
+    }
+    // Keep combat and travel from invalidating the live vitals or publishing
+    // a newer patch before this commit's canonical acknowledgment.
+    let result = state
+        .mutate_persisted_finalized(
+            |db| {
+                ensure!(
+                    state
+                        .active_sessions
+                        .get(&who)
+                        .is_none_or(|active| active.value() == sid),
+                    "Phiên nhân vật đã thay đổi."
+                );
+                let ch = db
+                    .characters
+                    .get_mut(&who)
+                    .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
+                ensure!(character_matches_room(ch, &room), "Bản đồ đã thay đổi.");
+                check_action_policy(ch, cmd)?;
+                ch["hp"] = json!(player.hp);
+                ch["mp"] = json!(player.mp);
+                if pet {
+                    transaction(state, db, who, cmd, data, now)?;
+                } else if cmd == "allyDismiss" {
+                    db.characters.get_mut(&who).unwrap()["svAlly"] = Value::Null;
+                } else {
+                    let name = data["name"].as_str().unwrap_or("");
+                    let target = db
+                        .characters
+                        .iter()
+                        .find(|(id, ch)| **id != who && ch["name"] == name)
+                        .map(|(id, ch)| (*id, ch.clone()))
+                        .ok_or_else(|| anyhow!("Không tìm thấy đạo hữu."))?;
+                    let actor = &db.characters[&who];
+                    let kind = relation(actor, &target.1).ok_or_else(|| {
+                        anyhow!("Chỉ có thể mời bạn bè, đạo lữ hoặc đồng môn.")
+                    })?;
+                    ensure!(
+                        target.1["map"] != actor["map"]
+                            || target.1["instance"] != actor["instance"]
+                            || !state.active_sessions.contains_key(&target.0),
+                        "Đạo hữu đang ở cùng khu vực; hãy chiến đấu cùng tổ đội."
+                    );
+                    let today = super::super::social_economy::activity_day(now);
+                    let ch = db.characters.get_mut(&who).unwrap();
+                    if ch["allyDay"]["day"] != today {
+                        ch["allyDay"] = json!({"day":today,"used":0,"partner":false});
+                    }
+                    let used = ch["allyDay"]["used"].as_i64().unwrap_or(0);
+                    ensure!(
+                        used < 3 || (kind == "partner" && ch["allyDay"]["partner"] != true),
+                        "Đã dùng hết ba lượt đồng hành hôm nay."
+                    );
+                    if used >= 3 {
+                        ch["allyDay"]["partner"] = json!(true);
+                    } else {
+                        ch["allyDay"]["used"] = json!(used + 1);
+                    }
+                    ch["svAlly"] = json!({"aid":target.0,"name":name,"sect":target.1["sect"],"realm":target.1["realm"],"layer":target.1["layer"],"kind":kind,"ends":now+900000});
+                }
+                state.recalculate_character_stats(db.characters.get_mut(&who).unwrap());
+                Ok(Value::Null)
+            },
+            |db, result| *result = db.characters[&who].clone(),
+        )
+        .await;
     match result {
         Ok(ch) => {
-            let mut room = room_arc.write().await;
-            if let Some(p) = room.players.get_mut(sid) {
-                p.pet = active(&ch)
-                    .map(|p| {
-                        format!(
-                            "{}:{}:{}:{}",
-                            p["uid"].as_str().unwrap_or(""),
-                            p["sp"].as_str().unwrap_or(""),
-                            p["lv"].as_i64().unwrap_or(1),
-                            p["look"].as_str().unwrap_or("")
-                        )
-                    })
-                    .unwrap_or_default();
+            if state
+                .active_sessions
+                .get(&who)
+                .is_some_and(|active| active.value() != sid)
+                || !character_matches_room(&ch, &room)
+            {
+                return true;
+            }
+            if let Some(p) = room
+                .players
+                .get_mut(sid)
+                .filter(|p| p.account_id == who && p.session_id == sid && p.tx.same_channel(tx))
+            {
+                p.pet = room_pet(&ch);
                 p.ally = ch["svAlly"]["name"].as_str().unwrap_or("").into();
                 p.max_hp = ch["stats"]["maxHp"].as_i64().unwrap_or(p.max_hp);
                 p.max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(p.max_mp);
+                p.hp = ch["hp"].as_i64().unwrap_or(p.hp).min(p.max_hp);
+                p.mp = ch["mp"].as_i64().unwrap_or(p.mp).min(p.max_mp);
                 let patch = serialize_player_entity(p);
                 broadcast_room_packet(&room, &json!({"_op":"patch","players":{sid:patch}}));
+            } else {
+                return true;
             }
             send_room_msg(tx, "me", ch.clone());
             send_room_msg(tx, "wallet", ch["wallet"].clone());
@@ -721,7 +855,10 @@ pub(super) fn modifiers(ch: &Value) -> HashMap<String, f64> {
             / 10.0
             * (1.0 + 0.12 * p["star"].as_f64().unwrap_or(0.0))
             * if p["evo"] == true { 1.08 } else { 1.0 };
-        add(&catalog()["species"][sp]["mods"], f);
+        add(
+            &catalog()["species"][sp]["mods"],
+            f * (1.0 + equipment::pet_bonuses(ch).force),
+        );
         for id in p["skills"]
             .as_array()
             .into_iter()
@@ -806,14 +943,30 @@ pub(super) fn modifiers(ch: &Value) -> HashMap<String, f64> {
             lv,
         );
     }
+    if active(ch).is_some() {
+        for (key, value) in equipment::modifiers(ch) {
+            *out.entry(key).or_default() += value;
+        }
+    }
     out
 }
 
+#[cfg(test)]
 pub(super) fn tick(
     state: &AppState,
     room: &mut MapRoom,
     characters: &mut HashMap<u64, Value>,
     now: i64,
+) {
+    tick_with_targets(state, room, characters, now, &HashMap::new());
+}
+
+pub(super) fn tick_with_targets(
+    state: &AppState,
+    room: &mut MapRoom,
+    characters: &mut HashMap<u64, Value>,
+    now: i64,
+    player_targets: &HashMap<String, (String, f64, f64, f64)>,
 ) {
     let mut work = Vec::new();
     for (sid, p) in &room.players {
@@ -834,30 +987,31 @@ pub(super) fn tick(
         if ch["svPetAt"].as_i64().unwrap_or(0) > now {
             continue;
         }
-        let target = p
-            .target_id
-            .as_ref()
-            .filter(|id| {
-                room.monsters
-                    .get(*id)
-                    .is_some_and(|m| m.hp > 0 && (m.x - p.x).hypot(m.y - p.y) <= 12.0)
-            })
-            .and_then(|id| {
-                room.monsters
-                    .get(id)
-                    .map(|m| (id.clone(), m.x, m.y, m.hp as f64 / m.max_hp.max(1) as f64))
-            })
-            .or_else(|| {
-                room.monsters
-                    .iter()
-                    .filter(|(_, m)| m.hp > 0 && (m.x - p.x).hypot(m.y - p.y) <= 8.0)
-                    .min_by(|(_, a), (_, b)| {
-                        (a.x - p.x)
-                            .hypot(a.y - p.y)
-                            .total_cmp(&(b.x - p.x).hypot(b.y - p.y))
-                    })
-                    .map(|(id, m)| (id.clone(), m.x, m.y, m.hp as f64 / m.max_hp.max(1) as f64))
-            });
+        let target = player_targets.get(sid).cloned().or_else(|| {
+            p.target_id
+                .as_ref()
+                .filter(|id| {
+                    room.monsters
+                        .get(*id)
+                        .is_some_and(|m| m.hp > 0 && (m.x - p.x).hypot(m.y - p.y) <= 12.0)
+                })
+                .and_then(|id| {
+                    room.monsters
+                        .get(id)
+                        .map(|m| (id.clone(), m.x, m.y, m.hp as f64 / m.max_hp.max(1) as f64))
+                })
+                .or_else(|| {
+                    room.monsters
+                        .iter()
+                        .filter(|(_, m)| m.hp > 0 && (m.x - p.x).hypot(m.y - p.y) <= 8.0)
+                        .min_by(|(_, a), (_, b)| {
+                            (a.x - p.x)
+                                .hypot(a.y - p.y)
+                                .total_cmp(&(b.x - p.x).hypot(b.y - p.y))
+                        })
+                        .map(|(id, m)| (id.clone(), m.x, m.y, m.hp as f64 / m.max_hp.max(1) as f64))
+                })
+        });
         if let Some(target) = target {
             work.push((sid.clone(), p.account_id, pet, ally, target));
         }
@@ -868,6 +1022,8 @@ pub(super) fn tick(
         let basic = state.find_basic_skill_for_sect(ch["sect"].as_str().unwrap_or("thaiHu"));
         let mut def = json!({"_fixedImpact":true,"_companion":true,"id":basic,"sect":ch["sect"],"damage":"magic","element":"kim","power":0.0,"needTarget":false,"shape":{"kind":"circle","at":"target","radius":0.8},"effects":[]});
         if let Some(pet) = pet {
+            let bonuses = equipment::pet_bonuses(ch);
+            ch["svPetAt"] = json!(now + (1500.0 / (1.0 + bonuses.spd)) as i64);
             let species = &catalog()["species"][pet["sp"].as_str().unwrap_or("")];
             let innate = species["innate"]["id"].as_str().unwrap_or("");
             let evo = usize::from(pet["evo"] == true);
@@ -877,13 +1033,15 @@ pub(super) fn tick(
                     + 0.4
                         * (pet["lv"].as_f64().unwrap_or(1.0) / character_level(ch).max(1) as f64)
                             .min(1.0))
-                * (1.0 + 0.12 * pet["star"].as_f64().unwrap_or(0.0));
+                * (1.0 + 0.12 * pet["star"].as_f64().unwrap_or(0.0))
+                * (1.0 + bonuses.pow);
             if innate == "thiHuyet" && hp < 0.3 {
                 power *= value;
             }
             if innate == "truyPhong" {
-                ch["svPetAt"] = json!(now + (1500.0 / (1.0 + value)) as i64);
+                ch["svPetAt"] = json!(now + (1500.0 / (1.0 + value + bonuses.spd)) as i64);
             }
+            def["_petDivineBasePower"] = json!(power);
             def["element"] = species["element"].clone();
             let es = def["effects"].as_array_mut().unwrap();
             if innate == "hoHoa" {
@@ -892,6 +1050,8 @@ pub(super) fn tick(
             if innate == "vanCo" {
                 es.push(json!({"id":"poison","to":"target","durationMs":5000,"power":0.12,"stacks":1,"chance":value}));
             }
+            let divine_fire = crate::systems::ui_actions::divine_pet_fire_enabled(ch);
+            let mut divine_fire_proc = false;
             for skill in pet["skills"]
                 .as_array()
                 .into_iter()
@@ -899,9 +1059,18 @@ pub(super) fn tick(
                 .filter_map(Value::as_str)
             {
                 let f: f64 = [0.0, 1.0, 1.25, 1.5][skill_lv(&pet, skill) as usize];
-                match skill{"lietDiem"=>if rand::thread_rng().gen_bool((0.25*f).min(1.0)){power*=2.5;},"hanBang"=>es.push(json!({"id":"stun","to":"target","durationMs":3000,"chance":(0.18*f).min(1.0)})),"phaGiap"=>es.push(json!({"id":"armorBreak","to":"target","durationMs":4000,"chance":(0.15*f).min(1.0)})),"doanSinh"=>es.push(json!({"id":"doanSinh","to":"target","durationMs":5000,"chance":(0.3*f).min(1.0)})),_=>{}}
+                match skill {
+                    "lietDiem" if rand::thread_rng().gen_bool((0.25 * f).min(1.0)) => {
+                        if divine_fire { divine_fire_proc = true; } else { power *= 2.5; }
+                    }
+                    "hanBang" => es.push(json!({"id":"stun","to":"target","durationMs":3000,"chance":(0.18*f).min(1.0)})),
+                    "phaGiap" => es.push(json!({"id":"armorBreak","to":"target","durationMs":4000,"chance":(0.15*f).min(1.0)})),
+                    "doanSinh" => es.push(json!({"id":"doanSinh","to":"target","durationMs":5000,"chance":(0.3*f).min(1.0)})),
+                    _ => {}
+                }
             }
             def["power"] = json!(power);
+            if divine_fire_proc { def["_petDivineFireProc"] = json!(true); }
             if pet["skills"]
                 .as_array()
                 .is_some_and(|v| v.contains(&json!("hapHuyet")))
@@ -909,6 +1078,7 @@ pub(super) fn tick(
                 def["drain"] =
                     json!(0.3 * [0.0, 1.0, 1.25, 1.5][skill_lv(&pet, "hapHuyet") as usize]);
             }
+            crate::systems::ui_actions::divine_pet_prepare(ch, &mut def);
             if let Some(owner) = room.players.get_mut(&sid) {
                 if innate == "nguyetHoa" {
                     owner.hp =
@@ -921,14 +1091,16 @@ pub(super) fn tick(
                     && ch["svPetShieldAt"].as_i64().unwrap_or(0) <= now
                 {
                     ch["svPetShieldAt"] = json!(now + 30000);
+                    let divine_shield = crate::systems::ui_actions::divine_pet_shield_bonus(ch);
                     effects::apply(
                         state,
                         &mut owner.effects,
-                        &json!({"id":"shield","to":"self","durationMs":5000,"shieldPct":0.12*[0.0,1.0,1.25,1.5][skill_lv(&pet,"hoChu")as usize]}),
+                        &json!({"id":"shield","to":"self","durationMs":5000,"shieldPct":0.12*[0.0,1.0,1.25,1.5][skill_lv(&pet,"hoChu")as usize]+divine_shield}),
                         1,
                         owner.max_hp,
                         now,
                     );
+                    if divine_shield > 0.0 { owner.effects.remove("slow"); }
                 }
             }
         }
@@ -957,8 +1129,127 @@ pub(super) fn tick(
 }
 
 #[cfg(test)]
+#[path = "companion_sword_kq_tests.rs"]
+mod sword_kq_tests;
+
+#[cfg(test)]
+#[path = "companion_lifecycle_boundary_tests.rs"]
+mod boundary_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn approved_explicit_player_target_precedes_monsters_without_autonomous_player_scan() {
+        let state = crate::state::test_support::state();
+        let room = state.get_or_create_room("vanKhe", 1).await;
+        let mut room = room.write().await;
+        let mut monster = room.monsters.values().next().unwrap().clone();
+        room.monsters.clear();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut source = crate::state::test_support::player(1, tx.clone());
+        source.target_id = Some("victim".into());
+        let mut victim = crate::state::test_support::player(2, tx);
+        victim.session_id = "victim".into();
+        victim.x = source.x + 1.0;
+        let target = ("pvp:victim".into(), victim.x, victim.y, 1.0);
+        room.players.insert("test".into(), source);
+        room.players.insert("victim".into(), victim);
+        let mut ch = state
+            .build_new_character(1, "Pet Target", "thaiHu", &json!({}), "kim")
+            .await;
+        ch["map"] = json!("vanKhe");
+        ch["instance"] = Value::Null;
+        ch["pets"] = json!({"out":"pet","list":[{"uid":"pet","sp":"ngocTho",
+            "lv":1,"apt":1,"star":0,"skills":[],"skillLv":{}}]});
+        let mut characters = HashMap::from([(1, ch)]);
+        tick_with_targets(&state, &mut room, &mut characters, 1000,
+            &HashMap::from([("test".into(), target)]));
+        assert_eq!(room.skill_pulses.len(), 1);
+        assert_eq!(room.skill_pulses[0].target.as_deref(), Some("pvp:victim"));
+        room.skill_pulses.clear();
+        characters.get_mut(&1).unwrap()["svPetAt"] = json!(0);
+        tick(&state, &mut room, &mut characters, 3000);
+        assert!(room.skill_pulses.is_empty());
+        monster.id = "fallback".into();
+        monster.x = room.players["test"].x + 1.0;
+        monster.y = room.players["test"].y;
+        monster.hp = monster.max_hp.max(1);
+        room.monsters.insert("fallback".into(), monster);
+        tick(&state, &mut room, &mut characters, 5000);
+        assert_eq!(room.skill_pulses[0].target.as_deref(), Some("fallback"));
+    }
+
+    #[tokio::test]
+    async fn pet_slot_spending_commits_once_after_storage_retry() {
+        let state = crate::state::test_support::state();
+        let mut ch = state
+            .build_new_character(1, "PetOwner", "thaiHu", &json!({}), "kim")
+            .await;
+        ch["wallet"]["ngoc"] = json!(1000);
+        state.db.write().await.characters.insert(1, ch);
+        state.mutate_persisted(|_| Ok(())).await.unwrap();
+        let room = state.get_or_create_room("vanKhe", 1).await;
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        room.write().await.players.insert(
+            "test".into(),
+            crate::state::test_support::player(1, tx.clone()),
+        );
+        let before = state.db.read().await.characters[&1].clone();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&blocked).await.unwrap();
+        assert!(
+            handle(
+                &state,
+                &room,
+                "test",
+                1,
+                &tx,
+                "petSlotBuy",
+                &json!({"at":0})
+            )
+            .await
+        );
+        assert_eq!(state.db.read().await.characters[&1], before);
+        while let Ok(packet) = rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            assert_ne!(packet["type"], "me");
+        }
+        tokio::fs::remove_dir(blocked).await.unwrap();
+        for (at, extra, ngoc, spent) in [(0, 1, 920, 80), (0, 1, 920, 80), (1, 2, 820, 180)] {
+            assert!(
+                handle(
+                    &state,
+                    &room,
+                    "test",
+                    1,
+                    &tx,
+                    "petSlotBuy",
+                    &json!({"at":at})
+                )
+                .await
+            );
+            let committed = state.db.read().await.characters[&1].clone();
+            assert_eq!(committed["pets"]["extra"], extra);
+            assert_eq!(committed["wallet"]["ngoc"], ngoc);
+            let recorded: i64 = committed["wallet"]["events"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(key, _)| key.starts_with("spend:"))
+                .map(|(_, value)| value.as_i64().unwrap())
+                .sum();
+            assert_eq!(recorded, spent);
+            let saved: PersistentDb = serde_json::from_slice(
+                &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                    .await
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(saved.characters[&1], committed);
+        }
+    }
+
     #[tokio::test]
     async fn pet_costs_capacity_skills_guards_and_restart() {
         let state = crate::state::test_support::state();

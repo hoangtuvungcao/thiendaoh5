@@ -973,6 +973,20 @@ pub(super) fn action(
     } else {
         nt_action(state, ch, msg, data, day, draw)?;
     }
+    let training_attempts = match msg {
+        "ltRoll" => 1,
+        "ptDraw" => ch["tuLuyen"]["nt"]["lastDraw"]
+            .as_array()
+            .map_or(0, |draws| draws.len() as i64),
+        _ => 0,
+    };
+    crate::systems::liveops::record_progress(
+        state,
+        ch,
+        "tuLuyen",
+        training_attempts,
+        chrono::Utc::now().timestamp_millis(),
+    );
     Ok(true)
 }
 

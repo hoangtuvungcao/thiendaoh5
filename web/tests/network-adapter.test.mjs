@@ -36,6 +36,34 @@ class FakeWebSocket {
   }
 }
 
+test('battlefield side and military rank survive sparse patches and clear on departure', async () => {
+  globalThis.WebSocket = FakeWebSocket;
+  const room = await new Client('http://audit.invalid').joinOrCreate('map', { v: 154 });
+  const socket = sockets.at(-1);
+  const patch = (player) => socket.emit('message', { data: JSON.stringify({
+    _op: 'patch', players: { soldier: player },
+  }) });
+  patch({ name: 'Chiến sĩ', ws: 1, side: 1, wr: 3, x: 45, y: 28 });
+  const soldier = room.state.players.get('soldier');
+  assert.equal(soldier.side, 1);
+  assert.equal(soldier.ws, 1);
+  assert.equal(soldier.wr, 3);
+  patch({ x: 46 });
+  assert.equal(room.state.players.get('soldier'), soldier);
+  assert.equal(soldier.side, 1);
+  assert.equal(soldier.ws, 1);
+  assert.equal(soldier.wr, 3);
+  patch({ ws: 2, side: 2, wr: 4 });
+  assert.equal(soldier.side, 2);
+  assert.equal(soldier.ws, 2);
+  assert.equal(soldier.wr, 4);
+  patch({ ws: 0, side: null, wr: null });
+  assert.equal(soldier.side, 0);
+  assert.equal(soldier.ws, 0);
+  assert.equal(soldier.wr, 0);
+  await room.leave();
+});
+
 test('ping waits for the server pong and reports measured elapsed time', async () => {
   globalThis.WebSocket = FakeWebSocket;
   const room = await new Client('http://audit.invalid').joinOrCreate('map', { v: 154 });

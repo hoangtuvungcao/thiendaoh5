@@ -10,6 +10,10 @@ use anyhow::{ensure, Context};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+#[cfg(test)]
+#[path = "progression_liveops_progress_tests.rs"]
+mod liveops_progress_tests;
+
 const FORMS: [&str; 4] = ["thanhLong", "huyenVu", "bachHo", "chuTuoc"];
 const LEGENDS: [(&str, &str, i64); 4] = [
     ("lg_lyMoUyen", "honAnLyMoUyen", 2),
@@ -356,6 +360,7 @@ fn action_inner(
             pay_cost(ch, money, &[("loiTuy", tuy)])?;
             object(&mut ch["lk"]);
             ch["lk"]["tl"] = json!(old + amount);
+            crate::systems::liveops::record_progress(state, ch, "lkTuy", tuy, now);
         }
         "ttDraw" | "ttLight" | "ttLuc" | "ttMelt" => {
             ensure!(level >= 81, "Tinh Tú Đồ mở từ cấp 81.");
@@ -414,6 +419,7 @@ fn action_inner(
                     let cost = (total..total + amount).map(|v| 3 + v / 8).sum();
                     pay_cost(ch, 0, &[("tinhDang", cost)])?;
                     ch["tt"]["n"][ph] = json!(old + amount);
+                    ch["tt"]["at"] = json!(now);
                 }
                 "ttLuc" => {
                     let amount = n(data, "n", 100)?;
@@ -431,12 +437,15 @@ fn action_inner(
                         old + amount <= gate,
                         "Hãy hoàn thành thêm tú tinh để tăng Tinh Lực."
                     );
+                    let tuy = (old..old + amount).map(|r| 4 + r / 4).sum();
                     pay_cost(
                         ch,
                         (old..old + amount).map(|r| fee(level, r)).sum(),
-                        &[("tinhTuy", (old..old + amount).map(|r| 4 + r / 4).sum())],
+                        &[("tinhTuy", tuy)],
                     )?;
                     ch["tt"]["luc"] = json!(old + amount);
+                    ch["tt"]["at"] = json!(now);
+                    crate::systems::liveops::record_progress(state, ch, "ttTuy", tuy, now);
                 }
                 "ttMelt" => {
                     ensure!(total == 112, "Cần thắp đủ 112 sao trước khi Hóa Tủy.");
@@ -697,6 +706,27 @@ pub(crate) fn gain_combat_energy(ch: &mut Value, now: i64) {
     }
 }
 
+fn record_lightning_clear(ch: &mut Value, cleared: i64, started: i64, now: i64) {
+    let week = crate::systems::quest_progress::periods(now).1;
+    object(&mut ch["lk"]);
+    let previous = ch["lk"]["best"].clone();
+    let same_week = previous["wk"]
+        .as_str()
+        .is_some_and(|saved| saved == week || saved == week.trim_start_matches('W'));
+    if !same_week && previous.is_object() {
+        // Retain one prior weekly record without recursively nesting history.
+        ch["lk"]["last"] = json!({"wk":previous["wk"],"k":previous["k"],"ms":previous["ms"]});
+    }
+    let elapsed = now.saturating_sub(started).max(0);
+    if !same_week
+        || cleared > previous["k"].as_i64().unwrap_or(0)
+        || (cleared == previous["k"].as_i64().unwrap_or(0)
+            && elapsed < previous["ms"].as_i64().unwrap_or(i64::MAX))
+    {
+        ch["lk"]["best"] = json!({"wk":week,"k":cleared,"ms":elapsed});
+    }
+}
+
 /// Runs under the world's existing character lock and save schedule.
 pub(crate) fn tick(
     state: &AppState,
@@ -778,6 +808,7 @@ pub(crate) fn tick(
                 if !practice {
                     won["lk"]["n"] = json!((k + 1).max(won["lk"]["n"].as_i64().unwrap_or(0)));
                 }
+                record_lightning_clear(&mut won, k + 1, trial["at"].as_i64().unwrap_or(now), now);
                 won["trial"] = Value::Null;
                 won["action"] = json!("");
                 *ch = won;
@@ -835,6 +866,64 @@ mod tests {
         json!({"realm":10,"layer":9,"sect":"thaiHu","linhThach":1_000_000_000,"wallet":{"ngoc":2000},"inventory":[],"equipment":{},"stats":{"maxHp":1000},"hp":1000,"tuLuyen":{},"skills":{},"map":"lacPhong"})
     }
     #[test]
+    fn lightning_weekly_best_uses_real_clear_stage_time_and_bounded_history() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-29T12:00:00+07:00")
+            .unwrap()
+            .timestamp_millis();
+        let mut ch = character();
+        record_lightning_clear(&mut ch, 8, now - 60_080, now);
+        let week = crate::systems::quest_progress::periods(now).1;
+        assert_eq!(ch["lk"]["best"], json!({"wk":week,"k":8,"ms":60_080}));
+        record_lightning_clear(&mut ch, 7, now - 1000, now);
+        record_lightning_clear(&mut ch, 8, now - 60_100, now);
+        assert_eq!(ch["lk"]["best"]["ms"], 60_080);
+        record_lightning_clear(&mut ch, 8, now - 60_000, now);
+        assert_eq!(ch["lk"]["best"]["ms"], 60_000);
+        let prior = ch["lk"]["best"].clone();
+        record_lightning_clear(&mut ch, 1, now + 86_400_000 - 1000, now + 86_400_000);
+        assert_eq!(ch["lk"]["last"], prior);
+        assert_eq!(ch["lk"]["best"]["k"], 1);
+        assert!(ch["lk"]["last"].get("last").is_none());
+    }
+
+    #[test]
+    fn lightning_native_completion_records_weekly_clear_once_including_practice() {
+        let state = crate::state::test_support::state();
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-29T12:00:00+07:00")
+            .unwrap()
+            .timestamp_millis();
+        for practice in [false, true] {
+            let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+            let mut player = crate::state::test_support::player(1, tx);
+            player.hp = 1000;
+            player.max_hp = 1000;
+            let mut room = MapRoom {
+                room_id: "room_lacPhong_1".into(),
+                map_id: "lacPhong".into(),
+                line: 1,
+                players: HashMap::from([("test".into(), player)]),
+                monsters: HashMap::new(),
+                zones: HashMap::new(),
+                next_short_n: 0,
+                skill_pulses: Vec::new(),
+                arena: None,
+            };
+            let mut ch = character();
+            ch["lk"] = json!({"n":5});
+            ch["trial"] = json!({"lk":true,"k":5,"at":now-60_000,"ends":now,
+                "lastTick":now-80,"map":"lacPhong","practice":practice});
+            let mut characters = HashMap::from([(1, ch)]);
+            tick(&state, &mut room, &mut characters, now);
+            assert!(characters[&1]["trial"].is_null());
+            assert_eq!(characters[&1]["lk"]["n"], if practice { 5 } else { 6 });
+            assert_eq!(characters[&1]["lk"]["best"]["k"], 6);
+            assert_eq!(characters[&1]["lk"]["best"]["ms"], 60_000);
+            let before = characters[&1].clone();
+            tick(&state, &mut room, &mut characters, now);
+            assert_eq!(characters[&1], before);
+        }
+    }
+    #[test]
     fn constellation_pity_and_resources_are_real_and_atomic() {
         let state = crate::state::test_support::state();
         let mut ch = character();
@@ -850,6 +939,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ch["tt"]["wp"], 0);
+        assert!(
+            ch["tt"]["at"].is_null(),
+            "drawing does not change rank attainment time"
+        );
         assert_eq!(owned_material(&ch, "tinhDang"), 30);
         assert_eq!(owned_material(&ch, "tinhTuy"), 30);
         let before = ch.clone();
@@ -875,6 +968,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ch["tt"]["n"]["thanhLong"], 4);
+        assert_eq!(ch["tt"]["at"], 100_000);
         assert_eq!(owned_material(&ch, "tinhDang"), 18);
         action(
             &state,
@@ -882,11 +976,12 @@ mod tests {
             "ttLuc",
             &json!({"n":1}),
             "2026-11-27",
-            100_000,
+            100_080,
             &mut || 0.,
         )
         .unwrap();
         assert_eq!(owned_material(&ch, "tinhTuy"), 26);
+        assert_eq!(ch["tt"]["at"], 100_080);
         assert!(modifiers(&ch)["patkPct"] > 0.);
     }
     #[test]

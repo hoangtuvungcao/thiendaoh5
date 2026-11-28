@@ -13,8 +13,9 @@ build:
 
 ## Kiểm tra backend, hợp đồng UI/server, mạng và tài nguyên frontend
 test:
-	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" cargo test --all-targets
+	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" env -u DATABASE_URL -u THIENDAOH5_TEST_DATABASE_URL -u GAME2_TEST_DATABASE_URL cargo test --all-targets
 	cd web && npm test
+	node --test scripts/*.test.mjs scripts/dual-capacity/*.test.mjs
 
 ## Chạy kiểm thử import/rollback PostgreSQL trong container dùng một lần (cần Docker)
 test-postgres-import:

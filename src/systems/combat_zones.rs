@@ -93,6 +93,9 @@ pub(crate) fn schedule_skill_zone(
     object.insert("heal".into(), json!(zone["heal"].as_f64().unwrap_or(0.0)));
     object.insert("effects".into(), json!(specs));
     object.insert("_zonePulse".into(), json!(id));
+    if zone["dv"].is_number() {
+        object.insert("_zoneBossK".into(), zone["bossK"].clone());
+    }
     object.insert("_zoneTickMs".into(), json!(tick));
     object.insert("_zoneX".into(), json!(x));
     object.insert("_zoneY".into(), json!(y));

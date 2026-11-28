@@ -372,7 +372,7 @@ var Cn = () => {
 function Tn(e2, t2, n2) {
   let r2 = e2.w.root, i2 = e2.v, a2 = i2.ui, o2 = ln(t2), s2 = (e3) => X(r2, e3), c2 = (e3) => Z(r2, e3), l2 = O.dev === `phone`, u2 = (e3, t3) => {
     let n3 = wn(i2.it);
-    o2.run(() => xe(e3, t3), { until: () => wn(i2.it) !== n3 });
+    o2.run(() => xe(e3, { ...t3, uid: i2.it?.uid }), { until: () => wn(i2.it) !== n3 });
   }, d2 = (e3) => {
     let t3 = i2.it?.jv?.length ?? 0, n3 = a2.locks;
     a2.locks = n3.includes(e3) ? n3.filter((t4) => t4 !== e3) : n3.length + 1 < t3 ? [...n3, e3] : n3;

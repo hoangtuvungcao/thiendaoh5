@@ -53,7 +53,7 @@ async fn admin_grants_giftcodes_and_kicks_publish_only_after_commit() {
     state
         .active_sessions
         .insert(72, "admin-durable-session".into());
-    state.save_db().await;
+    state.save_db().await.unwrap();
     let before = serde_json::to_value(&*state.db.read().await).unwrap();
     let persisted_path = state.data_dir.join("runtime_db.json");
     let saved = std::fs::read(&persisted_path).unwrap();
@@ -156,7 +156,7 @@ async fn admin_grants_giftcodes_and_kicks_publish_only_after_commit() {
 #[tokio::test]
 async fn admin_configuration_failure_keeps_runtime_and_configuration_unchanged() {
     let state = crate::state::test_support::state();
-    state.save_db().await;
+    state.save_db().await.unwrap();
     let before = serde_json::to_value(&*state.db.read().await).unwrap();
     let previous_configuration = serde_json::to_value(&*state.config.read().await).unwrap();
     let blocked = state.data_dir.join("runtime_db.json.tmp");
@@ -205,7 +205,7 @@ async fn moderation_failed_commit_preserves_credentials_sessions_and_retry_is_du
             token: token.clone(),
         },
     );
-    state.save_db().await;
+    state.save_db().await.unwrap();
     let before = serde_json::to_value(&*state.db.read().await).unwrap();
     let path = state.data_dir.join("runtime_db.json");
     let saved = std::fs::read(&path).unwrap();
@@ -726,4 +726,19 @@ async fn admin_item_limits_reject_undeliverable_grants_and_giftcodes() {
         .map(|item| item["qty"].as_i64().unwrap())
         .sum::<i64>();
     assert_eq!(received, before + 10000);
+    drop(db);
+
+    let inventory: Vec<Value> = (0..64)
+        .map(|index| json!({"uid":format!("admin-gear-{index}"),"id":"wp_thaiHu_1","qty":1}))
+        .collect();
+    state.db.write().await.characters.get_mut(&1).unwrap()["inventory"] = json!(inventory);
+    let full_bag = state.db.read().await.characters[&1].clone();
+    let response = admin::api_admin_character_action(
+        Path(1),
+        State(state.clone()),
+        Json(json!({"action":"item","itemId":"hoiKhiDan","amount":1})),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(state.db.read().await.characters[&1], full_bag);
 }

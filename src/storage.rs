@@ -11,16 +11,31 @@ use crate::{
 };
 use anyhow::{anyhow, bail, Context, Result};
 use serde_json::Value;
-use sqlx::{postgres::PgPoolOptions, types::Json, PgConnection, PgPool, Row};
+use sqlx::{postgres::PgPoolOptions, types::Json, Connection, PgConnection, PgPool, Row};
 use std::{collections::HashMap, time::Duration};
+
+const CONFIRMED_RECEIPT_QUEUE_CAPACITY: usize = 4096;
+const CONFIRMED_RECEIPT_BATCH_SIZE: usize = 256;
+const CONFIRMED_RECEIPT_FLUSH_INTERVAL: Duration = Duration::from_millis(250);
+const CONFIRMED_RECEIPT_RETRY_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
 pub struct PgRepository {
     pool: PgPool,
+    confirmed_receipts: tokio::sync::mpsc::Sender<String>,
+    canonical_cache: std::sync::Arc<tokio::sync::Mutex<Option<PersistentDb>>>,
+    authority: Option<AuthorityFence>,
+    authority_live: std::sync::Arc<std::sync::atomic::AtomicBool>,
     #[cfg(test)]
     commit_fault: std::sync::Arc<std::sync::atomic::AtomicU8>,
     #[cfg(test)]
     commit_started: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+#[derive(Clone, Debug)]
+pub struct AuthorityFence {
+    pub epoch: i64,
+    pub token: String,
 }
 
 pub(crate) enum RuntimeDocuments<'a> {
@@ -36,9 +51,9 @@ pub(crate) enum RuntimeDocuments<'a> {
 }
 
 impl PgRepository {
-    pub async fn connect(database_url: &str) -> Result<Self> {
-        let repository = Self::connect_existing(database_url).await?;
-        let mut transaction = repository.pool.begin().await?;
+    pub(crate) async fn bootstrap_on_connection(connection: &mut PgConnection) -> Result<()> {
+        let mut transaction = connection.begin().await?;
+        Self::require_lifetime_authority(&mut transaction).await?;
         sqlx::query("SELECT pg_advisory_xact_lock(81237105521000)")
             .execute(&mut *transaction)
             .await?;
@@ -57,7 +72,58 @@ impl PgRepository {
             .await
             .context("Could not apply the H5 database.sql")?;
         transaction.commit().await?;
-        Ok(repository)
+        Ok(())
+    }
+
+    pub(crate) async fn claim_authority_on_connection(
+        connection: &mut PgConnection,
+        token: &str,
+    ) -> Result<AuthorityFence> {
+        anyhow::ensure!(
+            !token.is_empty() && token.len() <= 128,
+            "Invalid authority token"
+        );
+        let mut transaction = connection.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(81237105521001)")
+            .execute(&mut *transaction)
+            .await?;
+        Self::require_lifetime_authority(&mut transaction).await?;
+        let epoch: i64 = sqlx::query_scalar(
+            "UPDATE h5.runtime_meta SET authority_epoch=authority_epoch+1,authority_token=$1 WHERE singleton=1 RETURNING authority_epoch",
+        )
+        .bind(token)
+        .fetch_one(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(AuthorityFence {
+            epoch,
+            token: token.to_owned(),
+        })
+    }
+
+    async fn require_lifetime_authority(connection: &mut PgConnection) -> Result<()> {
+        let owns_lock: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() AND granted AND objsubid=1 AND classid::bigint*4294967296+objid::bigint=81237105521002)",
+        )
+        .fetch_one(connection)
+        .await?;
+        anyhow::ensure!(
+            owns_lock,
+            "Bootstrap and authority claims require the session holding the H5 lifetime lock"
+        );
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub async fn connect(database_url: &str) -> Result<Self> {
+        let mut connection = PgConnection::connect(database_url).await?;
+        let locked: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock(81237105521002)")
+            .fetch_one(&mut connection)
+            .await?;
+        anyhow::ensure!(locked, "An H5 authority already owns this test database");
+        Self::bootstrap_on_connection(&mut connection).await?;
+        connection.close().await?;
+        Self::connect_existing(database_url).await
     }
 
     pub async fn connect_existing(database_url: &str) -> Result<Self> {
@@ -75,8 +141,13 @@ impl PgRepository {
             .connect(database_url)
             .await
             .context("Could not connect to PostgreSQL")?;
+        let confirmed_receipts = spawn_confirmed_receipt_cleanup(&pool);
         Ok(Self {
             pool,
+            confirmed_receipts,
+            canonical_cache: Default::default(),
+            authority: None,
+            authority_live: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
             #[cfg(test)]
             commit_fault: Default::default(),
             #[cfg(test)]
@@ -85,14 +156,83 @@ impl PgRepository {
     }
 
     pub async fn check_ready(&self) -> Result<()> {
+        self.check_local_authority()?;
         tokio::time::timeout(Duration::from_secs(2), async {
+            let mut connection = self.pool.acquire().await?;
+            self.check_fence(&mut connection).await?;
             sqlx::query_scalar::<_, i32>("SELECT 1")
-                .fetch_one(&self.pool)
-                .await
+                .fetch_one(&mut *connection)
+                .await?;
+            Ok::<_, anyhow::Error>(())
         })
         .await
         .context("PostgreSQL readiness check timed out")??;
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub async fn claim_authority(&self, token: &str) -> Result<AuthorityFence> {
+        anyhow::ensure!(
+            !token.is_empty() && token.len() <= 128,
+            "Invalid authority token"
+        );
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(81237105521001)")
+            .execute(&mut *tx)
+            .await?;
+        let epoch: i64 = sqlx::query_scalar("UPDATE runtime_meta SET authority_epoch=authority_epoch+1,authority_token=$1 WHERE singleton=1 RETURNING authority_epoch")
+            .bind(token).fetch_one(&mut *tx).await?;
+        tx.commit().await?;
+        Ok(AuthorityFence {
+            epoch,
+            token: token.to_owned(),
+        })
+    }
+
+    pub fn with_authority_fence(&self, fence: AuthorityFence) -> Self {
+        let mut repository = self.clone();
+        repository.authority = Some(fence);
+        repository.authority_live = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+        repository
+    }
+
+    pub fn revoke_authority(&self) {
+        self.authority_live
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn check_local_authority(&self) -> Result<()> {
+        anyhow::ensure!(
+            self.authority_live
+                .load(std::sync::atomic::Ordering::SeqCst),
+            "This server lost PostgreSQL authority"
+        );
+        #[cfg(not(test))]
+        anyhow::ensure!(
+            self.authority.is_some(),
+            "This process has no PostgreSQL authority fence"
+        );
+        Ok(())
+    }
+
+    async fn check_fence(&self, connection: &mut PgConnection) -> Result<()> {
+        self.check_local_authority()?;
+        if let Some(fence) = &self.authority {
+            let valid: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM runtime_meta WHERE singleton=1 AND authority_epoch=$1 AND authority_token=$2)")
+                .bind(fence.epoch).bind(&fence.token).fetch_one(connection).await?;
+            anyhow::ensure!(valid, "PostgreSQL authority was replaced by a newer server");
+        }
+        Ok(())
+    }
+
+    async fn begin_runtime(&self) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
+        self.check_local_authority()?;
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(81237105521001)")
+            .execute(&mut *tx)
+            .await?;
+        self.check_fence(&mut tx).await?;
+        Ok(tx)
     }
 
     pub async fn load_all_catalogs(&self) -> Result<HashMap<String, Value>> {
@@ -128,7 +268,7 @@ impl PgRepository {
 
         let Some(meta) = meta else {
             let populated: bool = sqlx::query_scalar(
-                "SELECT EXISTS(SELECT 1 FROM accounts) OR EXISTS(SELECT 1 FROM characters) OR EXISTS(SELECT 1 FROM giftcodes) OR EXISTS(SELECT 1 FROM sepay_orders) OR EXISTS(SELECT 1 FROM sepay_transactions) OR EXISTS(SELECT 1 FROM market_listings) OR EXISTS(SELECT 1 FROM market_sales) OR EXISTS(SELECT 1 FROM shop_stock) OR EXISTS(SELECT 1 FROM guilds) OR EXISTS(SELECT 1 FROM admin_history)",
+                "SELECT EXISTS(SELECT 1 FROM accounts) OR EXISTS(SELECT 1 FROM characters) OR EXISTS(SELECT 1 FROM giftcodes) OR EXISTS(SELECT 1 FROM sepay_orders) OR EXISTS(SELECT 1 FROM sepay_transactions) OR EXISTS(SELECT 1 FROM market_listings) OR EXISTS(SELECT 1 FROM market_sales) OR EXISTS(SELECT 1 FROM shop_stock) OR EXISTS(SELECT 1 FROM liveops_state) OR EXISTS(SELECT 1 FROM guilds) OR EXISTS(SELECT 1 FROM admin_history)",
             )
             .fetch_one(&mut *connection)
             .await?;
@@ -256,6 +396,14 @@ impl PgRepository {
             let Json(payload): Json<Value> = row.try_get("payload")?;
             db.shop_stock.insert(key, payload);
         }
+        for row in sqlx::query("SELECT state_key, payload FROM liveops_state")
+            .fetch_all(&mut *connection)
+            .await?
+        {
+            let key: String = row.try_get("state_key")?;
+            let Json(payload): Json<Value> = row.try_get("payload")?;
+            db.liveops_state.insert(key, payload);
+        }
         for row in sqlx::query("SELECT guild_id, payload FROM guilds ORDER BY guild_id")
             .fetch_all(&mut *connection)
             .await?
@@ -292,11 +440,12 @@ impl PgRepository {
 
     pub async fn store_server_config(&self, config: &ServerConfig) -> Result<()> {
         config.validate()?;
+        let mut tx = self.begin_runtime().await?;
         sqlx::query("INSERT INTO server_configuration (singleton, payload) VALUES (1,$1) ON CONFLICT (singleton) DO UPDATE SET payload=EXCLUDED.payload, updated_at=now()")
             .bind(Json(config.clone()))
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await?;
-        Ok(())
+        self.commit_runtime(tx).await
     }
 
     pub async fn load_sepay_config(&self) -> Result<Option<SepayConfig>> {
@@ -313,11 +462,12 @@ impl PgRepository {
 
     pub async fn store_sepay_config(&self, config: &SepayConfig) -> Result<()> {
         config.validate()?;
+        let mut tx = self.begin_runtime().await?;
         sqlx::query("INSERT INTO sepay_configuration (singleton, payload) VALUES (1,$1) ON CONFLICT (singleton) DO UPDATE SET payload=EXCLUDED.payload, updated_at=now()")
             .bind(Json(config.clone()))
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await?;
-        Ok(())
+        self.commit_runtime(tx).await
     }
 
     /// Loads the editable JSON document for one admin catalog. The payload
@@ -363,10 +513,7 @@ impl PgRepository {
     /// preventing concurrent editors from overwriting each other's changes.
     /// Returns false when the catalog or the requested row/key is absent.
     pub async fn save_catalog_row(&self, name: &str, key: &str, value: &Value) -> Result<bool> {
-        let mut tx = self.pool.begin().await?;
-        sqlx::query("SELECT pg_advisory_xact_lock(81237105521001)")
-            .execute(&mut *tx)
-            .await?;
+        let mut tx = self.begin_runtime().await?;
         let updated = Self::replace_catalog_row_in_transaction(&mut tx, name, key, value).await?;
         self.commit_runtime(tx).await?;
         Ok(updated)
@@ -420,14 +567,18 @@ impl PgRepository {
         server: Option<&ServerConfig>,
         sepay: Option<&SepayConfig>,
     ) -> Result<u64> {
-        let mut tx = self.pool.begin().await?;
-        let revision = self.store_in_transaction(&mut tx, db).await?;
+        let mut tx = self.begin_runtime().await?;
+        let revision = self.store_in_transaction(&mut tx, db, None).await?;
+        let mut cache = self.canonical_cache.lock().await;
         Self::store_documents_in_transaction(
             &mut tx,
             RuntimeDocuments::Configurations { server, sepay },
         )
         .await?;
         self.commit_runtime(tx).await?;
+        let mut committed = canonical_snapshot(db);
+        committed.revision = revision;
+        *cache = Some(committed);
         Ok(revision)
     }
 
@@ -442,21 +593,82 @@ impl PgRepository {
     where
         F: FnOnce(&mut PersistentDb) -> Result<T>,
     {
-        let mut tx = self.pool.begin().await?;
-        sqlx::query("SELECT pg_advisory_xact_lock(81237105521001)")
-            .execute(&mut *tx)
+        self.mutate_with_publication(
+            |_, draft| change(draft),
+            documents,
+            std::future::ready(()),
+            |(), db| db,
+        )
+        .await
+    }
+
+    /// Keep the published snapshot readable during SQL staging. Acquire its
+    /// write guard before COMMIT so cancellation still cannot separate the
+    /// durable action from in-memory and room publication.
+    pub(crate) async fn mutate_and_publish<T, F>(
+        &self,
+        change: F,
+        documents: RuntimeDocuments<'_>,
+        published: &tokio::sync::RwLock<PersistentDb>,
+    ) -> Result<T>
+    where
+        F: FnOnce(&PersistentDb, &mut PersistentDb) -> Result<T>,
+    {
+        let (result, previous) = self
+            .mutate_with_publication(
+                change,
+                documents,
+                published.write(),
+                |mut current, committed| std::mem::replace(&mut *current, committed),
+            )
             .await?;
-        let mut draft = Self::load_from_connection(&mut tx)
-            .await?
-            .context("PostgreSQL runtime metadata is missing")?;
-        let before = draft.clone();
-        let result = change(&mut draft)?;
+        // Release the publication guard before freeing the previous snapshot.
+        drop(previous);
+        Ok(result)
+    }
+
+    async fn mutate_with_publication<T, F, P, G, U>(
+        &self,
+        change: F,
+        documents: RuntimeDocuments<'_>,
+        prepare_publication: P,
+        publish: impl FnOnce(G, PersistentDb) -> U,
+    ) -> Result<(T, U)>
+    where
+        F: FnOnce(&PersistentDb, &mut PersistentDb) -> Result<T>,
+        P: std::future::Future<Output = G>,
+    {
+        let mut tx = self.begin_runtime().await?;
+        let revision: i64 =
+            sqlx::query_scalar("SELECT revision FROM runtime_meta WHERE singleton=1")
+                .fetch_optional(&mut *tx)
+                .await?
+                .context("PostgreSQL runtime metadata is missing")?;
+        let revision = to_u64(revision, "runtime revision")?;
+        let mut cache = self.canonical_cache.lock().await;
+        if !cache
+            .as_ref()
+            .is_some_and(|snapshot| snapshot.revision == revision)
+        {
+            *cache = Some(
+                Self::load_from_connection(&mut tx)
+                    .await?
+                    .context("PostgreSQL runtime metadata is missing")?,
+            );
+        }
+        // The immutable cache is already the rollback snapshot. Keep it in
+        // place instead of cloning the entire database a second time.
+        let before = cache.as_ref().expect("Canonical snapshot loaded above");
+        let mut draft = before.clone();
+        let result = change(before, &mut draft)?;
+        let changed = draft != *before;
         // Room ticks also include intervals with no persistent change. Keep
         // those reads authoritative without rewriting every runtime table.
-        let revision = if draft == before {
+        let revision = if !changed {
             draft.revision
         } else {
-            self.store_in_transaction(&mut tx, &draft).await?
+            self.store_in_transaction(&mut tx, &draft, Some(before))
+                .await?
         };
         let has_documents = match &documents {
             RuntimeDocuments::Configurations { server, sepay } => {
@@ -465,18 +677,140 @@ impl PgRepository {
             RuntimeDocuments::CatalogRow { .. } => true,
         };
         Self::store_documents_in_transaction(&mut tx, documents).await?;
-        if draft == before && !has_documents {
+        draft.revision = revision;
+        let committed_cache = changed.then(|| canonical_snapshot(&draft));
+        let publication = prepare_publication.await;
+        if !changed && !has_documents {
             // No SQL changes exist to acknowledge. Dropping/rolling back a read
             // cannot lose a durable action, and needs no persistent receipt.
             let _ = tx.rollback().await;
         } else {
             self.commit_runtime(tx).await?;
         }
-        draft.revision = revision;
-        Ok((result, draft))
+        if let Some(committed) = committed_cache {
+            *cache = Some(committed);
+        }
+        Ok((result, publish(publication, draft)))
+    }
+
+    /// Movement changes one existing character and the commit revision only.
+    /// The caller holds its AppState save lock throughout staging/publication.
+    pub(crate) async fn commit_player_position<F>(
+        &self,
+        account_id: u64,
+        x: f64,
+        y: f64,
+        published: &tokio::sync::RwLock<PersistentDb>,
+        after_movement: F,
+    ) -> Result<Option<Value>>
+    where
+        F: FnOnce(&mut Value),
+    {
+        anyhow::ensure!(x.is_finite() && y.is_finite(), "Invalid player position");
+        let mut tx = self.begin_runtime().await?;
+        let revision: i64 =
+            sqlx::query_scalar("SELECT revision FROM runtime_meta WHERE singleton=1 FOR UPDATE")
+                .fetch_optional(&mut *tx)
+                .await?
+                .context("PostgreSQL runtime metadata is missing")?;
+        let revision = to_u64(revision, "runtime revision")?;
+        let mut cache = self.canonical_cache.lock().await;
+        if !cache
+            .as_ref()
+            .is_some_and(|snapshot| snapshot.revision == revision)
+        {
+            // Reconcile an external commit once; the ordinary movement path
+            // reads/clones only its character, independent of world size.
+            *cache = Some(
+                Self::load_from_connection(&mut tx)
+                    .await?
+                    .context("PostgreSQL runtime metadata is missing")?,
+            );
+        }
+        let baseline = cache.as_ref().expect("Canonical snapshot loaded above");
+        let current = baseline
+            .characters
+            .get(&account_id)
+            .context("Player character does not exist")?;
+        anyhow::ensure!(current.is_object(), "Invalid player character");
+        let mut character = current.clone();
+        let moved = character["x"].as_f64() != Some(x) || character["y"].as_f64() != Some(y);
+        if moved {
+            crate::systems::soul::cancel_character_channel(&mut character);
+        }
+        character["x"] = serde_json::json!(x);
+        character["y"] = serde_json::json!(y);
+        if moved {
+            after_movement(&mut character);
+        }
+        let progression = (character["quests"] != current["quests"]
+            || character["thuongHoi"] != current["thuongHoi"])
+            .then(|| character.clone());
+        let changed = character != *current;
+        let next_revision = if changed {
+            let next = revision
+                .checked_add(1)
+                .context("Runtime commit revision overflow")?;
+            let changed_character =
+                sqlx::query("UPDATE characters SET payload=$2 WHERE account_id=$1")
+                    .bind(to_i64(account_id, "character account_id")?)
+                    .bind(Json(&character))
+                    .execute(&mut *tx)
+                    .await?;
+            anyhow::ensure!(
+                changed_character.rows_affected() == 1,
+                "Player character disappeared"
+            );
+            let changed_revision = sqlx::query(
+                "UPDATE runtime_meta SET revision=$1 WHERE singleton=1 AND revision=$2",
+            )
+            .bind(to_i64(next, "runtime revision")?)
+            .bind(to_i64(revision, "runtime revision")?)
+            .execute(&mut *tx)
+            .await?;
+            anyhow::ensure!(
+                changed_revision.rows_affected() == 1,
+                "Runtime snapshot is stale"
+            );
+            next
+        } else {
+            revision
+        };
+        let published_character = character.clone();
+        // Acquire this guard before attempting the final COMMIT. There must be
+        // no cancellation point between durable success and public position.
+        let mut published = published.write().await;
+        let mut refreshed = if published.revision != revision {
+            Some(baseline.clone())
+        } else {
+            None
+        };
+        if let Some(snapshot) = refreshed.as_mut() {
+            snapshot.revision = next_revision;
+            snapshot
+                .characters
+                .insert(account_id, published_character.clone());
+        }
+        if changed {
+            self.commit_runtime(tx).await?;
+            let canonical = cache.as_mut().expect("Canonical snapshot loaded above");
+            canonical.revision = next_revision;
+            canonical.characters.insert(account_id, character);
+        } else {
+            let _ = tx.rollback().await;
+        }
+        let previous = refreshed.map(|snapshot| std::mem::replace(&mut *published, snapshot));
+        published.revision = next_revision;
+        let previous_character = published.characters.insert(account_id, published_character);
+        drop(published);
+        drop(cache);
+        drop(previous_character);
+        drop(previous);
+        Ok(progression)
     }
 
     async fn commit_runtime(&self, mut tx: sqlx::Transaction<'_, sqlx::Postgres>) -> Result<()> {
+        self.check_fence(&mut tx).await?;
         let commit_id = uuid::Uuid::new_v4().to_string();
         sqlx::query("INSERT INTO runtime_commit_receipts (commit_id) VALUES ($1)")
             .bind(&commit_id)
@@ -521,6 +855,7 @@ impl PgRepository {
         tx: sqlx::Transaction<'_, sqlx::Postgres>,
         commit_id: &str,
     ) -> Result<()> {
+        self.check_local_authority()?;
         #[cfg(test)]
         let fault = self
             .commit_fault
@@ -567,20 +902,10 @@ impl PgRepository {
             }
         }
 
-        // The caller resumes synchronously through its memory/room publication.
-        // Cleanup is independent: a failed cleanup only leaves a tiny receipt.
-        let pool = self.pool.clone();
-        let commit_id = commit_id.to_owned();
-        tokio::spawn(async move {
-            if let Err(error) =
-                sqlx::query("DELETE FROM runtime_commit_receipts WHERE commit_id=$1")
-                    .bind(commit_id)
-                    .execute(&pool)
-                    .await
-            {
-                tracing::warn!(%error, "Could not remove confirmed PostgreSQL commit receipt");
-            }
-        });
+        // Only positively confirmed commits enter cleanup. This must stay
+        // synchronous through memory/room publication. A full/closed bounded
+        // queue merely leaves the SQL receipt intact for safe reconciliation.
+        let _ = self.confirmed_receipts.try_send(commit_id.to_owned());
         Ok(())
     }
 
@@ -631,15 +956,153 @@ impl PgRepository {
         Ok(())
     }
 
+    async fn prepare_delta(
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        before: &PersistentDb,
+        after: &PersistentDb,
+    ) -> Result<()> {
+        let removed_characters: Vec<i64> = before
+            .characters
+            .iter()
+            .filter(|(key, value)| after.characters.get(*key) != Some(*value))
+            .map(|(key, _)| to_i64(*key, "character account_id"))
+            .collect::<Result<_>>()?;
+        delete_number_rows(tx, "characters", "account_id", removed_characters).await?;
+        for (table, column, keys) in [
+            (
+                "sepay_orders",
+                "code",
+                before
+                    .orders
+                    .iter()
+                    .filter(|(key, value)| after.orders.get(*key) != Some(*value))
+                    .map(|(key, _)| key.clone())
+                    .collect(),
+            ),
+            (
+                "giftcodes",
+                "code",
+                before
+                    .giftcodes
+                    .iter()
+                    .filter(|(key, value)| after.giftcodes.get(*key) != Some(*value))
+                    .map(|(key, _)| key.clone())
+                    .collect(),
+            ),
+            (
+                "sepay_transactions",
+                "provider_id",
+                before
+                    .sepay_transactions
+                    .iter()
+                    .filter(|(key, value)| after.sepay_transactions.get(*key) != Some(*value))
+                    .map(|(key, _)| key.clone())
+                    .collect(),
+            ),
+            (
+                "shop_stock",
+                "stock_key",
+                before
+                    .shop_stock
+                    .iter()
+                    .filter(|(key, value)| after.shop_stock.get(*key) != Some(*value))
+                    .map(|(key, _)| key.clone())
+                    .collect(),
+            ),
+            (
+                "liveops_state",
+                "state_key",
+                before
+                    .liveops_state
+                    .iter()
+                    .filter(|(key, value)| after.liveops_state.get(*key) != Some(*value))
+                    .map(|(key, _)| key.clone())
+                    .collect(),
+            ),
+        ] {
+            delete_text_rows(tx, table, column, keys).await?;
+        }
+        let listings: Vec<String> = before
+            .market_listings
+            .iter()
+            .enumerate()
+            .filter(|(position, value)| after.market_listings.get(*position) != Some(*value))
+            .map(|(_, value)| required_string(value, "id", "market listing").map(str::to_owned))
+            .collect::<Result<_>>()?;
+        delete_text_rows(tx, "market_listings", "listing_id", listings).await?;
+        let sales: Vec<i64> = before
+            .market_sales
+            .iter()
+            .enumerate()
+            .filter(|(position, value)| after.market_sales.get(*position) != Some(*value))
+            .map(|(position, _)| i64::try_from(position).context("market sale position overflow"))
+            .collect::<Result<_>>()?;
+        delete_number_rows(tx, "market_sales", "position", sales).await?;
+        let guilds: Vec<String> = before
+            .guilds
+            .iter()
+            .filter(|value| !after.guilds.contains(value))
+            .map(|value| required_string(value, "id", "guild").map(str::to_owned))
+            .collect::<Result<_>>()?;
+        delete_text_rows(tx, "guilds", "guild_id", guilds).await?;
+
+        // Child removals precede parent removals. Account updates use UPSERT so
+        // rotating one session never deletes its unchanged character/orders.
+        let after_accounts: HashMap<u64, _> = after
+            .accounts
+            .values()
+            .map(|value| (value.id, value))
+            .collect();
+        let removed_accounts: Vec<i64> = before
+            .accounts
+            .values()
+            .filter(|value| !after_accounts.contains_key(&value.id))
+            .map(|value| to_i64(value.id, "account id"))
+            .collect::<Result<_>>()?;
+        delete_number_rows(tx, "accounts", "id", removed_accounts).await?;
+        for account in before.accounts.values() {
+            if let Some(next) = after_accounts
+                .get(&account.id)
+                .filter(|next| next.username != account.username || next.token != account.token)
+            {
+                // Vacate changed UNIQUE values first, allowing a valid final
+                // username/token swap without disturbing foreign-key children.
+                sqlx::query("UPDATE accounts SET username=$2,session_token=$3 WHERE id=$1")
+                    .bind(to_i64(next.id, "account id")?)
+                    .bind(format!("pending-{}", uuid::Uuid::new_v4()))
+                    .bind(format!("pending-{}", uuid::Uuid::new_v4()))
+                    .execute(&mut **tx)
+                    .await?;
+            }
+        }
+        if before.admin_history != after.admin_history {
+            if let Some((_, retained)) = history_delta(&before.admin_history, &after.admin_history)
+            {
+                if retained < before.admin_history.len() {
+                    sqlx::query("DELETE FROM admin_history WHERE sequence IN (SELECT sequence FROM admin_history ORDER BY sequence DESC OFFSET $1)")
+                        .bind(i64::try_from(retained).context("admin history size overflow")?)
+                        .execute(&mut **tx).await?;
+                }
+            } else {
+                sqlx::query("DELETE FROM admin_history")
+                    .execute(&mut **tx)
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
     async fn store_in_transaction(
         &self,
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         db: &PersistentDb,
+        before: Option<&PersistentDb>,
     ) -> Result<u64> {
         validate_snapshot(db)?;
         sqlx::query("SELECT pg_advisory_xact_lock(81237105521001)")
             .execute(&mut **tx)
             .await?;
+        self.check_fence(tx).await?;
         let current: Option<i64> =
             sqlx::query_scalar("SELECT revision FROM runtime_meta WHERE singleton = 1 FOR UPDATE")
                 .fetch_optional(&mut **tx)
@@ -656,22 +1119,28 @@ impl PgRepository {
             .checked_add(1)
             .context("Runtime commit revision overflow")?;
 
-        // Foreign keys require children to be removed before accounts.
-        for table in [
-            "characters",
-            "sepay_orders",
-            "market_listings",
-            "market_sales",
-            "shop_stock",
-            "guilds",
-            "admin_history",
-            "sepay_transactions",
-            "giftcodes",
-            "accounts",
-        ] {
-            sqlx::query(&format!("DELETE FROM {table}"))
-                .execute(&mut **tx)
-                .await?;
+        if let Some(before) = before {
+            Self::prepare_delta(tx, before, db).await?;
+        } else {
+            // Full replacement is reserved for bootstrap/import/shutdown
+            // snapshots. Game actions touch only their changed domain rows.
+            for table in [
+                "characters",
+                "sepay_orders",
+                "market_listings",
+                "market_sales",
+                "shop_stock",
+                "liveops_state",
+                "guilds",
+                "admin_history",
+                "sepay_transactions",
+                "giftcodes",
+                "accounts",
+            ] {
+                sqlx::query(&format!("DELETE FROM {table}"))
+                    .execute(&mut **tx)
+                    .await?;
+            }
         }
 
         sqlx::query("INSERT INTO runtime_meta (singleton, next_account_id, tu_vi_rate, full_realm_opening, revision) VALUES (1, $1, $2, $3, $4) ON CONFLICT (singleton) DO UPDATE SET next_account_id=EXCLUDED.next_account_id, tu_vi_rate=EXCLUDED.tu_vi_rate, full_realm_opening=EXCLUDED.full_realm_opening, revision=EXCLUDED.revision")
@@ -682,7 +1151,10 @@ impl PgRepository {
             .execute(&mut **tx).await?;
 
         for account in db.accounts.values() {
-            sqlx::query("INSERT INTO accounts (id, username, password_hash, session_token, banned, ban_reason, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)")
+            if before.is_some_and(|old| old.accounts.get(&account.username) == Some(account)) {
+                continue;
+            }
+            sqlx::query("INSERT INTO accounts (id, username, password_hash, session_token, banned, ban_reason, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO UPDATE SET username=EXCLUDED.username,password_hash=EXCLUDED.password_hash,session_token=EXCLUDED.session_token,banned=EXCLUDED.banned,ban_reason=EXCLUDED.ban_reason,created_at=EXCLUDED.created_at")
                 .bind(to_i64(account.id, "account id")?)
                 .bind(&account.username).bind(&account.password).bind(&account.token)
                 .bind(account.banned).bind(&account.ban_reason).bind(account.created_at)
@@ -690,6 +1162,9 @@ impl PgRepository {
         }
 
         for (&account_id, character) in &db.characters {
+            if before.is_some_and(|old| old.characters.get(&account_id) == Some(character)) {
+                continue;
+            }
             let name = character.get("name").and_then(Value::as_str).unwrap_or("");
             if name.is_empty() {
                 bail!("Character for account {account_id} has no valid name");
@@ -708,6 +1183,9 @@ impl PgRepository {
         }
 
         for gift in db.giftcodes.values() {
+            if before.is_some_and(|old| old.giftcodes.get(&gift.code) == Some(gift)) {
+                continue;
+            }
             sqlx::query("INSERT INTO giftcodes (code, linh_thach, ngoc, max_uses, items, used_by) VALUES ($1,$2,$3,$4,$5,$6)")
                 .bind(&gift.code).bind(gift.linh_thach).bind(gift.ngoc).bind(gift.max_uses)
                 .bind(Json(gift.items.clone())).bind(Json(gift.used_by.clone()))
@@ -715,6 +1193,9 @@ impl PgRepository {
         }
 
         for order in db.orders.values() {
+            if before.is_some_and(|old| old.orders.get(&order.code) == Some(order)) {
+                continue;
+            }
             sqlx::query("INSERT INTO sepay_orders (code, account_id, character_name, package, amount, phieu, bonus_phieu, status, delivered, bank, bank_account, sub_account, memo, expires_at, created_at, topup_multiplier, first_topup_multiplier, delivery_source, transaction_id, reference_code, delivered_at, first_bonus_applied) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)")
                 .bind(&order.code).bind(to_i64(order.account_id, "order account_id")?)
                 .bind(&order.character_name).bind(&order.pkg).bind(order.amount).bind(order.phieu)
@@ -727,6 +1208,9 @@ impl PgRepository {
         }
 
         for (provider_id, receipt) in &db.sepay_transactions {
+            if before.is_some_and(|old| old.sepay_transactions.get(provider_id) == Some(receipt)) {
+                continue;
+            }
             sqlx::query("INSERT INTO sepay_transactions (provider_id, receipt, received_at) VALUES ($1,$2,$3)")
                 .bind(provider_id).bind(Json(receipt.clone()))
                 .bind(receipt.get("at").and_then(Value::as_i64).unwrap_or_default())
@@ -734,6 +1218,9 @@ impl PgRepository {
         }
 
         for (position, listing) in db.market_listings.iter().enumerate() {
+            if before.is_some_and(|old| old.market_listings.get(position) == Some(listing)) {
+                continue;
+            }
             let id = required_string(listing, "id", "market listing")?;
             sqlx::query("INSERT INTO market_listings (listing_id, position, seller_account_id, payload) VALUES ($1,$2,$3,$4)")
                 .bind(id)
@@ -744,6 +1231,9 @@ impl PgRepository {
         }
 
         for (position, sale) in db.market_sales.iter().enumerate() {
+            if before.is_some_and(|old| old.market_sales.get(position) == Some(sale)) {
+                continue;
+            }
             sqlx::query("INSERT INTO market_sales (position, payload) VALUES ($1,$2)")
                 .bind(i64::try_from(position).context("market sale position overflow")?)
                 .bind(Json(sale.clone()))
@@ -752,6 +1242,9 @@ impl PgRepository {
         }
 
         for (key, stock) in &db.shop_stock {
+            if before.is_some_and(|old| old.shop_stock.get(key) == Some(stock)) {
+                continue;
+            }
             sqlx::query("INSERT INTO shop_stock (stock_key, payload) VALUES ($1,$2)")
                 .bind(key)
                 .bind(Json(stock.clone()))
@@ -759,8 +1252,22 @@ impl PgRepository {
                 .await?;
         }
 
+        for (key, value) in &db.liveops_state {
+            if before.is_some_and(|old| old.liveops_state.get(key) == Some(value)) {
+                continue;
+            }
+            sqlx::query("INSERT INTO liveops_state (state_key, payload) VALUES ($1,$2)")
+                .bind(key)
+                .bind(Json(value.clone()))
+                .execute(&mut **tx)
+                .await?;
+        }
+
         for guild in &db.guilds {
             let id = required_string(guild, "id", "guild")?;
+            if before.is_some_and(|old| old.guilds.iter().any(|value| value == guild)) {
+                continue;
+            }
             let name = required_string(guild, "name", "guild")?;
             sqlx::query("INSERT INTO guilds (guild_id, name, name_normalized, payload) VALUES ($1,$2,$3,$4)")
                 .bind(id).bind(name).bind(name.to_lowercase()).bind(Json(guild.clone()))
@@ -768,7 +1275,11 @@ impl PgRepository {
         }
 
         // Admin events are stored newest-first in memory and returned that way.
-        for event in db.admin_history.iter().rev() {
+        let new_events = before
+            .and_then(|old| history_delta(&old.admin_history, &db.admin_history))
+            .map(|(prefix, _)| prefix)
+            .unwrap_or(db.admin_history.len());
+        for event in db.admin_history[..new_events].iter().rev() {
             sqlx::query("INSERT INTO admin_history (event) VALUES ($1)")
                 .bind(Json(event.clone()))
                 .execute(&mut **tx)
@@ -777,6 +1288,147 @@ impl PgRepository {
 
         Ok(revision)
     }
+}
+
+fn spawn_confirmed_receipt_cleanup(pool: &PgPool) -> tokio::sync::mpsc::Sender<String> {
+    let (confirmed, receiver) = tokio::sync::mpsc::channel(CONFIRMED_RECEIPT_QUEUE_CAPACITY);
+    let deletion_pool = pool.clone();
+    let stop = pool.close_event();
+    // One worker per newly constructed pool; repository/fence clones share its
+    // sender. The worker owns no sender or repository, so there is no cycle.
+    tokio::spawn(run_confirmed_receipt_cleanup(
+        receiver,
+        move |ids| {
+            let pool = deletion_pool.clone();
+            async move {
+                sqlx::query("DELETE FROM runtime_commit_receipts WHERE commit_id=ANY($1)")
+                    .bind(ids)
+                    .execute(&pool)
+                    .await
+                    .map(|_| ())
+            }
+        },
+        stop,
+    ));
+    confirmed
+}
+
+async fn run_confirmed_receipt_cleanup<F, D, E, S>(
+    mut confirmed: tokio::sync::mpsc::Receiver<String>,
+    mut delete: F,
+    stop: S,
+) where
+    F: FnMut(Vec<String>) -> D,
+    D: std::future::Future<Output = std::result::Result<(), E>>,
+    E: std::fmt::Display,
+    S: std::future::Future<Output = ()>,
+{
+    tokio::pin!(stop);
+    let mut interval = tokio::time::interval_at(
+        tokio::time::Instant::now() + CONFIRMED_RECEIPT_FLUSH_INTERVAL,
+        CONFIRMED_RECEIPT_FLUSH_INTERVAL,
+    );
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut retry_at = tokio::time::Instant::now();
+    let mut batch = Vec::with_capacity(CONFIRMED_RECEIPT_BATCH_SIZE);
+    loop {
+        tokio::select! {
+            biased;
+            _ = &mut stop => return,
+            _ = interval.tick() => {}
+        }
+        // Shutdown is allowed to retain confirmed receipts in PostgreSQL.
+        if confirmed.is_closed() {
+            return;
+        }
+        if tokio::time::Instant::now() < retry_at {
+            continue;
+        }
+        if batch.is_empty() {
+            while batch.len() < CONFIRMED_RECEIPT_BATCH_SIZE {
+                match confirmed.try_recv() {
+                    Ok(id) => batch.push(id),
+                    Err(tokio::sync::mpsc::error::TryRecvError::Empty) => break,
+                    Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => return,
+                }
+            }
+        }
+        if batch.is_empty() {
+            continue;
+        }
+        let result = tokio::select! {
+            biased;
+            _ = &mut stop => return,
+            // Dropping all repositories also cancels an in-flight cleanup;
+            // exact-ID deletion is idempotent even if its outcome is unknown.
+            _ = async {
+                loop {
+                    tokio::time::sleep(CONFIRMED_RECEIPT_FLUSH_INTERVAL).await;
+                    if confirmed.is_closed() {
+                        return;
+                    }
+                }
+            } => return,
+            result = delete(batch.clone()) => result,
+        };
+        match result {
+            Ok(()) => batch.clear(),
+            Err(error) => {
+                tracing::warn!(%error, count = batch.len(), "Could not remove confirmed PostgreSQL commit receipts");
+                // Retain precisely this bounded batch, without consuming more
+                // queue entries or creating per-commit/per-retry tasks.
+                retry_at = tokio::time::Instant::now() + CONFIRMED_RECEIPT_RETRY_INTERVAL;
+            }
+        }
+    }
+}
+
+fn canonical_snapshot(db: &PersistentDb) -> PersistentDb {
+    let mut snapshot = db.clone();
+    snapshot
+        .guilds
+        .sort_by(|left, right| left["id"].as_str().cmp(&right["id"].as_str()));
+    snapshot.admin_history.truncate(5000);
+    snapshot
+}
+
+async fn delete_text_rows(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    table: &str,
+    column: &str,
+    keys: Vec<String>,
+) -> Result<()> {
+    if !keys.is_empty() {
+        sqlx::query(&format!("DELETE FROM {table} WHERE {column}=ANY($1)"))
+            .bind(keys)
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(())
+}
+
+async fn delete_number_rows(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    table: &str,
+    column: &str,
+    keys: Vec<i64>,
+) -> Result<()> {
+    if !keys.is_empty() {
+        sqlx::query(&format!("DELETE FROM {table} WHERE {column}=ANY($1)"))
+            .bind(keys)
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(())
+}
+
+// Newest-first audit events normally prepend and trim only the oldest tail.
+fn history_delta(before: &[Value], after: &[Value]) -> Option<(usize, usize)> {
+    (0..=after.len()).find_map(|prefix| {
+        let retained = after.len() - prefix;
+        (retained <= before.len() && after[prefix..] == before[..retained])
+            .then_some((prefix, retained))
+    })
 }
 
 fn required_string<'a>(value: &'a Value, key: &str, domain: &str) -> Result<&'a str> {
@@ -904,6 +1556,11 @@ fn validate_snapshot(db: &PersistentDb) -> Result<()> {
             bail!("Shop stock metadata must be JSON objects");
         }
     }
+    for (key, value) in &db.liveops_state {
+        if key.is_empty() || !value.is_object() {
+            bail!("Liveops state requires nonempty keys and JSON object payloads");
+        }
+    }
 
     let mut guild_ids = std::collections::HashSet::new();
     let mut guild_names = std::collections::HashSet::new();
@@ -926,6 +1583,165 @@ fn to_u64(value: i64, name: &str) -> Result<u64> {
 
 fn to_i64(value: u64, name: &str) -> Result<i64> {
     i64::try_from(value).with_context(|| format!("{name} exceeds PostgreSQL BIGINT"))
+}
+
+#[cfg(test)]
+mod receipt_cleanup_tests {
+    use super::*;
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+
+    struct ActiveQuery(Arc<AtomicUsize>);
+
+    impl Drop for ActiveQuery {
+        fn drop(&mut self) {
+            self.0.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
+    #[tokio::test]
+    async fn confirmed_receipt_cleanup_bounds_bursts_to_one_query_and_a_fixed_batch() {
+        let (sender, receiver) = tokio::sync::mpsc::channel(CONFIRMED_RECEIPT_QUEUE_CAPACITY);
+        for index in 0..CONFIRMED_RECEIPT_QUEUE_CAPACITY {
+            sender.try_send(format!("confirmed-{index}")).unwrap();
+        }
+        assert!(matches!(
+            sender.try_send("overflow-must-remain-in-sql".into()),
+            Err(tokio::sync::mpsc::error::TrySendError::Full(_))
+        ));
+        let active = Arc::new(AtomicUsize::new(0));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (started, mut batches) = tokio::sync::mpsc::unbounded_channel();
+        let (stop, stopped) = tokio::sync::oneshot::channel();
+        let query_active = active.clone();
+        let query_calls = calls.clone();
+        let worker = tokio::spawn(run_confirmed_receipt_cleanup(
+            receiver,
+            move |batch| {
+                let active = query_active.clone();
+                let calls = query_calls.clone();
+                let started = started.clone();
+                async move {
+                    assert_eq!(active.fetch_add(1, Ordering::SeqCst), 0);
+                    let _query = ActiveQuery(active);
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    started.send(batch).unwrap();
+                    std::future::pending::<std::result::Result<(), &'static str>>().await
+                }
+            },
+            async move {
+                let _ = stopped.await;
+            },
+        ));
+        let batch = tokio::time::timeout(Duration::from_secs(3), batches.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(batch.len(), CONFIRMED_RECEIPT_BATCH_SIZE);
+        assert!(batch.iter().all(|id| id.starts_with("confirmed-")));
+        assert_eq!(sender.capacity(), CONFIRMED_RECEIPT_BATCH_SIZE);
+        for index in 0..CONFIRMED_RECEIPT_BATCH_SIZE {
+            sender.try_send(format!("queued-{index}")).unwrap();
+        }
+        assert_eq!(sender.capacity(), 0);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        stop.send(()).unwrap();
+        tokio::time::timeout(Duration::from_secs(3), worker)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(active.load(Ordering::SeqCst), 0);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert!(sender.is_closed());
+    }
+
+    #[tokio::test]
+    async fn confirmed_receipt_cleanup_retries_the_same_batch_with_backoff() {
+        let (sender, receiver) = tokio::sync::mpsc::channel(CONFIRMED_RECEIPT_QUEUE_CAPACITY);
+        sender.try_send("confirmed-a".into()).unwrap();
+        sender.try_send("confirmed-b".into()).unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let query_calls = calls.clone();
+        let (attempted, mut attempts) = tokio::sync::mpsc::unbounded_channel();
+        let (stop, stopped) = tokio::sync::oneshot::channel();
+        let worker = tokio::spawn(run_confirmed_receipt_cleanup(
+            receiver,
+            move |batch| {
+                let attempt = query_calls.fetch_add(1, Ordering::SeqCst);
+                attempted
+                    .send((batch, tokio::time::Instant::now()))
+                    .unwrap();
+                std::future::ready(if attempt == 0 {
+                    Err("injected cleanup failure")
+                } else {
+                    Ok(())
+                })
+            },
+            async move {
+                let _ = stopped.await;
+            },
+        ));
+        let first = tokio::time::timeout(Duration::from_secs(3), attempts.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        sender.try_send("confirmed-later".into()).unwrap();
+        let retry = tokio::time::timeout(Duration::from_secs(4), attempts.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(first.0, vec!["confirmed-a", "confirmed-b"]);
+        assert_eq!(retry.0, first.0);
+        assert!(retry.1.duration_since(first.1) >= CONFIRMED_RECEIPT_RETRY_INTERVAL);
+        let next = tokio::time::timeout(Duration::from_secs(3), attempts.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(next.0, vec!["confirmed-later"]);
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+        stop.send(()).unwrap();
+        worker.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn confirmed_receipt_cleanup_exits_when_all_repository_senders_drop() {
+        let (sender, receiver) = tokio::sync::mpsc::channel(CONFIRMED_RECEIPT_QUEUE_CAPACITY);
+        let clone = sender.clone();
+        sender
+            .try_send("confirmed-but-safe-to-retain".into())
+            .unwrap();
+        let active = Arc::new(AtomicUsize::new(0));
+        let query_active = active.clone();
+        let (started, mut query_started) = tokio::sync::mpsc::unbounded_channel();
+        let worker = tokio::spawn(run_confirmed_receipt_cleanup(
+            receiver,
+            move |_batch| {
+                let active = query_active.clone();
+                let started = started.clone();
+                async move {
+                    active.fetch_add(1, Ordering::SeqCst);
+                    let _query = ActiveQuery(active);
+                    started.send(()).unwrap();
+                    std::future::pending::<std::result::Result<(), &'static str>>().await
+                }
+            },
+            std::future::pending(),
+        ));
+        tokio::time::timeout(Duration::from_secs(3), query_started.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        drop(sender);
+        assert!(!worker.is_finished());
+        drop(clone);
+        tokio::time::timeout(Duration::from_secs(3), worker)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(active.load(Ordering::SeqCst), 0);
+    }
 }
 
 #[cfg(test)]
@@ -967,6 +1783,45 @@ mod postgres_import_integration_tests {
         let response =
             crate::routes::auth::readyz_handler(axum::extract::State(state.clone())).await;
         anyhow::ensure!(response.status() == axum::http::StatusCode::OK);
+        let cleanup_clone = repository.clone();
+        anyhow::ensure!(repository
+            .confirmed_receipts
+            .same_channel(&cleanup_clone.confirmed_receipts));
+        let unresolved_receipt = format!("unresolved-{}", uuid::Uuid::new_v4());
+        let confirmed_receipts = vec![
+            format!("confirmed-{}", uuid::Uuid::new_v4()),
+            format!("confirmed-{}", uuid::Uuid::new_v4()),
+        ];
+        let mut cleanup_receipts = confirmed_receipts.clone();
+        cleanup_receipts.push(unresolved_receipt.clone());
+        sqlx::query("INSERT INTO runtime_commit_receipts (commit_id,created_at) SELECT id,now()-interval '20 years' FROM UNNEST($1::text[]) AS id")
+            .bind(&cleanup_receipts)
+            .execute(&repository.pool).await?;
+        repository
+            .confirmed_receipts
+            .try_send(confirmed_receipts[0].clone())?;
+        cleanup_clone
+            .confirmed_receipts
+            .try_send(confirmed_receipts[1].clone())?;
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let remaining: i64 = sqlx::query_scalar(
+                    "SELECT count(*) FROM runtime_commit_receipts WHERE commit_id=ANY($1)",
+                )
+                .bind(&confirmed_receipts)
+                .fetch_one(&repository.pool)
+                .await?;
+                if remaining == 0 {
+                    break Ok::<_, anyhow::Error>(());
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        })
+        .await??;
+        anyhow::ensure!(
+            repository.resolve_commit(&unresolved_receipt).await?,
+            "Confirmed-receipt cleanup removed an unresolved receipt by age or broad deletion"
+        );
         let catalogs = repository.load_all_catalogs().await?;
         for name in crate::catalog::REQUIRED_DOCUMENTS {
             anyhow::ensure!(
@@ -998,6 +1853,10 @@ mod postgres_import_integration_tests {
             .characters
             .insert(id, json!({"name":format!("SQL Test {id}"),"map":"vanKhe"}));
         snapshot.revision = repository.store(&snapshot).await?;
+        // Production hooks lazily initialize/settle server-owned event rounds.
+        // Prime that expected first mutation before testing true no-op ticks.
+        state.mutate_persisted(|_| Ok(())).await?;
+        snapshot = state.db.read().await.clone();
         let mut config = ServerConfig::default();
         config.rates.tu_vi_kill_multiplier = 2.25;
         repository.store_server_config(&config).await?;
@@ -1060,6 +1919,151 @@ mod postgres_import_integration_tests {
             serde_json::to_value(restarted.load().await?)?
                 == serde_json::to_value(Some(&snapshot))?,
             "Rejected SQL snapshot left partial runtime writes"
+        );
+
+        // SQL staging must not take the public memory write lock. Readers can
+        // keep using the last committed snapshot while an action is prepared;
+        // cancelling before publication must still roll the action back.
+        let memory_reader = state.db.read().await;
+        let (staged, staging) = tokio::sync::oneshot::channel();
+        let staging_state = state.clone();
+        let pending = tokio::spawn(async move {
+            staging_state
+                .mutate_persisted(|db| {
+                    db.characters.get_mut(&id).unwrap()["linhThach"] = json!(987654);
+                    let _ = staged.send(());
+                    Ok(())
+                })
+                .await
+        });
+        tokio::time::timeout(Duration::from_secs(5), staging)
+            .await
+            .context("A memory reader blocked authoritative SQL staging")??;
+        anyhow::ensure!(
+            *memory_reader == snapshot,
+            "An uncommitted action changed the published memory snapshot"
+        );
+        pending.abort();
+        anyhow::ensure!(pending.await.unwrap_err().is_cancelled());
+        drop(memory_reader);
+        anyhow::ensure!(
+            restarted.load().await? == Some(snapshot.clone()) && *state.db.read().await == snapshot,
+            "Cancellation before publication committed a staged action"
+        );
+
+        state
+            .mutate_persisted(|db| {
+                db.characters.get_mut(&id).unwrap()["soulChannel"] =
+                    json!({"kind":"capture","id":"2:test-marker","until":i64::MAX});
+                Ok(())
+            })
+            .await?;
+        snapshot = state.db.read().await.clone();
+        state.commit_player_position(id, 12.25, 14.75).await?;
+        snapshot.characters.get_mut(&id).unwrap()["x"] = json!(12.25);
+        snapshot.characters.get_mut(&id).unwrap()["y"] = json!(14.75);
+        snapshot.characters.get_mut(&id).unwrap()["soulChannel"] = Value::Null;
+        snapshot.revision += 1;
+        anyhow::ensure!(
+            restarted.load().await? == Some(snapshot.clone())
+                && *state.db.read().await == snapshot
+                && repository.canonical_cache.lock().await.as_ref() == Some(&snapshot),
+            "A targeted position commit did not atomically cancel the Soul channel or left a stale cache"
+        );
+        // The public cache cannot supply the durable baseline, even for a
+        // no-op position packet. Restore the committed character, not a ghost.
+        {
+            let mut memory = state.db.write().await;
+            let character = memory.characters.get_mut(&id).unwrap();
+            character["x"] = json!(999);
+            character["uncommittedPositionGhost"] = json!(true);
+        }
+        state.commit_player_position(id, 12.25, 14.75).await?;
+        anyhow::ensure!(
+            restarted.load().await? == Some(snapshot.clone()) && *state.db.read().await == snapshot,
+            "A no-op position packet advanced its revision or trusted a public-cache ghost"
+        );
+        sqlx::raw_sql("CREATE FUNCTION h5.test_position_write_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected position write failure'; END $$; CREATE TRIGGER test_position_write_failure BEFORE UPDATE ON h5.characters FOR EACH ROW EXECUTE FUNCTION h5.test_position_write_failure();")
+            .execute(&restarted.pool).await?;
+        let rejected_position = state.commit_player_position(id, 13.25, 15.75).await;
+        sqlx::raw_sql("DROP TRIGGER test_position_write_failure ON h5.characters; DROP FUNCTION h5.test_position_write_failure();")
+            .execute(&restarted.pool).await?;
+        anyhow::ensure!(rejected_position.is_err());
+        repository
+            .commit_fault
+            .store(2, std::sync::atomic::Ordering::SeqCst);
+        anyhow::ensure!(state
+            .commit_player_position(id, 13.25, 15.75)
+            .await
+            .is_err());
+        anyhow::ensure!(
+            restarted.load().await? == Some(snapshot.clone())
+                && *state.db.read().await == snapshot
+                && repository.canonical_cache.lock().await.as_ref() == Some(&snapshot),
+            "A rejected position update changed durable state or either cache"
+        );
+        let memory_reader = state.db.read().await;
+        let moving_state = state.clone();
+        let cancelled_movement =
+            tokio::spawn(
+                async move { moving_state.commit_player_position(id, 99.25, 99.75).await },
+            );
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let staged: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation='h5.characters'::regclass AND mode='RowExclusiveLock' AND granted AND pid<>pg_backend_pid())")
+                    .fetch_one(&restarted.pool).await?;
+                if staged {
+                    break Ok::<_, anyhow::Error>(());
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await??;
+        anyhow::ensure!(*memory_reader == snapshot);
+        cancelled_movement.abort();
+        anyhow::ensure!(cancelled_movement.await.unwrap_err().is_cancelled());
+        drop(memory_reader);
+        anyhow::ensure!(
+            restarted.load().await? == Some(snapshot.clone())
+                && *state.db.read().await == snapshot
+                && repository.canonical_cache.lock().await.as_ref() == Some(&snapshot),
+            "Cancelling a staged position update changed durable state or either cache"
+        );
+        repository
+            .commit_fault
+            .store(1, std::sync::atomic::Ordering::SeqCst);
+        state.commit_player_position(id, 13.25, 15.75).await?;
+        snapshot.characters.get_mut(&id).unwrap()["x"] = json!(13.25);
+        snapshot.characters.get_mut(&id).unwrap()["y"] = json!(15.75);
+        snapshot.revision += 1;
+        anyhow::ensure!(
+            restarted.load().await? == Some(snapshot.clone()) && *state.db.read().await == snapshot,
+            "A reconciled position COMMIT was not published"
+        );
+        // An independent writer invalidates the repository baseline. The next
+        // targeted update must reconcile all its fields before patching x/y.
+        let (_, peer_snapshot) = restarted
+            .mutate(
+                |db| {
+                    db.characters.get_mut(&id).unwrap()["externalPositionMarker"] = json!(true);
+                    Ok(())
+                },
+                RuntimeDocuments::Configurations {
+                    server: None,
+                    sepay: None,
+                },
+            )
+            .await?;
+        snapshot = peer_snapshot;
+        state.commit_player_position(id, 14.25, 16.75).await?;
+        snapshot.characters.get_mut(&id).unwrap()["x"] = json!(14.25);
+        snapshot.characters.get_mut(&id).unwrap()["y"] = json!(16.75);
+        snapshot.revision += 1;
+        anyhow::ensure!(
+            restarted.load().await? == Some(snapshot.clone())
+                && *state.db.read().await == snapshot
+                && repository.canonical_cache.lock().await.as_ref() == Some(&snapshot),
+            "A targeted position update lost an external revision or published stale unrelated state"
         );
 
         *state.db.write().await = snapshot.clone();
@@ -1335,23 +2339,321 @@ mod postgres_import_integration_tests {
         committing
             .await
             .context("The final commit/publication boundary was cancelled")??;
+        repository
+            .commit_started
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        repository
+            .commit_fault
+            .store(3, std::sync::atomic::Ordering::SeqCst);
+        let moving_state = state.clone();
+        let moving_room = room.clone();
+        let committing_position = tokio::spawn(async move {
+            let mut room = moving_room.write().await;
+            moving_state.commit_player_position(id, 21.5, 22.5).await?;
+            let player = room.players.get_mut("test").unwrap();
+            player.x = 21.5;
+            player.y = 22.5;
+            Ok::<_, anyhow::Error>(())
+        });
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while !repository
+                .commit_started
+                .load(std::sync::atomic::Ordering::SeqCst)
+            {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await?;
+        anyhow::ensure!(!committing_position.is_finished());
+        committing_position.abort();
+        committing_position
+            .await
+            .context("The position commit/publication boundary was cancelled")??;
         sqlx::raw_sql("DROP TRIGGER test_commit_delay ON h5.runtime_commit_receipts; DROP FUNCTION h5.test_commit_delay();")
             .execute(&restarted.pool).await?;
         let committed = restarted.load().await?.unwrap();
         anyhow::ensure!(
             committed.characters[&id]["linhThach"] == 14
                 && *state.db.read().await == committed
-                && room.read().await.players["test"].hp == hp - 1,
+                && room.read().await.players["test"].hp == hp - 1
+                && committed.characters[&id]["x"] == 21.5
+                && committed.characters[&id]["y"] == 22.5
+                && room.read().await.players["test"].x == 21.5
+                && room.read().await.players["test"].y == 22.5,
             "Cancellation during COMMIT separated durable reward and room publication"
         );
         let published: Value = serde_json::from_str(&packets.try_recv()?)?;
         anyhow::ensure!(published["type"] == "committed-cancellation");
+
+        let secondary_id = state.db.read().await.next_account_id;
+        state
+            .mutate_persisted(|db| {
+                let mut account = db.accounts.values().next().unwrap().clone();
+                account.id = secondary_id;
+                account.username = format!("delta-account-{secondary_id}");
+                account.token = format!("delta-token-{secondary_id}");
+                db.accounts.insert(account.username.clone(), account);
+                db.next_account_id += 1;
+                db.characters.insert(
+                    secondary_id,
+                    json!({"name":"Delta Secondary","map":"vanKhe","linhThach":0}),
+                );
+                db.giftcodes.insert(
+                    "DELTA_TEST".into(),
+                    GiftcodeRecord {
+                        code: "DELTA_TEST".into(),
+                        linh_thach: 1,
+                        ngoc: 0,
+                        max_uses: 1,
+                        items: vec![],
+                        used_by: vec![],
+                    },
+                );
+                db.orders.insert(
+                    "delta-order".into(),
+                    SepayOrder {
+                        code: "delta-order".into(),
+                        account_id: secondary_id,
+                        character_name: "Delta Secondary".into(),
+                        pkg: "test".into(),
+                        amount: 1,
+                        phieu: 1,
+                        bonus_phieu: 0,
+                        status: "pending".into(),
+                        delivered: false,
+                        bank: "TEST".into(),
+                        account: "0".into(),
+                        memo: "delta".into(),
+                        expires_at: 2,
+                        created_at: 1,
+                        sub_account: String::new(),
+                        topup_multiplier: None,
+                        first_topup_multiplier: None,
+                        delivery_source: String::new(),
+                        transaction_id: String::new(),
+                        reference_code: String::new(),
+                        delivered_at: 0,
+                        first_bonus_applied: false,
+                    },
+                );
+                db.market_listings
+                    .push(json!({"id":"delta-listing","sellerId":secondary_id}));
+                db.market_sales.push(json!({"id":"delta-sale"}));
+                db.shop_stock
+                    .insert("delta-stock".into(), json!({"sold":1}));
+                db.liveops_state.insert(
+                    "test:delta-liveops".into(),
+                    json!({"settled":true,"rows":[]}),
+                );
+                db.guilds
+                    .push(json!({"id":"delta-guild","name":"Delta Guild"}));
+                db.sepay_transactions
+                    .insert("delta-receipt".into(), json!({"at":1}));
+                db.admin_history.insert(0, json!({"action":"delta-added"}));
+                db.admin_history.truncate(2);
+                Ok(())
+            })
+            .await?;
+        anyhow::ensure!(
+            restarted.load().await? == Some(canonical_snapshot(&*state.db.read().await)),
+            "Targeted inserts did not round-trip every runtime domain"
+        );
+        let account_xmin: String =
+            sqlx::query_scalar("SELECT xmin::text FROM accounts WHERE id=$1")
+                .bind(to_i64(id, "account id")?)
+                .fetch_one(&restarted.pool)
+                .await?;
+        let secondary_xmin: String =
+            sqlx::query_scalar("SELECT xmin::text FROM characters WHERE account_id=$1")
+                .bind(to_i64(secondary_id, "account id")?)
+                .fetch_one(&restarted.pool)
+                .await?;
+        sqlx::raw_sql("CREATE FUNCTION h5.test_unchanged_account_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'unchanged account was rewritten'; END $$; CREATE TRIGGER test_unchanged_account_write BEFORE INSERT OR UPDATE OR DELETE ON h5.accounts FOR EACH ROW EXECUTE FUNCTION h5.test_unchanged_account_write();")
+            .execute(&restarted.pool).await?;
+        // Deliberately corrupt only the public memory cache: it is not a
+        // substitute for the repository's revision-validated canonical state.
+        state.db.write().await.characters.get_mut(&id).unwrap()["uncommittedGhost"] = json!(true);
+        state
+            .mutate_persisted(|db| {
+                let character = db.characters.get_mut(&id).unwrap();
+                anyhow::ensure!(character.get("uncommittedGhost").is_none());
+                character["linhThach"] = json!(15);
+                Ok(())
+            })
+            .await?;
+        sqlx::raw_sql("DROP TRIGGER test_unchanged_account_write ON h5.accounts; DROP FUNCTION h5.test_unchanged_account_write();")
+            .execute(&restarted.pool).await?;
+        anyhow::ensure!(
+            account_xmin
+                == sqlx::query_scalar::<_, String>("SELECT xmin::text FROM accounts WHERE id=$1")
+                    .bind(to_i64(id, "account id")?)
+                    .fetch_one(&restarted.pool)
+                    .await?
+                && secondary_xmin
+                    == sqlx::query_scalar::<_, String>(
+                        "SELECT xmin::text FROM characters WHERE account_id=$1"
+                    )
+                    .bind(to_i64(secondary_id, "account id")?)
+                    .fetch_one(&restarted.pool)
+                    .await?,
+            "A wallet mutation rewrote an unrelated account or character row"
+        );
+        state
+            .mutate_persisted(|db| {
+                db.characters.remove(&secondary_id);
+                db.accounts.retain(|_, account| account.id != secondary_id);
+                db.orders.remove("delta-order");
+                db.giftcodes.remove("DELTA_TEST");
+                db.market_listings
+                    .retain(|listing| listing["id"] != "delta-listing");
+                db.market_sales.retain(|sale| sale["id"] != "delta-sale");
+                db.shop_stock.remove("delta-stock");
+                db.liveops_state.remove("test:delta-liveops");
+                db.guilds.retain(|guild| guild["id"] != "delta-guild");
+                db.sepay_transactions.remove("delta-receipt");
+                db.admin_history.remove(0);
+                Ok(())
+            })
+            .await?;
+        let committed = restarted.load().await?.unwrap();
+        anyhow::ensure!(
+            committed == canonical_snapshot(&*state.db.read().await),
+            "Targeted deletions did not round-trip runtime domains or audit order"
+        );
+
+        let first_fence = repository
+            .claim_authority("integration-first-authority")
+            .await?;
+        let first_epoch = first_fence.epoch;
+        let old_authority = repository.with_authority_fence(first_fence);
+        old_authority.check_ready().await?;
+        let next_fence = repository
+            .claim_authority("integration-next-authority")
+            .await?;
+        anyhow::ensure!(next_fence.epoch > first_epoch);
+        anyhow::ensure!(old_authority.check_ready().await.is_err());
+        anyhow::ensure!(old_authority.store(&committed).await.is_err());
+        anyhow::ensure!(old_authority
+            .store_server_config(&changed_server)
+            .await
+            .is_err());
+        anyhow::ensure!(old_authority
+            .store_sepay_config(&changed_sepay)
+            .await
+            .is_err());
+        anyhow::ensure!(old_authority
+            .save_catalog_row(
+                "atomic_test",
+                "atomic-row",
+                &json!({"id":"atomic-row","value":99})
+            )
+            .await
+            .is_err());
+        let fenced_state = crate::state::test_support::state();
+        *fenced_state.storage.write().await = Some(std::sync::Arc::new(old_authority));
+        *fenced_state.db.write().await = committed.clone();
+        anyhow::ensure!(fenced_state
+            .mutate_persisted(|db| {
+                db.characters.get_mut(&id).unwrap()["linhThach"] = json!(999);
+                Ok(())
+            })
+            .await
+            .is_err());
+        let current_authority = repository.with_authority_fence(next_fence);
+        current_authority.check_ready().await?;
+        let revoked_clone = current_authority.clone();
+        current_authority.revoke_authority();
+        anyhow::ensure!(revoked_clone.check_ready().await.is_err());
+        anyhow::ensure!(revoked_clone
+            .store_server_config(&changed_server)
+            .await
+            .is_err());
+        anyhow::ensure!(
+            restarted.load().await? == Some(committed.clone()),
+            "A stale or revoked authority changed runtime state"
+        );
 
         let final_repository = PgRepository::connect(&database_url).await?;
         anyhow::ensure!(
             serde_json::to_value(final_repository.load().await?)?
                 == serde_json::to_value(Some(&committed))?,
             "Restart lost committed concurrent mutations"
+        );
+
+        let mut bootstrap_connection = PgConnection::connect(&database_url).await?;
+        anyhow::ensure!(
+            PgRepository::bootstrap_on_connection(&mut bootstrap_connection)
+                .await
+                .is_err(),
+            "A session without the lifetime lock performed database bootstrap"
+        );
+        anyhow::ensure!(
+            PgRepository::claim_authority_on_connection(
+                &mut bootstrap_connection,
+                "integration-unauthorized-claim"
+            )
+            .await
+            .is_err(),
+            "A session without the lifetime lock advanced the authority epoch"
+        );
+        let locked: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock(81237105521002)")
+            .fetch_one(&mut bootstrap_connection)
+            .await?;
+        anyhow::ensure!(locked);
+        for missing_table in [false, true] {
+            let mut transaction = bootstrap_connection.begin().await?;
+            if missing_table {
+                sqlx::query("ALTER TABLE h5.runtime_meta RENAME TO test_missing_runtime_meta")
+                    .execute(&mut *transaction)
+                    .await?;
+            } else {
+                sqlx::query("DELETE FROM h5.runtime_meta WHERE singleton=1")
+                    .execute(&mut *transaction)
+                    .await?;
+            }
+            let failure = PgRepository::bootstrap_on_connection(&mut transaction).await;
+            transaction.rollback().await?;
+            let error = failure.expect_err("Bootstrap recreated lost populated runtime metadata");
+            anyhow::ensure!(
+                format!("{error:#}").contains("refusing to reset database state"),
+                "Bootstrap rejected missing metadata for an unrelated reason: {error:#}"
+            );
+            anyhow::ensure!(
+                final_repository.load().await? == Some(committed.clone()),
+                "The metadata-loss regression changed committed runtime state"
+            );
+        }
+        let mut transaction = bootstrap_connection.begin().await?;
+        sqlx::query("ALTER SCHEMA h5 RENAME TO test_h5_metadata_guard_saved")
+            .execute(&mut *transaction)
+            .await?;
+        let public_accounts: Option<String> =
+            sqlx::query_scalar("SELECT to_regclass('public.accounts')::text")
+                .fetch_one(&mut *transaction)
+                .await?;
+        if public_accounts.is_some() {
+            sqlx::query("ALTER TABLE public.accounts RENAME TO test_public_accounts_saved")
+                .execute(&mut *transaction)
+                .await?;
+        }
+        sqlx::raw_sql("CREATE TABLE public.accounts (id BIGINT PRIMARY KEY); INSERT INTO public.accounts VALUES (1);")
+            .execute(&mut *transaction).await?;
+        let failure = PgRepository::bootstrap_on_connection(&mut transaction).await;
+        transaction.rollback().await?;
+        let error = failure
+            .expect_err("Bootstrap ignored populated legacy H5 public data without metadata");
+        anyhow::ensure!(
+            format!("{error:#}").contains("H5 public.runtime_meta is missing"),
+            "Bootstrap rejected legacy metadata loss for an unrelated reason: {error:#}"
+        );
+        bootstrap_connection.close().await?;
+        anyhow::ensure!(
+            final_repository.load().await? == Some(committed.clone()),
+            "Metadata-loss regression did not restore the database"
+        );
+        anyhow::ensure!(
+            final_repository.resolve_commit(&unresolved_receipt).await?,
+            "Background cleanup removed an unresolved receipt during later commits or cancellations"
         );
         repository.pool.close().await;
         let response = crate::routes::auth::readyz_handler(axum::extract::State(state)).await;

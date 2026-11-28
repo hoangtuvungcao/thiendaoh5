@@ -167,7 +167,7 @@ pub(crate) fn checkpoint_in_db(db: &mut PersistentDb, room: &MapRoom, now: i64) 
         live.push(json!({"hp":p.hp,"mp":p.mp,"x":p.x,"y":p.y,
             "cooldowns":p.skill_cooldowns,"effects":super::combat_effects::serialize(&p.effects,now),
             "lastAttackAt":p.last_attack_at,"combo":p.combo_step,
-            "runtime":{"thanLuc":ch["thanLuc"],"svPhapTuong":ch["svPhapTuong"]}}));
+            "runtime":{"thanLuc":ch["thanLuc"],"svPhapTuong":ch["svPhapTuong"],"jadeProc":ch["jadeProc"],"svDrainBudget":ch["svDrainBudget"]}}));
     }
     if let Some(ch) = db.characters.get_mut(&battle.owner).filter(|ch| {
         ch["arena"]["_battle"]["id"] == battle.instance && ch["arena"]["_battle"]["done"] != true
@@ -679,7 +679,7 @@ fn settle(db: &mut PersistentDb, now: i64) {
 fn fighter(state: &AppState, ch: &Value) -> Value {
     let mut ch = ch.clone();
     state.recalculate_character_stats(&mut ch);
-    json!({"name":ch["name"],"sect":ch["sect"],"gender":ch["appearance"]["gender"],"appearance":ch["appearance"],"realm":ch["realm"],"layer":ch["layer"],"level":character_level(&ch),"power":ch["power"],"stats":ch["stats"],"root":ch["root"],"dq":ch["dq"],"skills":ch["skills"],"equippedSkills":ch["equippedSkills"],"tuLuyen":{"nt":ch["tuLuyen"]["nt"]},"thanLuc":ch["thanLuc"],"avatar":ch["avatar"],"titles":ch["titles"],"cos":ch["cos"]})
+    json!({"name":ch["name"],"sect":ch["sect"],"gender":ch["appearance"]["gender"],"appearance":ch["appearance"],"realm":ch["realm"],"layer":ch["layer"],"level":character_level(&ch),"power":ch["power"],"stats":ch["stats"],"root":ch["root"],"dq":ch["dq"],"skills":ch["skills"],"equippedSkills":ch["equippedSkills"],"equipment":ch["equipment"],"jadeProc":ch["jadeProc"],"tuLuyen":{"nt":ch["tuLuyen"]["nt"]},"thanLuc":ch["thanLuc"],"avatar":ch["avatar"],"titles":ch["titles"],"cos":ch["cos"]})
 }
 fn opponents(state: &AppState, db: &PersistentDb, aid: u64, ch: &Value, seed: u32) -> Value {
     let own = fighter(state, ch);
@@ -717,7 +717,10 @@ fn opponents(state: &AppState, db: &PersistentDb, aid: u64, ch: &Value, seed: u3
             f["name"] = json!("");
             f["bot"] = json!(true);
             f.as_object_mut().unwrap().remove("dq");
-            // Public synthetic xc fighters have no copied form loadout.
+            // Synthetic fighters have scaled stats, without a real character's
+            // equipment, item proc cooldowns or public form loadout.
+            f.as_object_mut().unwrap().remove("equipment");
+            f.as_object_mut().unwrap().remove("jadeProc");
             f.as_object_mut().unwrap().remove("tuLuyen");
             f["thanLuc"] = json!(0);
             f["gender"] = json!(if i % 2 == 0 { "nam" } else { "nu" });
@@ -744,6 +747,8 @@ fn info(ch: &Value, now: i64) -> Value {
             o.remove("aid");
             o.remove("skills");
             o.remove("equippedSkills");
+            o.remove("equipment");
+            o.remove("jadeProc");
             o.remove("tuLuyen");
             o.remove("thanLuc");
         }
@@ -1368,7 +1373,7 @@ async fn ready_at(
         .enumerate()
     {
         if let Some(runtime) = pending["live"][i]["runtime"].as_object() {
-            for key in ["thanLuc", "svPhapTuong"] {
+            for key in ["thanLuc", "svPhapTuong", "jadeProc", "svDrainBudget"] {
                 if let Some(value) = runtime.get(key) {
                     snapshot[key] = value.clone();
                 }
@@ -1982,9 +1987,48 @@ mod tests {
         let now = Utc::now().timestamp_millis();
         let mut ch = test_character(&state, "Reconnect");
         ch["map"] = json!("vanKhe");
+        ch["equipment"]["jade"] =
+            json!({"id":"macNgoc_11","uid":"owner-jade","tam":["ho","linh","sat"]});
+        ch["jadeProc"] = json!({"hoThe":now+45_000});
+        ch["svDrainBudget"] = json!({"v":1,"events":[[now,77]]});
+        state.recalculate_character_stats(&mut ch);
+        let mut defender = test_character(&state, "ReconnectDefender");
+        defender["equipment"]["jade"] =
+            json!({"id":"macNgoc_11","uid":"defender-jade","tam":["sat","ho","linh"]});
+        defender["jadeProc"] = json!({"huyetKhe":now+35_000});
+        state.recalculate_character_stats(&mut defender);
+        state
+            .db
+            .write()
+            .await
+            .characters
+            .insert(2, defender.clone());
         state.db.write().await.characters.insert(1, ch);
-        let (room, tx, _, _) = live_fixture(&state, now).await;
+        let (room, tx, _, original) = live_fixture(&state, now).await;
         let battle = room.read().await.arena.clone().unwrap();
+        assert_eq!(battle.attacker["equipment"], original["equipment"]);
+        assert_eq!(battle.foe["equipment"], defender["equipment"]);
+        assert_eq!(battle.attacker["jadeProc"], original["jadeProc"]);
+        assert_eq!(battle.foe["jadeProc"], defender["jadeProc"]);
+        for snapshot in [&battle.attacker, &battle.foe] {
+            for key in ["wallet", "inventory", "mail", "auth_token", "password"] {
+                assert!(snapshot.get(key).is_none(), "private fighter field {key}");
+            }
+        }
+        // The remaining generated opponents have no authoritative item loadout.
+        for generated in original["arena"]["_opps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|opponent| opponent["bot"] == true)
+        {
+            assert!(generated.get("equipment").is_none());
+            assert!(generated.get("jadeProc").is_none());
+        }
+        for opponent in info(&original, now)["opps"].as_array().unwrap() {
+            assert!(opponent.get("equipment").is_none());
+            assert!(opponent.get("jadeProc").is_none());
+        }
         {
             let mut room = room.write().await;
             let owner = room.players.get_mut("owner").unwrap();
@@ -2004,7 +2048,11 @@ mod tests {
             let snapshot = fighter_character_mut(&mut room, "owner").unwrap();
             snapshot["thanLuc"] = json!(23);
             snapshot["svPhapTuong"] = json!({"form":"chuTuoc","until":now+30_000,"next":now+2_000});
-            fighter_character_mut(&mut room, &battle.foe_sid).unwrap()["thanLuc"] = json!(41);
+            snapshot["jadeProc"]["hoThe"] = json!(now + 65_000);
+            let foe_snapshot = fighter_character_mut(&mut room, &battle.foe_sid).unwrap();
+            foe_snapshot["thanLuc"] = json!(41);
+            foe_snapshot["jadeProc"]["huyetKhe"] = json!(now + 55_000);
+            foe_snapshot["svDrainBudget"] = json!({"v":1,"events":[[now,100]]});
         }
         let before = state.db.read().await.characters[&1].clone();
         let blocked = state.data_dir.join("runtime_db.json.tmp");
@@ -2018,6 +2066,19 @@ mod tests {
             reopened.db.read().await.characters[&1]["arena"]["_battle"]["live"][0]["hp"],
             137
         );
+        assert_eq!(
+            reopened.db.read().await.characters[&1]["arena"]["_battle"]["live"][0]["runtime"]
+                ["jadeProc"]["hoThe"],
+            now + 65_000
+        );
+        assert_eq!(
+            reopened.db.read().await.characters[&1]["jadeProc"],
+            original["jadeProc"]
+        );
+        assert_eq!(
+            reopened.db.read().await.characters[&2]["jadeProc"],
+            defender["jadeProc"]
+        );
         {
             let mut room = room.write().await;
             room.arena = None;
@@ -2030,25 +2091,48 @@ mod tests {
             owner.skill_cooldowns.clear();
             room.players.insert("reconnected".into(), owner);
         }
-        ready_at(&state, &room, "reconnected", 1, &tx, now + 10_000).await;
-        let room = room.read().await;
-        let resumed = room.arena.as_ref().unwrap();
+        ready_at(&reopened, &room, "reconnected", 1, &tx, now + 10_000).await;
+        let resumed_room = room.read().await;
+        let resumed = resumed_room.arena.as_ref().unwrap();
         assert_eq!(resumed.starts_at, battle.starts_at);
         assert_eq!(resumed.ends_at, battle.ends_at);
-        assert_eq!(room.players["reconnected"].hp, 137);
-        assert_eq!(room.players["reconnected"].mp, 19);
-        assert_eq!(room.players["reconnected"].x, 10.5);
-        assert!(room.players["reconnected"].effects.contains_key("shield"));
+        assert_eq!(resumed_room.players["reconnected"].hp, 137);
+        assert_eq!(resumed_room.players["reconnected"].mp, 19);
+        assert_eq!(resumed_room.players["reconnected"].x, 10.5);
+        assert!(resumed_room.players["reconnected"]
+            .effects
+            .contains_key("shield"));
         assert_eq!(
-            room.players["reconnected"].skill_cooldowns["held"],
+            resumed_room.players["reconnected"].skill_cooldowns["held"],
             now + 60_000
         );
-        assert_eq!(room.players[&resumed.foe_sid].hp, 211);
+        assert_eq!(resumed_room.players[&resumed.foe_sid].hp, 211);
         assert_eq!(resumed.attacker["thanLuc"], 23);
         assert_eq!(resumed.attacker["svPhapTuong"]["form"], "chuTuoc");
         assert_eq!(resumed.attacker["svPhapTuong"]["until"], now + 30_000);
         assert_eq!(resumed.foe["thanLuc"], 41);
-        assert_eq!(state.db.read().await.characters[&1]["arena"]["used"], 1);
+        assert_eq!(resumed.attacker["equipment"], original["equipment"]);
+        assert_eq!(resumed.foe["equipment"], defender["equipment"]);
+        assert_eq!(resumed.attacker["jadeProc"]["hoThe"], now + 65_000);
+        assert_eq!(resumed.foe["jadeProc"]["huyetKhe"], now + 55_000);
+        assert_eq!(resumed.foe["svDrainBudget"]["events"], json!([[now, 100]]));
+        assert_eq!(
+            reopened.db.read().await.characters[&1]["svDrainBudget"]["events"],
+            json!([[now, 77]])
+        );
+        assert_eq!(reopened.db.read().await.characters[&1]["arena"]["used"], 1);
+        drop(resumed_room);
+        tick(&reopened, &room, battle.ends_at).await;
+        tick(&reopened, &room, battle.ends_at + 1).await;
+        assert!(reopened.db.read().await.characters[&1]["arena"]["_battle"].is_null());
+        assert_eq!(
+            reopened.db.read().await.characters[&1]["jadeProc"],
+            original["jadeProc"]
+        );
+        assert_eq!(
+            reopened.db.read().await.characters[&2]["jadeProc"],
+            defender["jadeProc"]
+        );
     }
 
     #[tokio::test]

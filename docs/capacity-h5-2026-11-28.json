@@ -1,0 +1,3072 @@
+{
+  "ramp": {
+    "version": 1,
+    "startedAt": "2026-11-28T13:02:10.318Z",
+    "options": {
+      "origin": "http://127.0.0.1:3180",
+      "labName": "game2-h5-capacity-current",
+      "stages": [
+        10,
+        25,
+        50,
+        100
+      ],
+      "duration": 60,
+      "warmup": 10,
+      "moveHz": 5,
+      "pingHz": 1,
+      "rooms": 1,
+      "accounts": "/tmp/h5-capacity-accounts-current.json",
+      "out": "/tmp/h5-capacity-optimized-hotspot-ramp.json",
+      "maxRtt": 200,
+      "connectRate": 5,
+      "combat": true,
+      "timeout": 30
+    },
+    "lab": {
+      "id": "5b712693bafc751beb5d81e0c6c16d28e4665a36aabb24a20a0b5f6e86e43b62",
+      "pid": 319107,
+      "image": "sha256:a026aff735540e5492c2ac4a782edd7dffa9b3b816dbda710d63b7a84f2c9b82",
+      "binarySha256": "aa8f2d7e63a0c68efd72b5965c891cccc1260f4621f444e608840975fb489a16",
+      "cpu": 2,
+      "memoryMiB": 1792,
+      "memorySwap": 1879048192
+    },
+    "cgroup": "/sys/fs/cgroup/system.slice/docker-5b712693bafc751beb5d81e0c6c16d28e4665a36aabb24a20a0b5f6e86e43b62.scope",
+    "stages": [
+      {
+        "target": 10,
+        "ready": 10,
+        "seconds": 60.002,
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 2.57,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 16,
+          "examples": []
+        },
+        "packets": 37740,
+        "bytes": 14207686,
+        "patches": 35152,
+        "positionsSent": 2923,
+        "pingsSent": 592,
+        "pongs": 591,
+        "backpressureBytesMax": 129,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 141,
+        "ownCasts": 0,
+        "hpDecreases": 19,
+        "hpIncreases": 0,
+        "autoAcks": 62,
+        "fx": 3820,
+        "examples": [],
+        "rtt": {
+          "count": 591,
+          "mean": 76.32,
+          "p50": 61,
+          "p95": 161,
+          "p99": 198,
+          "max": 236.85,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 2364,
+          "mean": 0.47,
+          "p50": 0,
+          "p95": 2,
+          "p99": 4,
+          "max": 15.34,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 5190,
+          "mean": 115.67,
+          "p50": 110,
+          "p95": 239,
+          "p99": 308,
+          "max": 420.67,
+          "unit": "ms"
+        },
+        "driverCpuCores": 0.04,
+        "packetsPerSecond": 628.98,
+        "receivedMiBPerSecond": 0.226,
+        "positionsPerSecond": 48.71,
+        "overduePings": 0,
+        "activeHitters": 9,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 62.25,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 62,
+          "seconds": 60.002,
+          "meanCpuCores": 0.942,
+          "quotaPercent": 47.1,
+          "throttledPeriods": 0,
+          "periods": 600,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 488.27,
+          "lifetimePeakMemoryMiB": 488.45,
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          }
+        },
+        "verdict": {
+          "pass": true,
+          "reasons": [],
+          "driverLimited": false
+        }
+      },
+      {
+        "target": 25,
+        "ready": 25,
+        "seconds": 60.002,
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 5.27,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 21,
+          "examples": []
+        },
+        "packets": 89122,
+        "bytes": 14964768,
+        "patches": 86723,
+        "positionsSent": 7325,
+        "pingsSent": 1485,
+        "pongs": 676,
+        "backpressureBytesMax": 130,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 47,
+        "ownCasts": 0,
+        "hpDecreases": 21,
+        "hpIncreases": 0,
+        "autoAcks": 23,
+        "fx": 4175,
+        "examples": [],
+        "rtt": {
+          "count": 676,
+          "mean": 23157.15,
+          "p50": 22561,
+          "p95": 37982,
+          "p99": 39634,
+          "max": 39972.93,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 2351,
+          "mean": 0.61,
+          "p50": 0,
+          "p95": 2,
+          "p99": 7,
+          "max": 48.6,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 3867,
+          "mean": 387.92,
+          "p50": 400,
+          "p95": 618,
+          "p99": 700,
+          "max": 909.21,
+          "unit": "ms"
+        },
+        "driverCpuCores": 0.061,
+        "packetsPerSecond": 1485.32,
+        "receivedMiBPerSecond": 0.238,
+        "positionsPerSecond": 122.08,
+        "overduePings": 937,
+        "activeHitters": 6,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 59.31,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 62,
+          "seconds": 60.002,
+          "meanCpuCores": 0.923,
+          "quotaPercent": 46.15,
+          "throttledPeriods": 0,
+          "periods": 600,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 522.05,
+          "lifetimePeakMemoryMiB": 523.81,
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          }
+        },
+        "verdict": {
+          "pass": false,
+          "reasons": [
+            "ping_p95",
+            "missing_or_overdue_pongs"
+          ],
+          "driverLimited": false
+        }
+      }
+    ],
+    "setup": {
+      "accountsCreated": 98,
+      "seconds": 5.49
+    },
+    "notes": [
+      "Real registered/authenticated H5 characters, native welcome/patch/msg protocol; auto-PvE ON plus positional input and ping.",
+      "Event-driven patches have no fixed snapshot rate; ping completion/RTT measures application queue latency.",
+      "A finite local synthetic run does not establish an absolute CCU maximum, real network latency or browser/device FPS.",
+      "Host runs other workloads; 1792 MiB leaves 256 MiB nominal VPS OS allowance, but does not reproduce actual VPS hardware or storage."
+    ],
+    "finishedAt": "2026-11-28T13:04:43.668Z"
+  },
+  "confirmation": {
+    "version": 1,
+    "startedAt": "2026-11-28T13:07:08.465Z",
+    "options": {
+      "origin": "http://127.0.0.1:3180",
+      "labName": "game2-h5-capacity-current",
+      "stages": [
+        10
+      ],
+      "duration": 120,
+      "warmup": 10,
+      "moveHz": 5,
+      "pingHz": 1,
+      "rooms": 1,
+      "accounts": "/tmp/h5-capacity-accounts-current.json",
+      "out": "/tmp/h5-capacity-optimized-hotspot-confirm10.json",
+      "maxRtt": 200,
+      "connectRate": 5,
+      "combat": true,
+      "timeout": 30
+    },
+    "lab": {
+      "id": "5b712693bafc751beb5d81e0c6c16d28e4665a36aabb24a20a0b5f6e86e43b62",
+      "pid": 319107,
+      "image": "sha256:a026aff735540e5492c2ac4a782edd7dffa9b3b816dbda710d63b7a84f2c9b82",
+      "binarySha256": "aa8f2d7e63a0c68efd72b5965c891cccc1260f4621f444e608840975fb489a16",
+      "cpu": 2,
+      "memoryMiB": 1792,
+      "memorySwap": 1879048192
+    },
+    "cgroup": "/sys/fs/cgroup/system.slice/docker-5b712693bafc751beb5d81e0c6c16d28e4665a36aabb24a20a0b5f6e86e43b62.scope",
+    "stages": [
+      {
+        "target": 10,
+        "ready": 10,
+        "seconds": 120.001,
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 2,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 26,
+          "examples": []
+        },
+        "packets": 75259,
+        "bytes": 39240432,
+        "patches": 70840,
+        "positionsSent": 5837,
+        "pingsSent": 1193,
+        "pongs": 1193,
+        "backpressureBytesMax": 130,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 221,
+        "ownCasts": 0,
+        "hpDecreases": 39,
+        "hpIncreases": 0,
+        "autoAcks": 108,
+        "fx": 6320,
+        "examples": [],
+        "rtt": {
+          "count": 1193,
+          "mean": 62.62,
+          "p50": 50,
+          "p95": 180,
+          "p99": 315,
+          "max": 508,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 4768,
+          "mean": 0.28,
+          "p50": 0,
+          "p95": 1,
+          "p99": 2,
+          "max": 12.96,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 12576,
+          "mean": 95.39,
+          "p50": 79,
+          "p95": 224,
+          "p99": 276,
+          "max": 579.47,
+          "unit": "ms"
+        },
+        "driverCpuCores": 0.033,
+        "packetsPerSecond": 627.15,
+        "receivedMiBPerSecond": 0.312,
+        "positionsPerSecond": 48.64,
+        "overduePings": 0,
+        "activeHitters": 10,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 62.5,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 122,
+          "seconds": 120,
+          "meanCpuCores": 0.926,
+          "quotaPercent": 46.28,
+          "throttledPeriods": 0,
+          "periods": 1199,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 604.34,
+          "lifetimePeakMemoryMiB": 606.36,
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          }
+        },
+        "verdict": {
+          "pass": true,
+          "reasons": [],
+          "driverLimited": false
+        }
+      }
+    ],
+    "setup": {
+      "accountsCreated": 0,
+      "seconds": 0
+    },
+    "notes": [
+      "Real registered/authenticated H5 characters, native welcome/patch/msg protocol; auto-PvE ON plus positional input and ping.",
+      "Event-driven patches have no fixed snapshot rate; ping completion/RTT measures application queue latency.",
+      "A finite local synthetic run does not establish an absolute CCU maximum, real network latency or browser/device FPS.",
+      "Host runs other workloads; 1792 MiB leaves 256 MiB nominal VPS OS allowance, but does not reproduce actual VPS hardware or storage."
+    ],
+    "finishedAt": "2026-11-28T13:09:20.469Z"
+  },
+  "fastPositionRamp": {
+    "version": 1,
+    "startedAt": "2026-11-28T13:20:39.593Z",
+    "options": {
+      "origin": "http://127.0.0.1:3180",
+      "labName": "game2-h5-capacity-current",
+      "stages": [
+        10,
+        25,
+        50,
+        100
+      ],
+      "duration": 60,
+      "warmup": 10,
+      "moveHz": 5,
+      "pingHz": 1,
+      "rooms": 1,
+      "accounts": "/tmp/h5-capacity-accounts-current.json",
+      "out": "/tmp/h5-capacity-fastpos-hotspot-ramp.json",
+      "maxRtt": 200,
+      "connectRate": 5,
+      "combat": true,
+      "timeout": 30
+    },
+    "lab": {
+      "id": "5b712693bafc751beb5d81e0c6c16d28e4665a36aabb24a20a0b5f6e86e43b62",
+      "pid": 319107,
+      "image": "sha256:a026aff735540e5492c2ac4a782edd7dffa9b3b816dbda710d63b7a84f2c9b82",
+      "binarySha256": "ba23fe14a6ef36f04e939334548dff2c46e66512ee775beca2591033eddf58b0",
+      "cpu": 2,
+      "memoryMiB": 1792,
+      "memorySwap": 1879048192
+    },
+    "cgroup": "/sys/fs/cgroup/system.slice/docker-5b712693bafc751beb5d81e0c6c16d28e4665a36aabb24a20a0b5f6e86e43b62.scope",
+    "stages": [
+      {
+        "target": 10,
+        "ready": 10,
+        "seconds": 60,
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 8.89,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 26,
+          "examples": []
+        },
+        "packets": 35585,
+        "bytes": 7579373,
+        "patches": 33330,
+        "positionsSent": 2930,
+        "pingsSent": 598,
+        "pongs": 599,
+        "backpressureBytesMax": 129,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 114,
+        "ownCasts": 0,
+        "hpDecreases": 24,
+        "hpIncreases": 0,
+        "autoAcks": 58,
+        "fx": 3580,
+        "examples": [],
+        "rtt": {
+          "count": 599,
+          "mean": 1776.31,
+          "p50": 52,
+          "p95": 8073,
+          "p99": 9844,
+          "max": 10209.98,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 2390,
+          "mean": 0.19,
+          "p50": 0,
+          "p95": 1,
+          "p99": 1,
+          "max": 4.53,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 3792,
+          "mean": 158.95,
+          "p50": 67,
+          "p95": 234,
+          "p99": 1232,
+          "max": 10444.26,
+          "unit": "ms"
+        },
+        "driverCpuCores": 0.025,
+        "packetsPerSecond": 593.08,
+        "receivedMiBPerSecond": 0.12,
+        "positionsPerSecond": 48.83,
+        "overduePings": 0,
+        "activeHitters": 10,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 58.92,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 62,
+          "seconds": 60.001,
+          "meanCpuCores": 0.242,
+          "quotaPercent": 12.08,
+          "throttledPeriods": 0,
+          "periods": 430,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 457.97,
+          "lifetimePeakMemoryMiB": 606.36,
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          }
+        },
+        "resourceError": null,
+        "verdict": {
+          "pass": false,
+          "reasons": [
+            "ping_p95"
+          ],
+          "driverLimited": false
+        }
+      }
+    ],
+    "setup": {
+      "accountsCreated": 0,
+      "seconds": 0
+    },
+    "notes": [
+      "Real registered/authenticated H5 characters, native welcome/patch/msg protocol; auto-PvE ON plus positional input and ping.",
+      "Event-driven patches have no fixed snapshot rate; ping completion/RTT measures application queue latency.",
+      "A finite local synthetic run does not establish an absolute CCU maximum, real network latency or browser/device FPS.",
+      "Host runs other workloads; 1792 MiB leaves 256 MiB nominal VPS OS allowance, but does not reproduce actual VPS hardware or storage."
+    ],
+    "finishedAt": "2026-11-28T13:21:58.493Z"
+  },
+  "finalReceiptCleanupConfirmation": {
+    "version": 2,
+    "workload": "active_auto_pve",
+    "startedAt": "2026-11-28T13:53:04.637Z",
+    "options": {
+      "origin": "http://127.0.0.1:3180",
+      "labName": "game2-h5-capacity-final-owned",
+      "stages": [
+        5,
+        10
+      ],
+      "storedCharacters": 100,
+      "prepareOnly": false,
+      "duration": 120,
+      "warmup": 10,
+      "moveHz": 5,
+      "pingHz": 1,
+      "rooms": 1,
+      "accounts": "/tmp/h5-capacity-accounts-final307.json",
+      "out": "/tmp/h5-capacity-final307-quiet-confirm.json",
+      "maxRtt": 200,
+      "connectRate": 5,
+      "combat": true,
+      "timeout": 30
+    },
+    "lab": {
+      "id": "ec22b58fc4747155aa0e3e67e9eeb42f8a7a6a86cb7f9dc651e8210a5ae8f289",
+      "pid": 782871,
+      "image": "sha256:a026aff735540e5492c2ac4a782edd7dffa9b3b816dbda710d63b7a84f2c9b82",
+      "binaryPath": "/opt/lab/server",
+      "binarySha256": "30765d2dec60ee2e0a354bca154433aea4a8b10b5ba7ee9ff0cf61d83843d084",
+      "mixed": false,
+      "postgresDatabase": "h5_lab",
+      "postgresClusters": 1,
+      "cpu": 2,
+      "memoryMiB": 1792,
+      "memorySwap": 1879048192
+    },
+    "cgroup": "/sys/fs/cgroup/system.slice/docker-ec22b58fc4747155aa0e3e67e9eeb42f8a7a6a86cb7f9dc651e8210a5ae8f289.scope",
+    "stages": [
+      {
+        "target": 5,
+        "ready": 5,
+        "seconds": 120.001,
+        "measuredStartedAt": "2026-11-28T13:53:19.618Z",
+        "measuredFinishedAt": "2026-11-28T13:55:19.618Z",
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 1,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 11,
+          "examples": []
+        },
+        "packets": 26897,
+        "bytes": 20594010,
+        "patches": 24609,
+        "positionsSent": 2925,
+        "pingsSent": 598,
+        "pongs": 598,
+        "maxPendingPingAgeMs": 91.38208999999915,
+        "backpressureBytesMax": 130,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 205,
+        "ownCasts": 0,
+        "hpDecreases": 19,
+        "hpIncreases": 0,
+        "autoAcks": 92,
+        "fx": 2710,
+        "examples": [],
+        "rtt": {
+          "count": 598,
+          "mean": 8.56,
+          "p50": 1,
+          "p95": 43,
+          "p99": 53,
+          "max": 91.38,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 4779,
+          "mean": 0.19,
+          "p50": 0,
+          "p95": 1,
+          "p99": 1,
+          "max": 11.44,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 10097,
+          "mean": 59.41,
+          "p50": 73,
+          "p95": 87,
+          "p99": 163,
+          "max": 320.97,
+          "unit": "ms"
+        },
+        "clientPings": [
+          {
+            "client": 0,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 91.35360399998899,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 1,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 54.697515000007115,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 2,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 52.53451800000039,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 3,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 51.17417800000112,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 4,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 91.38208999999915,
+            "completionFractionWithOneInFlight": 1
+          }
+        ],
+        "pingCoverageClients": 5,
+        "minClientPongs": 119,
+        "driverCpuCores": 0.018,
+        "packetsPerSecond": 224.14,
+        "receivedMiBPerSecond": 0.164,
+        "positionsPerSecond": 24.37,
+        "overduePings": 0,
+        "activeHitters": 5,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 44.77,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 121,
+          "seconds": 120,
+          "maxSampleGapSeconds": 1.001,
+          "meanCpuCores": 0.382,
+          "quotaPercent": 19.1,
+          "throttledPeriods": 0,
+          "periods": 1200,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 556.34,
+          "lifetimePeakMemoryMiB": 557.2,
+          "memoryEventsTotal": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "ioPressure": {
+            "host": {
+              "startedAt": "2026-11-28T13:53:19.618Z",
+              "finishedAt": "2026-11-28T13:55:19.618Z",
+              "before": {
+                "some": {
+                  "avg10": 1.6,
+                  "avg60": 2.3,
+                  "avg300": 3.83,
+                  "total": 4295863089
+                },
+                "full": {
+                  "avg10": 1.3,
+                  "avg60": 1.63,
+                  "avg300": 2.03,
+                  "total": 2410932255
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 1.66,
+                  "avg60": 1.59,
+                  "avg300": 3.01,
+                  "total": 4298235349
+                },
+                "full": {
+                  "avg10": 1.18,
+                  "avg60": 1.14,
+                  "avg300": 1.69,
+                  "total": 2412792193
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 1.76,
+                "full": 1.3
+              },
+              "stalledPercent": {
+                "some": 1.977,
+                "full": 1.55
+              }
+            },
+            "lab": {
+              "startedAt": "2026-11-28T13:53:19.618Z",
+              "finishedAt": "2026-11-28T13:55:19.618Z",
+              "before": {
+                "some": {
+                  "avg10": 0.04,
+                  "avg60": 0.02,
+                  "avg300": 0,
+                  "total": 89665
+                },
+                "full": {
+                  "avg10": 0.04,
+                  "avg60": 0.02,
+                  "avg300": 0,
+                  "total": 89457
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 0,
+                  "avg60": 0,
+                  "avg300": 0,
+                  "total": 383655
+                },
+                "full": {
+                  "avg10": 0,
+                  "avg60": 0,
+                  "avg300": 0,
+                  "total": 382608
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 0.18,
+                "full": 0.18
+              },
+              "stalledPercent": {
+                "some": 0.245,
+                "full": 0.244
+              }
+            }
+          }
+        },
+        "aliveClients": 5,
+        "movingClients": 5,
+        "minClientPositionsPerSecond": 4.87,
+        "minClientOwnHits": 38,
+        "resourceError": null,
+        "verdict": {
+          "pass": true,
+          "reasons": [],
+          "driverLimited": false
+        }
+      },
+      {
+        "target": 10,
+        "ready": 10,
+        "seconds": 120.001,
+        "measuredStartedAt": "2026-11-28T13:55:30.617Z",
+        "measuredFinishedAt": "2026-11-28T13:57:30.618Z",
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 1,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 15,
+          "examples": []
+        },
+        "packets": 81215,
+        "bytes": 70430180,
+        "patches": 77370,
+        "positionsSent": 5850,
+        "pingsSent": 1192,
+        "pongs": 1192,
+        "maxPendingPingAgeMs": 745.6452419999987,
+        "backpressureBytesMax": 130,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 204,
+        "ownCasts": 0,
+        "hpDecreases": 6,
+        "hpIncreases": 0,
+        "autoAcks": 100,
+        "fx": 5200,
+        "examples": [],
+        "rtt": {
+          "count": 1192,
+          "mean": 17.91,
+          "p50": 5,
+          "p95": 53,
+          "p99": 190,
+          "max": 745.65,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 4767,
+          "mean": 0.26,
+          "p50": 0,
+          "p95": 1,
+          "p99": 2,
+          "max": 20.01,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 19350,
+          "mean": 62.02,
+          "p50": 69,
+          "p95": 98,
+          "p99": 210,
+          "max": 792.87,
+          "unit": "ms"
+        },
+        "clientPings": [
+          {
+            "client": 0,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 745.6452419999987,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 1,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 470.09324200000265,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 2,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 294.5345030000026,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 3,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 129,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 4,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 745.4087500000023,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 5,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 205.91814500000328,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 6,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 182.81176199999754,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 7,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 571.2804269999906,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 8,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 369.9262480000034,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 9,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 190.426529999997,
+            "completionFractionWithOneInFlight": 1
+          }
+        ],
+        "pingCoverageClients": 10,
+        "minClientPongs": 119,
+        "driverCpuCores": 0.029,
+        "packetsPerSecond": 676.79,
+        "receivedMiBPerSecond": 0.56,
+        "positionsPerSecond": 48.75,
+        "overduePings": 0,
+        "activeHitters": 10,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 67.42,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 122,
+          "seconds": 120.001,
+          "maxSampleGapSeconds": 1.012,
+          "meanCpuCores": 0.469,
+          "quotaPercent": 23.47,
+          "throttledPeriods": 0,
+          "periods": 1193,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 596.98,
+          "lifetimePeakMemoryMiB": 597.34,
+          "memoryEventsTotal": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "ioPressure": {
+            "host": {
+              "startedAt": "2026-11-28T13:55:30.617Z",
+              "finishedAt": "2026-11-28T13:57:30.618Z",
+              "before": {
+                "some": {
+                  "avg10": 1.77,
+                  "avg60": 1.62,
+                  "avg300": 2.97,
+                  "total": 4298477422
+                },
+                "full": {
+                  "avg10": 1.33,
+                  "avg60": 1.18,
+                  "avg300": 1.68,
+                  "total": 2412982448
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 1.37,
+                  "avg60": 2.28,
+                  "avg300": 2.96,
+                  "total": 4302820739
+                },
+                "full": {
+                  "avg10": 1.04,
+                  "avg60": 1.44,
+                  "avg300": 1.71,
+                  "total": 2415874856
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 12.74,
+                "full": 7.49
+              },
+              "stalledPercent": {
+                "some": 3.619,
+                "full": 2.41
+              }
+            },
+            "lab": {
+              "startedAt": "2026-11-28T13:55:30.617Z",
+              "finishedAt": "2026-11-28T13:57:30.618Z",
+              "before": {
+                "some": {
+                  "avg10": 0,
+                  "avg60": 0,
+                  "avg300": 0,
+                  "total": 417147
+                },
+                "full": {
+                  "avg10": 0,
+                  "avg60": 0,
+                  "avg300": 0,
+                  "total": 416054
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 0.13,
+                  "avg60": 0.5,
+                  "avg300": 0.29,
+                  "total": 2160865
+                },
+                "full": {
+                  "avg10": 0.13,
+                  "avg60": 0.49,
+                  "avg300": 0.28,
+                  "total": 2155409
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 5.17,
+                "full": 5.17
+              },
+              "stalledPercent": {
+                "some": 1.453,
+                "full": 1.449
+              }
+            }
+          }
+        },
+        "aliveClients": 10,
+        "movingClients": 10,
+        "minClientPositionsPerSecond": 4.87,
+        "minClientOwnHits": 10,
+        "resourceError": null,
+        "verdict": {
+          "pass": true,
+          "reasons": [],
+          "driverLimited": false
+        }
+      }
+    ],
+    "setup": {
+      "accountsCreated": 100,
+      "seconds": 3.91,
+      "cachedAccounts": 100,
+      "storedCharacters": 100
+    },
+    "notes": [
+      "Real registered/authenticated H5 characters, native welcome/patch/msg protocol; auto-PvE ON plus positional input and ping.",
+      "Event-driven patches have no fixed snapshot rate; ping completion/RTT measures application queue latency.",
+      "Version 2 binds pongs to their sending stage, requires per-client completion, latches recovered overdue pings, samples host/lab I/O PSI and checks resource coverage plus lifetime OOM through cleanup.",
+      "A finite local synthetic run does not establish an absolute CCU maximum, real network latency or browser/device FPS.",
+      "Host runs other workloads; 1792 MiB leaves 256 MiB nominal VPS OS allowance, but does not reproduce actual VPS hardware or storage."
+    ],
+    "finishedAt": "2026-11-28T13:57:30.621Z",
+    "cleanupMemoryEvents": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0,
+      "sock_throttled": 0
+    }
+  },
+  "finalReceiptCleanupUpperRamp": {
+    "version": 2,
+    "workload": "active_auto_pve",
+    "startedAt": "2026-11-28T13:58:16.291Z",
+    "options": {
+      "origin": "http://127.0.0.1:3180",
+      "labName": "game2-h5-capacity-final-owned",
+      "stages": [
+        25,
+        50,
+        100
+      ],
+      "storedCharacters": 100,
+      "prepareOnly": false,
+      "duration": 60,
+      "warmup": 10,
+      "moveHz": 5,
+      "pingHz": 1,
+      "rooms": 1,
+      "accounts": "/tmp/h5-capacity-accounts-final307.json",
+      "out": "/tmp/h5-capacity-final307-upper-ramp.json",
+      "maxRtt": 200,
+      "connectRate": 5,
+      "combat": true,
+      "timeout": 30
+    },
+    "lab": {
+      "id": "ec22b58fc4747155aa0e3e67e9eeb42f8a7a6a86cb7f9dc651e8210a5ae8f289",
+      "pid": 782871,
+      "image": "sha256:a026aff735540e5492c2ac4a782edd7dffa9b3b816dbda710d63b7a84f2c9b82",
+      "binaryPath": "/opt/lab/server",
+      "binarySha256": "30765d2dec60ee2e0a354bca154433aea4a8b10b5ba7ee9ff0cf61d83843d084",
+      "mixed": false,
+      "postgresDatabase": "h5_lab",
+      "postgresClusters": 1,
+      "cpu": 2,
+      "memoryMiB": 1792,
+      "memorySwap": 1879048192
+    },
+    "cgroup": "/sys/fs/cgroup/system.slice/docker-ec22b58fc4747155aa0e3e67e9eeb42f8a7a6a86cb7f9dc651e8210a5ae8f289.scope",
+    "stages": [
+      {
+        "target": 25,
+        "ready": 25,
+        "seconds": 60.002,
+        "measuredStartedAt": "2026-11-28T13:58:31.368Z",
+        "measuredFinishedAt": "2026-11-28T13:59:31.369Z",
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 4.99,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 37,
+          "examples": []
+        },
+        "packets": 210589,
+        "bytes": 194358075,
+        "patches": 205682,
+        "positionsSent": 7325,
+        "pingsSent": 1495,
+        "pongs": 1495,
+        "maxPendingPingAgeMs": 172.66370800000004,
+        "backpressureBytesMax": 130,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 112,
+        "ownCasts": 0,
+        "hpDecreases": 12,
+        "hpIncreases": 0,
+        "autoAcks": 54,
+        "fx": 7600,
+        "examples": [],
+        "rtt": {
+          "count": 1495,
+          "mean": 20.48,
+          "p50": 9,
+          "p95": 82,
+          "p99": 145,
+          "max": 172.66,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 2388,
+          "mean": 0.23,
+          "p50": 0,
+          "p95": 1,
+          "p99": 1,
+          "max": 3.71,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 22752,
+          "mean": 65.91,
+          "p50": 62,
+          "p95": 174,
+          "p99": 220,
+          "max": 279.2,
+          "unit": "ms"
+        },
+        "clientPings": [
+          {
+            "client": 0,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 158.65306899999268,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 1,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 160.80440600000293,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 2,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 128.773884000002,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 3,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 169.93486499999926,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 4,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 123.69305699999677,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 5,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 172.30726800000411,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 6,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 128.36902399999963,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 7,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 172.66370800000004,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 8,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 123.93568700000469,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 9,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 154.0394840000008,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 10,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 124.3739990000031,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 11,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 135.63664000000426,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 12,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 129.11809999999969,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 13,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 155.52551900000253,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 14,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 124.7865959999981,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 15,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 135.7209040000016,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 16,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 71.84318000000349,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 17,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 155.67182999999204,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 18,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 124.13947599999665,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 19,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 135.80800100000488,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 20,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 121.18869599999744,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 21,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 124.26985599999898,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 22,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 104.5473420000053,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 23,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 146.15584300000046,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 24,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 124.56053499999689,
+            "completionFractionWithOneInFlight": 1
+          }
+        ],
+        "pingCoverageClients": 25,
+        "minClientPongs": 59,
+        "driverCpuCores": 0.091,
+        "packetsPerSecond": 3509.72,
+        "receivedMiBPerSecond": 3.089,
+        "positionsPerSecond": 122.08,
+        "overduePings": 0,
+        "activeHitters": 25,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 140.23,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 62,
+          "seconds": 60.001,
+          "maxSampleGapSeconds": 1.003,
+          "meanCpuCores": 0.653,
+          "quotaPercent": 32.65,
+          "throttledPeriods": 0,
+          "periods": 600,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 776.47,
+          "lifetimePeakMemoryMiB": 777.41,
+          "memoryEventsTotal": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "ioPressure": {
+            "host": {
+              "startedAt": "2026-11-28T13:58:31.368Z",
+              "finishedAt": "2026-11-28T13:59:31.369Z",
+              "before": {
+                "some": {
+                  "avg10": 1.89,
+                  "avg60": 2.36,
+                  "avg300": 2.84,
+                  "total": 4304605398
+                },
+                "full": {
+                  "avg10": 1.56,
+                  "avg60": 1.75,
+                  "avg300": 1.74,
+                  "total": 2417368443
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 3.04,
+                  "avg60": 3.73,
+                  "avg300": 3.17,
+                  "total": 4307748878
+                },
+                "full": {
+                  "avg10": 1.9,
+                  "avg60": 2.31,
+                  "avg300": 1.92,
+                  "total": 2419413593
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 12.25,
+                "full": 6.78
+              },
+              "stalledPercent": {
+                "some": 5.239,
+                "full": 3.409
+              }
+            },
+            "lab": {
+              "startedAt": "2026-11-28T13:58:31.368Z",
+              "finishedAt": "2026-11-28T13:59:31.369Z",
+              "before": {
+                "some": {
+                  "avg10": 0.78,
+                  "avg60": 0.94,
+                  "avg300": 0.44,
+                  "total": 2949297
+                },
+                "full": {
+                  "avg10": 0.78,
+                  "avg60": 0.94,
+                  "avg300": 0.43,
+                  "total": 2943736
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 0,
+                  "avg60": 0.34,
+                  "avg300": 0.35,
+                  "total": 3201259
+                },
+                "full": {
+                  "avg10": 0,
+                  "avg60": 0.34,
+                  "avg300": 0.34,
+                  "total": 3195297
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 0.78,
+                "full": 0.78
+              },
+              "stalledPercent": {
+                "some": 0.42,
+                "full": 0.419
+              }
+            }
+          }
+        },
+        "aliveClients": 25,
+        "movingClients": 25,
+        "minClientPositionsPerSecond": 4.88,
+        "minClientOwnHits": 1,
+        "resourceError": null,
+        "verdict": {
+          "pass": true,
+          "reasons": [],
+          "driverLimited": false
+        }
+      },
+      {
+        "target": 50,
+        "ready": 50,
+        "seconds": 60.001,
+        "measuredStartedAt": "2026-11-28T13:59:46.364Z",
+        "measuredFinishedAt": "2026-11-28T14:00:46.365Z",
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 4.99,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 39,
+          "examples": []
+        },
+        "packets": 772400,
+        "bytes": 558478953,
+        "patches": 763659,
+        "positionsSent": 14597,
+        "pingsSent": 2959,
+        "pongs": 2958,
+        "maxPendingPingAgeMs": 1638.3169720000005,
+        "backpressureBytesMax": 131,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 100,
+        "ownCasts": 0,
+        "hpDecreases": 10,
+        "hpIncreases": 0,
+        "autoAcks": 47,
+        "fx": 13450,
+        "examples": [],
+        "rtt": {
+          "count": 2958,
+          "mean": 207.18,
+          "p50": 43,
+          "p95": 1224,
+          "p99": 1374,
+          "max": 1638.32,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 2364,
+          "mean": 0.5,
+          "p50": 0,
+          "p95": 2,
+          "p99": 7,
+          "max": 13.38,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 36248,
+          "mean": 82.82,
+          "p50": 66,
+          "p95": 201,
+          "p99": 297,
+          "max": 1434.81,
+          "unit": "ms"
+        },
+        "clientPings": [
+          {
+            "client": 0,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1387.8024360000272,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 1,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1465.0224589999998,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 2,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1304.3824410000234,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 3,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1358.6758189999964,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 4,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1375.7507880000048,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 5,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1506.6321439999738,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 6,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1347.1914260000049,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 7,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1357.9774460000044,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 8,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1374.611190000025,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 9,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1546.8235989999957,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 10,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1391.9213170000003,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 11,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1539.758417999983,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 12,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1346.9780869999959,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 13,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1358.7420489999931,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 14,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1374.4492080000055,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 15,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1506.8161969999783,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 16,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1316.9557950000162,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 17,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1367.7222400000028,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 18,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1375.6533440000203,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 19,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1521.1027969999996,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 20,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1433.4320980000193,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 21,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1495.581989999977,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 22,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1348.0134600000165,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 23,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1358.791853999981,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 24,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1384.7026750000077,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 25,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1449.7497119999898,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 26,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1315.847099000006,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 27,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1360.0138689999876,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 28,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1330.3914020000084,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 29,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1460.4907140000141,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 30,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1435.3971909999964,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 31,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1308.404955999984,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 32,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1341.5754509999824,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 33,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1359.9083650000102,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 34,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1398.2355579999858,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 35,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1302.154330999998,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 36,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1638.3169720000005,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 37,
+            "sent": 60,
+            "pongs": 60,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1389.7257620000164,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 38,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1399.4196289999818,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 39,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1310.0012779999815,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 40,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1397.9624679999833,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 41,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1313.257974999986,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 42,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1336.6729259999993,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 43,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1440.3164589999942,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 44,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1435.332246999984,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 45,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1281.7053019999876,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 46,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1336.0147100000177,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 47,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1371.1129329999967,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 48,
+            "sent": 60,
+            "pongs": 59,
+            "pending": 1,
+            "oldestPendingMs": 36.48860300000524,
+            "maxPendingAgeMs": 1450.64871400001,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 49,
+            "sent": 59,
+            "pongs": 59,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 1469.601840999996,
+            "completionFractionWithOneInFlight": 1
+          }
+        ],
+        "pingCoverageClients": 50,
+        "minClientPongs": 59,
+        "driverCpuCores": 0.261,
+        "packetsPerSecond": 12873.07,
+        "receivedMiBPerSecond": 8.877,
+        "positionsPerSecond": 243.28,
+        "overduePings": 0,
+        "activeHitters": 30,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 257.36,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 62,
+          "seconds": 60.001,
+          "maxSampleGapSeconds": 1.02,
+          "meanCpuCores": 0.875,
+          "quotaPercent": 43.76,
+          "throttledPeriods": 0,
+          "periods": 600,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 1084.41,
+          "lifetimePeakMemoryMiB": 1086.31,
+          "memoryEventsTotal": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "ioPressure": {
+            "host": {
+              "startedAt": "2026-11-28T13:59:46.364Z",
+              "finishedAt": "2026-11-28T14:00:46.365Z",
+              "before": {
+                "some": {
+                  "avg10": 2.2,
+                  "avg60": 3.34,
+                  "avg300": 3.11,
+                  "total": 4308075320
+                },
+                "full": {
+                  "avg10": 1.22,
+                  "avg60": 2.04,
+                  "avg300": 1.87,
+                  "total": 2419671060
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 4.88,
+                  "avg60": 3.46,
+                  "avg300": 3.12,
+                  "total": 4310218540
+                },
+                "full": {
+                  "avg10": 2.92,
+                  "avg60": 2.18,
+                  "avg300": 1.91,
+                  "total": 2421212852
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 5.36,
+                "full": 3.43
+              },
+              "stalledPercent": {
+                "some": 3.572,
+                "full": 2.57
+              }
+            },
+            "lab": {
+              "startedAt": "2026-11-28T13:59:46.364Z",
+              "finishedAt": "2026-11-28T14:00:46.365Z",
+              "before": {
+                "some": {
+                  "avg10": 0,
+                  "avg60": 0.26,
+                  "avg300": 0.33,
+                  "total": 3291629
+                },
+                "full": {
+                  "avg10": 0,
+                  "avg60": 0.25,
+                  "avg300": 0.33,
+                  "total": 3285558
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 3.89,
+                  "avg60": 1.66,
+                  "avg300": 0.66,
+                  "total": 4851741
+                },
+                "full": {
+                  "avg10": 3.79,
+                  "avg60": 1.63,
+                  "avg300": 0.65,
+                  "total": 4828245
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 4.88,
+                "full": 4.73
+              },
+              "stalledPercent": {
+                "some": 2.6,
+                "full": 2.571
+              }
+            }
+          }
+        },
+        "aliveClients": 50,
+        "movingClients": 50,
+        "minClientPositionsPerSecond": 4.85,
+        "minClientOwnHits": 0,
+        "resourceError": null,
+        "verdict": {
+          "pass": false,
+          "reasons": [
+            "ping_p95"
+          ],
+          "driverLimited": false
+        }
+      }
+    ],
+    "setup": {
+      "accountsCreated": 0,
+      "seconds": 0,
+      "cachedAccounts": 100,
+      "storedCharacters": 100
+    },
+    "notes": [
+      "Real registered/authenticated H5 characters, native welcome/patch/msg protocol; auto-PvE ON plus positional input and ping.",
+      "Event-driven patches have no fixed snapshot rate; ping completion/RTT measures application queue latency.",
+      "Version 2 binds pongs to their sending stage, requires per-client completion, latches recovered overdue pings, samples host/lab I/O PSI and checks resource coverage plus lifetime OOM through cleanup.",
+      "A finite local synthetic run does not establish an absolute CCU maximum, real network latency or browser/device FPS.",
+      "Host runs other workloads; 1792 MiB leaves 256 MiB nominal VPS OS allowance, but does not reproduce actual VPS hardware or storage."
+    ],
+    "finishedAt": "2026-11-28T14:00:46.371Z",
+    "cleanupMemoryEvents": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0,
+      "sock_throttled": 0
+    }
+  },
+  "finalReceiptCleanupConfirmation25": {
+    "version": 2,
+    "workload": "active_auto_pve",
+    "startedAt": "2026-11-28T14:04:19.659Z",
+    "options": {
+      "origin": "http://127.0.0.1:3180",
+      "labName": "game2-h5-capacity-final-owned",
+      "stages": [
+        25
+      ],
+      "storedCharacters": 100,
+      "prepareOnly": false,
+      "duration": 120,
+      "warmup": 10,
+      "moveHz": 5,
+      "pingHz": 1,
+      "rooms": 1,
+      "accounts": "/tmp/h5-capacity-accounts-final307.json",
+      "out": "/tmp/h5-capacity-final307-confirm25.json",
+      "maxRtt": 200,
+      "connectRate": 5,
+      "combat": true,
+      "timeout": 30
+    },
+    "lab": {
+      "id": "ec22b58fc4747155aa0e3e67e9eeb42f8a7a6a86cb7f9dc651e8210a5ae8f289",
+      "pid": 782871,
+      "image": "sha256:a026aff735540e5492c2ac4a782edd7dffa9b3b816dbda710d63b7a84f2c9b82",
+      "binaryPath": "/opt/lab/server",
+      "binarySha256": "30765d2dec60ee2e0a354bca154433aea4a8b10b5ba7ee9ff0cf61d83843d084",
+      "mixed": false,
+      "postgresDatabase": "h5_lab",
+      "postgresClusters": 1,
+      "cpu": 2,
+      "memoryMiB": 1792,
+      "memorySwap": 1879048192
+    },
+    "cgroup": "/sys/fs/cgroup/system.slice/docker-ec22b58fc4747155aa0e3e67e9eeb42f8a7a6a86cb7f9dc651e8210a5ae8f289.scope",
+    "stages": [
+      {
+        "target": 25,
+        "ready": 25,
+        "seconds": 120,
+        "measuredStartedAt": "2026-11-28T14:04:34.740Z",
+        "measuredFinishedAt": "2026-11-28T14:06:34.740Z",
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 4.99,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 46,
+          "examples": []
+        },
+        "packets": 405609,
+        "bytes": 124402736,
+        "patches": 393425,
+        "positionsSent": 14604,
+        "pingsSent": 2990,
+        "pongs": 2990,
+        "maxPendingPingAgeMs": 162.16917100000137,
+        "backpressureBytesMax": 131,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 322,
+        "ownCasts": 0,
+        "hpDecreases": 11,
+        "hpIncreases": 0,
+        "autoAcks": 149,
+        "fx": 20375,
+        "examples": [],
+        "rtt": {
+          "count": 2990,
+          "mean": 16.51,
+          "p50": 5,
+          "p95": 61,
+          "p99": 90,
+          "max": 162.17,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 4776,
+          "mean": 0.22,
+          "p50": 0,
+          "p95": 1,
+          "p99": 1,
+          "max": 12.87,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 22125,
+          "mean": 135.69,
+          "p50": 151,
+          "p95": 242,
+          "p99": 268,
+          "max": 381.95,
+          "unit": "ms"
+        },
+        "clientPings": [
+          {
+            "client": 0,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 81.92094199999701,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 1,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 103.96008400000574,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 2,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 84.28721499999665,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 3,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 137.34537000001,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 4,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 142.12908900000184,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 5,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 103.72853300000133,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 6,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 80.34417700000631,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 7,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 90.10410399999819,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 8,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 141.83268500000122,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 9,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 102.63739499999792,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 10,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 102.02354800000103,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 11,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 102.79933100000198,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 12,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 87.51091500000621,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 13,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 122.26959100000022,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 14,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 79.05341999999655,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 15,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 100.93220499999006,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 16,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 162.16917100000137,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 17,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 90.17971099999704,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 18,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 101.8317590000006,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 19,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 102.8759859999991,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 20,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 95.38910400000168,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 21,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 107.20995699999912,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 22,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 94.31449399999838,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 23,
+            "sent": 119,
+            "pongs": 119,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 137.1057839999994,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 24,
+            "sent": 120,
+            "pongs": 120,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 150.1182970000009,
+            "completionFractionWithOneInFlight": 1
+          }
+        ],
+        "pingCoverageClients": 25,
+        "minClientPongs": 119,
+        "driverCpuCores": 0.08,
+        "packetsPerSecond": 3380.06,
+        "receivedMiBPerSecond": 0.989,
+        "positionsPerSecond": 121.7,
+        "overduePings": 0,
+        "activeHitters": 25,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 135.06,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 122,
+          "seconds": 120,
+          "maxSampleGapSeconds": 1.022,
+          "meanCpuCores": 0.547,
+          "quotaPercent": 27.35,
+          "throttledPeriods": 0,
+          "periods": 1200,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 721.32,
+          "lifetimePeakMemoryMiB": 1086.31,
+          "memoryEventsTotal": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "ioPressure": {
+            "host": {
+              "startedAt": "2026-11-28T14:04:34.740Z",
+              "finishedAt": "2026-11-28T14:06:34.740Z",
+              "before": {
+                "some": {
+                  "avg10": 3.04,
+                  "avg60": 6.68,
+                  "avg300": 8.24,
+                  "total": 4344478319
+                },
+                "full": {
+                  "avg10": 2.44,
+                  "avg60": 4.98,
+                  "avg300": 5.94,
+                  "total": 2446928496
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 1.83,
+                  "avg60": 2.56,
+                  "avg300": 6.12,
+                  "total": 4347488812
+                },
+                "full": {
+                  "avg10": 1.27,
+                  "avg60": 1.82,
+                  "avg300": 4.38,
+                  "total": 2449221106
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 3.04,
+                "full": 2.44
+              },
+              "stalledPercent": {
+                "some": 2.509,
+                "full": 1.911
+              }
+            },
+            "lab": {
+              "startedAt": "2026-11-28T14:04:34.740Z",
+              "finishedAt": "2026-11-28T14:06:34.740Z",
+              "before": {
+                "some": {
+                  "avg10": 0.69,
+                  "avg60": 0.69,
+                  "avg300": 1.44,
+                  "total": 11372706
+                },
+                "full": {
+                  "avg10": 0.69,
+                  "avg60": 0.69,
+                  "avg300": 1.43,
+                  "total": 11346686
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 0.37,
+                  "avg60": 0.5,
+                  "avg300": 1.14,
+                  "total": 12739957
+                },
+                "full": {
+                  "avg10": 0.37,
+                  "avg60": 0.5,
+                  "avg300": 1.13,
+                  "total": 12707930
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 1.6,
+                "full": 1.6
+              },
+              "stalledPercent": {
+                "some": 1.139,
+                "full": 1.134
+              }
+            }
+          }
+        },
+        "aliveClients": 25,
+        "movingClients": 25,
+        "minClientPositionsPerSecond": 4.87,
+        "minClientOwnHits": 6,
+        "resourceError": null,
+        "verdict": {
+          "pass": true,
+          "reasons": [],
+          "driverLimited": false
+        }
+      }
+    ],
+    "setup": {
+      "accountsCreated": 0,
+      "seconds": 0,
+      "cachedAccounts": 100,
+      "storedCharacters": 100
+    },
+    "notes": [
+      "Real registered/authenticated H5 characters, native welcome/patch/msg protocol; auto-PvE ON plus positional input and ping.",
+      "Event-driven patches have no fixed snapshot rate; ping completion/RTT measures application queue latency.",
+      "Version 2 binds pongs to their sending stage, requires per-client completion, latches recovered overdue pings, samples host/lab I/O PSI and checks resource coverage plus lifetime OOM through cleanup.",
+      "A finite local synthetic run does not establish an absolute CCU maximum, real network latency or browser/device FPS.",
+      "Host runs other workloads; 1792 MiB leaves 256 MiB nominal VPS OS allowance, but does not reproduce actual VPS hardware or storage."
+    ],
+    "finishedAt": "2026-11-28T14:06:34.743Z",
+    "cleanupMemoryEvents": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0,
+      "sock_throttled": 0
+    }
+  },
+  "finalReceiptCleanupMixed": {
+    "version": 2,
+    "workload": "active_auto_pve",
+    "startedAt": "2026-11-28T14:08:51.985Z",
+    "options": {
+      "origin": "http://127.0.0.1:3188",
+      "labName": "game2-h5-capacity-mixed-owned",
+      "stages": [
+        5
+      ],
+      "storedCharacters": 100,
+      "prepareOnly": false,
+      "duration": 180,
+      "warmup": 10,
+      "moveHz": 5,
+      "pingHz": 1,
+      "rooms": 1,
+      "accounts": "/tmp/h5-capacity-accounts-mixed307.json",
+      "out": "/tmp/h5-capacity-final307-mixed-h5.json",
+      "maxRtt": 200,
+      "connectRate": 5,
+      "combat": true,
+      "timeout": 30
+    },
+    "lab": {
+      "id": "3fe0d98c2ae191da45b99cb56f07e987ed8eafe482336a668e22a23c67d6ae36",
+      "pid": 911361,
+      "image": "sha256:a026aff735540e5492c2ac4a782edd7dffa9b3b816dbda710d63b7a84f2c9b82",
+      "binaryPath": "/opt/lab/server",
+      "binarySha256": "30765d2dec60ee2e0a354bca154433aea4a8b10b5ba7ee9ff0cf61d83843d084",
+      "mixed": true,
+      "postgresDatabase": "h5_lab",
+      "postgresClusters": 1,
+      "pixelBinarySha256": "4bdc544474776ac4025c15fa1ced1879599b1010a4f447be9edbf9f418073349",
+      "cpu": 2,
+      "memoryMiB": 1792,
+      "memorySwap": 1879048192
+    },
+    "cgroup": "/sys/fs/cgroup/system.slice/docker-3fe0d98c2ae191da45b99cb56f07e987ed8eafe482336a668e22a23c67d6ae36.scope",
+    "stages": [
+      {
+        "target": 5,
+        "ready": 5,
+        "seconds": 180.001,
+        "measuredStartedAt": "2026-11-28T14:09:03.059Z",
+        "measuredFinishedAt": "2026-11-28T14:12:03.060Z",
+        "admissionErrors": [],
+        "ramp": {
+          "seconds": 1,
+          "errors": 0,
+          "drops": 0,
+          "autoAcks": 9,
+          "examples": []
+        },
+        "packets": 39865,
+        "bytes": 29363802,
+        "patches": 36450,
+        "positionsSent": 4389,
+        "pingsSent": 897,
+        "pongs": 897,
+        "maxPendingPingAgeMs": 62.91906100000051,
+        "backpressureBytesMax": 130,
+        "errors": 0,
+        "parseErrors": 0,
+        "drops": 0,
+        "corrections": 0,
+        "ownHits": 302,
+        "ownCasts": 0,
+        "hpDecreases": 32,
+        "hpIncreases": 0,
+        "autoAcks": 144,
+        "fx": 4060,
+        "examples": [],
+        "rtt": {
+          "count": 897,
+          "mean": 9.04,
+          "p50": 1,
+          "p95": 43,
+          "p99": 51,
+          "max": 62.92,
+          "unit": "ms"
+        },
+        "loop": {
+          "count": 7169,
+          "mean": 0.19,
+          "p50": 0,
+          "p95": 1,
+          "p99": 1,
+          "max": 12.77,
+          "unit": "ms"
+        },
+        "selfGap": {
+          "count": 14490,
+          "mean": 62.11,
+          "p50": 73,
+          "p95": 103,
+          "p99": 204,
+          "max": 270.1,
+          "unit": "ms"
+        },
+        "clientPings": [
+          {
+            "client": 0,
+            "sent": 180,
+            "pongs": 180,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 57.90015799998946,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 1,
+            "sent": 179,
+            "pongs": 179,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 53.7957630000019,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 2,
+            "sent": 179,
+            "pongs": 179,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 62.91906100000051,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 3,
+            "sent": 179,
+            "pongs": 179,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 59.77816200000234,
+            "completionFractionWithOneInFlight": 1
+          },
+          {
+            "client": 4,
+            "sent": 180,
+            "pongs": 180,
+            "pending": 0,
+            "oldestPendingMs": 0,
+            "maxPendingAgeMs": 55.54659499999252,
+            "completionFractionWithOneInFlight": 1
+          }
+        ],
+        "pingCoverageClients": 5,
+        "minClientPongs": 179,
+        "driverCpuCores": 0.018,
+        "packetsPerSecond": 221.47,
+        "receivedMiBPerSecond": 0.156,
+        "positionsPerSecond": 24.38,
+        "overduePings": 0,
+        "activeHitters": 5,
+        "activeCasters": 0,
+        "minClientPacketsPerSecond": 44.11,
+        "roomsObserved": [
+          "room_vanKhe_1"
+        ],
+        "resources": {
+          "samples": 181,
+          "seconds": 180.001,
+          "maxSampleGapSeconds": 1.01,
+          "meanCpuCores": 0.477,
+          "quotaPercent": 23.84,
+          "throttledPeriods": 0,
+          "periods": 1800,
+          "throttledSeconds": 0,
+          "peakSampledMemoryMiB": 723.84,
+          "lifetimePeakMemoryMiB": 724.77,
+          "memoryEventsTotal": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "memoryEventsDelta": {
+            "low": 0,
+            "high": 0,
+            "max": 0,
+            "oom": 0,
+            "oom_kill": 0,
+            "oom_group_kill": 0,
+            "sock_throttled": 0
+          },
+          "ioPressure": {
+            "host": {
+              "startedAt": "2026-11-28T14:09:03.059Z",
+              "finishedAt": "2026-11-28T14:12:03.060Z",
+              "before": {
+                "some": {
+                  "avg10": 2.67,
+                  "avg60": 2.6,
+                  "avg300": 4.73,
+                  "total": 4352257334
+                },
+                "full": {
+                  "avg10": 1.85,
+                  "avg60": 1.53,
+                  "avg300": 3.24,
+                  "total": 2452323426
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 1.89,
+                  "avg60": 1.87,
+                  "avg300": 3.33,
+                  "total": 4356293930
+                },
+                "full": {
+                  "avg10": 1.2,
+                  "avg60": 1.25,
+                  "avg300": 2.27,
+                  "total": 2455313433
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 3.27,
+                "full": 1.93
+              },
+              "stalledPercent": {
+                "some": 2.243,
+                "full": 1.661
+              }
+            },
+            "lab": {
+              "startedAt": "2026-11-28T14:09:03.059Z",
+              "finishedAt": "2026-11-28T14:12:03.060Z",
+              "before": {
+                "some": {
+                  "avg10": 0.94,
+                  "avg60": 0.42,
+                  "avg300": 0.1,
+                  "total": 411162
+                },
+                "full": {
+                  "avg10": 0.94,
+                  "avg60": 0.42,
+                  "avg300": 0.1,
+                  "total": 410285
+                }
+              },
+              "after": {
+                "some": {
+                  "avg10": 0.01,
+                  "avg60": 0.04,
+                  "avg300": 0.05,
+                  "total": 910013
+                },
+                "full": {
+                  "avg10": 0.01,
+                  "avg60": 0.04,
+                  "avg300": 0.05,
+                  "total": 905078
+                }
+              },
+              "maxSampledAvg10": {
+                "some": 0.94,
+                "full": 0.94
+              },
+              "stalledPercent": {
+                "some": 0.277,
+                "full": 0.275
+              }
+            }
+          }
+        },
+        "aliveClients": 5,
+        "movingClients": 5,
+        "minClientPositionsPerSecond": 4.87,
+        "minClientOwnHits": 47,
+        "resourceError": null,
+        "verdict": {
+          "pass": true,
+          "reasons": [],
+          "driverLimited": false
+        }
+      }
+    ],
+    "setup": {
+      "accountsCreated": 0,
+      "seconds": 0,
+      "cachedAccounts": 100,
+      "storedCharacters": 100
+    },
+    "notes": [
+      "Real registered/authenticated H5 characters, native welcome/patch/msg protocol; auto-PvE ON plus positional input and ping.",
+      "Event-driven patches have no fixed snapshot rate; ping completion/RTT measures application queue latency.",
+      "Version 2 binds pongs to their sending stage, requires per-client completion, latches recovered overdue pings, samples host/lab I/O PSI and checks resource coverage plus lifetime OOM through cleanup.",
+      "A finite local synthetic run does not establish an absolute CCU maximum, real network latency or browser/device FPS.",
+      "Host runs other workloads; 1792 MiB leaves 256 MiB nominal VPS OS allowance, but does not reproduce actual VPS hardware or storage."
+    ],
+    "finishedAt": "2026-11-28T14:12:03.063Z",
+    "cleanupMemoryEvents": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0,
+      "sock_throttled": 0
+    }
+  },
+  "mixedOverlap": {
+    "method": "Intersection of H5 recorded measurement interval and Pixel resource-sample bracket; Pixel exact gameplay timer boundaries are not recorded.",
+    "h5MeasuredStartedAt": "2026-11-28T14:09:03.059Z",
+    "h5MeasuredFinishedAt": "2026-11-28T14:12:03.060Z",
+    "pixelResourceBracketStartedAt": "2026-11-28T14:10:29.197Z",
+    "pixelResourceBracketFinishedAt": "2026-11-28T14:12:29.223Z",
+    "pixelResourceStartIndex": 19,
+    "pixelResourceEndIndexExclusive": 141,
+    "overlapStartedAt": "2026-11-28T14:10:29.197Z",
+    "overlapFinishedAt": "2026-11-28T14:12:03.060Z",
+    "overlapSeconds": 93.863,
+    "h5Players": 5,
+    "pixelPlayers": 25,
+    "h5BinarySha256": "30765d2dec60ee2e0a354bca154433aea4a8b10b5ba7ee9ff0cf61d83843d084",
+    "pixelBinarySha256": "4bdc544474776ac4025c15fa1ced1879599b1010a4f447be9edbf9f418073349",
+    "resources": "Each report gives full-stage shared resources, not resources calculated for just the overlap."
+  }
+}

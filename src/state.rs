@@ -96,6 +96,9 @@ pub struct PersistentDb {
     /// Shared shop stock, keyed by entry and its calendar period.
     #[serde(default)]
     pub shop_stock: HashMap<String, Value>,
+    /// Server-owned event rounds, immutable final boards and milestone receipts.
+    #[serde(default)]
+    pub liveops_state: HashMap<String, Value>,
     pub guilds: Vec<Value>,
     pub admin_history: Vec<Value>,
     pub tu_vi_rate: f64,
@@ -156,6 +159,8 @@ pub struct MonsterInstance {
     pub boss_phases: Vec<Value>,
     pub triggered_phases: Vec<usize>,
     pub ability_cooldowns: HashMap<String, i64>,
+    /// Last real HP damage from each account during this monster life.
+    pub damage_contributors: HashMap<u64, i64>,
     pub pending_telegraph: Option<PendingMonsterTelegraph>,
     pub enraged: bool,
     pub action: String,
@@ -201,6 +206,9 @@ pub struct PlayerRoomEntity {
     pub color: i64,
     pub pk: i64,
     pub vip: i64,
+    /// Authoritative Chiến Trường side; never read from a client packet.
+    pub war_side: Option<u8>,
+    pub war_rank: Option<u8>,
     pub target_id: Option<String>,
     pub auto_combat: bool,
     pub meditate: bool,
@@ -219,6 +227,20 @@ pub struct PlayerRoomEntity {
 #[cfg(test)]
 pub(crate) mod test_support {
     use super::*;
+
+    #[test]
+    fn generated_stat_and_item_floats_round_trip_exactly_through_storage_and_packets() {
+        // Real derived Jade values previously changed by one ULP on JSON reload.
+        let ch = json!({"stats":{"aspd":1.3274896000000003,"dmgPct":0.047439999999999996},
+            "inventory":[{"id":"wp_thaiHu_1","aff":[["crit",0.1_f64 + 0.2_f64]]}]});
+        let mut db = PersistentDb::default();
+        db.characters.insert(1, ch.clone());
+        let disk: PersistentDb = serde_json::from_slice(&serde_json::to_vec(&db).unwrap()).unwrap();
+        assert_eq!(disk.characters[&1], ch);
+        let packet = json!({"type":"me","data":ch});
+        let wire: Value = serde_json::from_str(&packet.to_string()).unwrap();
+        assert_eq!(wire, packet);
+    }
 
     pub(crate) fn state() -> Arc<AppState> {
         // Build isolated state from fixtures in the consolidated SQL seed.
@@ -266,6 +288,8 @@ pub(crate) mod test_support {
             color: 0,
             pk: 0,
             vip: 0,
+            war_side: None,
+            war_rank: None,
             target_id: None,
             auto_combat: false,
             meditate: false,
@@ -344,6 +368,155 @@ pub(crate) mod test_support {
         assert!(result.is_err());
         assert_eq!(state.db.read().await.characters[&1]["linhThach"], 10);
         assert_eq!(tokio::fs::read(path).await.unwrap(), before);
+    }
+
+    #[tokio::test]
+    async fn quest_rewards_and_power_race_share_the_finalized_character_commit() {
+        let mut state = state();
+        let quest = json!({"id":"auto_attr_reward","autoAccept":true,"autoComplete":true,
+            "objectives":[{"kind":"attr","count":1}],
+            "rewards":{"linhThach":777,"tuVi":50000}});
+        let inner = Arc::get_mut(&mut state).unwrap();
+        inner.quests_catalog = vec![quest.clone()];
+        inner.quests_by_id = HashMap::from([("auto_attr_reward".into(), quest)]);
+        inner.mechanics_raw["liveopsEvents"] = json!([{
+            "id":"power_race","kind":"rank","count":"powerUp",
+            "from":"2020-01-01 00:00","to":"2035-01-01 23:59",
+            "rank":{"min":1,"top":[{"upTo":1,"reward":{"khoa":1}}]}
+        }]);
+        let mut ch = state.initial_char_template.clone();
+        ch["realm"] = json!(0);
+        ch["layer"] = json!(1);
+        ch["tuVi"] = json!(0);
+        ch["attrs"] = json!({"canCot":0,"lucDao":0,"thanPhap":0,"linhThuc":0});
+        ch["quests"] = json!({"done":[],"active":{},"daily":{},"lv":{}});
+        ch["welfare"] = json!({"ev":{}});
+        state.recalculate_character_stats(&mut ch);
+        let old_power = ch["power"].as_i64().unwrap();
+        let old_money = ch["linhThach"].as_i64().unwrap_or(0);
+        state.db.write().await.characters.insert(1, ch);
+        let response = state
+            .mutate_persisted_finalized(
+                |db| {
+                    let ch = db.characters.get_mut(&1).unwrap();
+                    ch["attrs"]["canCot"] = json!(1);
+                    state.recalculate_character_stats(ch);
+                    Ok(Value::Null)
+                },
+                |db, response| *response = db.characters[&1].clone(),
+            )
+            .await
+            .unwrap();
+        let db = state.db.read().await;
+        let committed = &db.characters[&1];
+        assert_eq!(&response, committed);
+        assert_eq!(committed["linhThach"], old_money + 777);
+        assert!(committed["layer"].as_i64().unwrap() > 1);
+        assert!(committed["quests"]["done"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("auto_attr_reward")));
+        let gained = committed["power"].as_i64().unwrap() - old_power;
+        assert!(gained > 0);
+        assert_eq!(committed["welfare"]["ev"]["power_race"]["n"], gained);
+        let board = db
+            .liveops_state
+            .values()
+            .find(|board| board["ev"] == "power_race")
+            .unwrap();
+        assert_eq!(board["rows"][0]["value"], gained);
+        assert_eq!(board["rows"][0]["power"], committed["power"]);
+    }
+
+    #[tokio::test]
+    async fn derived_story_progress_is_durable_and_rolls_back_with_the_action() {
+        let state = state();
+        let mut ch = state
+            .build_new_character(1, "Quest Durable", "thaiHu", &json!({}), "kim")
+            .await;
+        ch["quests"] = json!({"done":["c1_nhapMon"],"active":{"c1_hocVo":[0,0,0,0]}});
+        ch["tamPhap"] = json!({"cur":0,"pages":[{}]});
+        state.db.write().await.characters.insert(1, ch);
+        state.save_db().await.unwrap();
+        state
+            .mutate_persisted(|db| {
+                db.characters.get_mut(&1).unwrap()["tamPhap"]["pages"][0]["patk"] = json!(1);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            state.db.read().await.characters[&1]["quests"]["active"]["c1_hocVo"][2],
+            1
+        );
+        let persisted: PersistentDb = serde_json::from_slice(
+            &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            persisted.characters[&1]["quests"]["active"]["c1_hocVo"][2],
+            1
+        );
+        let before = state.db.read().await.clone();
+        tokio::fs::create_dir(state.data_dir.join("runtime_db.json.tmp"))
+            .await
+            .unwrap();
+        assert!(state
+            .mutate_persisted(|db| {
+                let ch = db.characters.get_mut(&1).unwrap();
+                ch["attrs"]["str"] = json!(1);
+                Ok(())
+            })
+            .await
+            .is_err());
+        assert_eq!(*state.db.read().await, before);
+    }
+
+    #[tokio::test]
+    async fn movement_reach_rewards_and_soul_interruption_share_the_coordinate_commit() {
+        let state = state();
+        let mut ch = state
+            .build_new_character(1, "Quest Walker", "thaiHu", &json!({}), "kim")
+            .await;
+        ch["realm"] = json!(2);
+        ch["layer"] = json!(1);
+        ch["map"] = json!("lacPhong");
+        ch["instance"] = json!("");
+        ch["x"] = json!(32.5);
+        ch["y"] = json!(40.);
+        ch["quests"] = json!({"done":["c1_coMo"],"active":{"c2_nhanLenh":[0]}});
+        ch["soulChannel"] = json!({"kind":"capture","id":"2:marker","until":i64::MAX});
+        let initial_stones = ch["linhThach"].as_i64().unwrap_or(0);
+        state.db.write().await.characters.insert(1, ch);
+        state.save_db().await.unwrap();
+        let before = state.db.read().await.clone();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&blocked).await.unwrap();
+        assert!(state.commit_player_position(1, 32.5, 44.5).await.is_err());
+        assert_eq!(*state.db.read().await, before);
+        tokio::fs::remove_dir(&blocked).await.unwrap();
+        state.commit_player_position(1, 32.5, 44.5).await.unwrap();
+        let after = state.db.read().await.characters[&1].clone();
+        assert!(after["soulChannel"].is_null());
+        assert!(after["quests"]["done"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("c2_nhanLenh")));
+        assert_eq!(after["linhThach"], initial_stones + 300);
+        state.commit_player_position(1, 32.5, 44.5).await.unwrap();
+        assert_eq!(
+            state.db.read().await.characters[&1]["linhThach"],
+            initial_stones + 300
+        );
+        let persisted: PersistentDb = serde_json::from_slice(
+            &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(persisted.characters[&1], after);
     }
 
     #[test]
@@ -455,9 +628,16 @@ pub struct AppState {
     pub sepay_config: RwLock<crate::routes::payment::SepayConfig>,
     pub token_to_account: DashMap<String, u64>,
     pub active_sessions: DashMap<u64, String>,
+    /// Optional client device hint for public quiz pairing only, never auth.
+    pub session_devices: DashMap<String, String>,
     pub tickets: DashMap<String, GateTicket>,
     pub rooms: DashMap<String, Arc<RwLock<MapRoom>>>,
-    pub voice_blobs: DashMap<String, Vec<u8>>,
+    /// Latest movement patch per room/session waiting for the next authoritative
+    /// tick. Movement is still committed before it enters this queue; the queue
+    /// only coalesces the room-wide notification to avoid one broadcast per
+    /// client input.
+    pub pending_motion: std::sync::Mutex<HashMap<String, serde_json::Map<String, Value>>>,
+    pub voice_blobs: Mutex<crate::voice_cache::VoiceCache>,
     pub session_counter: AtomicU64,
 }
 
@@ -536,6 +716,8 @@ impl AppState {
                 maps.insert(k.clone(), v.clone());
             }
         }
+        maps.entry("hoangLangBiKho".into())
+            .or_insert_with(crate::systems::hoang_lang_secret::map_definition);
 
         let mut monsters_catalog = HashMap::new();
         if let Some(obj) = mm_raw.get("monsters").and_then(|v| v.as_object()) {
@@ -685,9 +867,11 @@ impl AppState {
             sepay_config: RwLock::new(sepay_config),
             token_to_account,
             active_sessions: DashMap::new(),
+            session_devices: DashMap::new(),
             tickets: DashMap::new(),
             rooms: DashMap::new(),
-            voice_blobs: DashMap::new(),
+            pending_motion: std::sync::Mutex::new(HashMap::new()),
+            voice_blobs: Mutex::new(crate::voice_cache::VoiceCache::default()),
             session_counter: AtomicU64::new(1),
         }))
     }
@@ -714,7 +898,14 @@ impl AppState {
         let repository = if let Some(repository) = self.storage.read().await.clone() {
             repository
         } else {
-            std::sync::Arc::new(crate::storage::PgRepository::connect(&database_url).await?)
+            #[cfg(test)]
+            {
+                std::sync::Arc::new(crate::storage::PgRepository::connect(&database_url).await?)
+            }
+            #[cfg(not(test))]
+            {
+                anyhow::bail!("PostgreSQL authority must be acquired before loading mutable state");
+            }
         };
         match repository.load().await? {
             Some(persisted) => *self.db.write().await = persisted,
@@ -777,6 +968,109 @@ impl AppState {
             .await
     }
 
+    /// Persist one moving character without cloning the world. Movement may
+    /// cancel a Soul channel or satisfy a reach objective; those changes share
+    /// the same character commit as its coordinates.
+    pub async fn commit_player_position(&self, account_id: u64, x: f64, y: f64) -> Result<()> {
+        self.commit_player_position_with_progress(account_id, x, y)
+            .await
+            .map(|_| ())
+    }
+
+    pub(crate) async fn commit_player_position_with_progress(
+        &self,
+        account_id: u64,
+        x: f64,
+        y: f64,
+    ) -> Result<Option<Value>> {
+        anyhow::ensure!(x.is_finite() && y.is_finite(), "Invalid player position");
+        let _save_guard = self.save_lock.lock().await;
+        if let Some(repository) = self.storage.read().await.clone() {
+            return repository
+                .commit_player_position(account_id, x, y, &self.db, |character| {
+                    crate::systems::quest_progress::refresh_after_movement(self, character);
+                    if let Err(error) = crate::systems::thuong_hoi::refresh_after_movement(
+                        self,
+                        character,
+                        Utc::now().timestamp_millis(),
+                    ) {
+                        tracing::warn!(%error, account_id, "Could not advance trade-order reach objective");
+                    }
+                })
+                .await;
+        }
+
+        #[cfg(test)]
+        {
+            // The file adapter exists only for isolated legacy test fixtures.
+            let mut db = self.db.write().await;
+            let mut draft = db.clone();
+            let character = draft
+                .characters
+                .get_mut(&account_id)
+                .context("Player character does not exist")?;
+            anyhow::ensure!(character.is_object(), "Invalid player character");
+            let moved = character["x"].as_f64() != Some(x) || character["y"].as_f64() != Some(y);
+            if moved {
+                crate::systems::soul::cancel_character_channel(character);
+            }
+            character["x"] = json!(x);
+            character["y"] = json!(y);
+            if moved {
+                crate::systems::quest_progress::refresh_after_movement(self, character);
+                if let Err(error) = crate::systems::thuong_hoi::refresh_after_movement(
+                    self,
+                    character,
+                    Utc::now().timestamp_millis(),
+                ) {
+                    tracing::warn!(%error, account_id, "Could not advance trade-order reach objective");
+                }
+            }
+            let progression = db
+                .characters
+                .get(&account_id)
+                .is_some_and(|before| {
+                    before["quests"] != character["quests"]
+                        || before["thuongHoi"] != character["thuongHoi"]
+                })
+                .then(|| character.clone());
+            self.persist_test_snapshot_and_documents(
+                &mut draft,
+                crate::storage::RuntimeDocuments::Configurations {
+                    server: None,
+                    sepay: None,
+                },
+            )
+            .await?;
+            *db = draft;
+            Ok(progression)
+        }
+        #[cfg(not(test))]
+        anyhow::bail!("PostgreSQL storage has not been initialized")
+    }
+
+    /// Prepare packets/room state from the final canonical draft before SQL
+    /// staging. Publication after COMMIT must contain no extra await point.
+    pub(crate) async fn mutate_persisted_finalized<T, F, P>(
+        &self,
+        change: F,
+        finalize: P,
+    ) -> Result<T>
+    where
+        F: FnOnce(&mut PersistentDb) -> Result<T>,
+        P: FnOnce(&PersistentDb, &mut T),
+    {
+        self.mutate_persisted_documents(
+            change,
+            crate::storage::RuntimeDocuments::Configurations {
+                server: None,
+                sepay: None,
+            },
+            finalize,
+        )
+        .await
+    }
+
     pub async fn mutate_persisted_with_documents<T, F>(
         &self,
         change: F,
@@ -789,6 +1083,7 @@ impl AppState {
         self.mutate_persisted_documents(
             change,
             crate::storage::RuntimeDocuments::Configurations { server, sepay },
+            |_, _| {},
         )
         .await
     }
@@ -806,30 +1101,82 @@ impl AppState {
         self.mutate_persisted_documents(
             change,
             crate::storage::RuntimeDocuments::CatalogRow { name, key, value },
+            |_, _| {},
         )
         .await
     }
 
-    async fn mutate_persisted_documents<T, F>(
+    async fn mutate_persisted_documents<T, F, P>(
         &self,
         change: F,
         documents: crate::storage::RuntimeDocuments<'_>,
+        finalize: P,
     ) -> Result<T>
     where
         F: FnOnce(&mut PersistentDb) -> Result<T>,
+        P: FnOnce(&PersistentDb, &mut T),
     {
         let _save_guard = self.save_lock.lock().await;
-        let mut db = self.db.write().await;
+        let change = |committed: &PersistentDb, db: &mut PersistentDb| {
+            let now = Utc::now().timestamp_millis();
+            let before = crate::systems::liveops::before_mutation(self, db, now)?;
+            let mut result = change(db)?;
+            let (quest_day, quest_week) = crate::systems::quest_progress::periods(now);
+            for (account_id, ch) in &mut db.characters {
+                // Reuse the repository's immutable rollback snapshot. Compare
+                // only inputs to derived quest objectives; HP/effects, chat,
+                // and idle room ticks must not rescan every quest or item bag.
+                let previous = committed.characters.get(account_id);
+                let changed = previous.is_none_or(|previous| {
+                    [
+                        "quests",
+                        "realm",
+                        "layer",
+                        "inventory",
+                        "overflow",
+                        "equipment",
+                        "skills",
+                        "tamPhap",
+                        "attrs",
+                        "map",
+                        "instance",
+                        "x",
+                        "y",
+                        "tower",
+                        "dv",
+                        "lk",
+                        "tt",
+                        "svActivityDone",
+                        "gv",
+                        "root",
+                        "thuongHoi",
+                    ]
+                    .iter()
+                    .any(|key| previous.get(*key) != ch.get(*key))
+                });
+                let period_due = self.active_sessions.contains_key(account_id)
+                    && ch["quests"].is_object()
+                    && (ch["quests"]["_periods"]["day"] != quest_day
+                        || ch["quests"]["_periods"]["week"] != quest_week);
+                if changed || period_due {
+                    crate::systems::quest_progress::refresh(self, ch);
+                }
+            }
+            crate::systems::liveops::after_mutation(self, &before, db, now)?;
+            finalize(db, &mut result);
+            Ok(result)
+        };
         if let Some(repository) = self.storage.read().await.clone() {
-            let (result, committed) = repository.mutate(change, documents).await?;
-            *db = committed;
-            return Ok(result);
+            return repository
+                .mutate_and_publish(change, documents, &self.db)
+                .await;
         }
 
         #[cfg(test)]
         {
+            let mut db = self.db.write().await;
             let mut draft = db.clone();
-            let result = change(&mut draft)?;
+            let result = change(&db, &mut draft)?;
             self.persist_test_snapshot_and_documents(&mut draft, documents)
                 .await?;
             *db = draft;
@@ -1033,6 +1380,25 @@ impl AppState {
         let now_ms = Utc::now().timestamp_millis();
         let mut bosses = Vec::new();
         let mut seen = std::collections::HashSet::new();
+        // Release the database before reading rooms: combat commits acquire
+        // the room first, then the database, in the opposite order.
+        let scheduled_bosses = {
+            let db = self.db.read().await;
+            let mut views = HashMap::new();
+            for (map_id, map) in &self.maps {
+                for spawn in map["spawns"].as_array().into_iter().flatten() {
+                    let Some(kind) = spawn["monster"].as_str() else {
+                        continue;
+                    };
+                    if let Some(view) =
+                        crate::systems::world_boss::view_in_db(self, &db, map_id, kind, now_ms)
+                    {
+                        views.insert((map_id.clone(), kind.to_owned()), view);
+                    }
+                }
+            }
+            views
+        };
 
         for (map_id, map_def) in &self.maps {
             let hidden = map_def
@@ -1104,24 +1470,31 @@ impl AppState {
                         (def_hp, def_hp, true, 0, String::new(), sx, sy)
                     };
 
-                bosses.push((
-                    level,
-                    json!({
-                        "id": kind,
-                        "map": map_id,
-                        "x": (x * 10.0).round() / 10.0,
-                        "y": (y * 10.0).round() / 10.0,
-                        "hp": hp,
-                        "maxHp": max_hp,
-                        "alive": alive,
-                        "up": alive,
-                        "respawnAt": respawn_at,
-                        "event": is_world_boss,
-                        "endsAt": if is_world_boss { now_ms + 3600_000 } else { 0 },
-                        "killer": killer,
-                        "line": 1
-                    }),
-                ));
+                let mut entry = json!({
+                    "id": kind,
+                    "map": map_id,
+                    "x": (x * 10.0).round() / 10.0,
+                    "y": (y * 10.0).round() / 10.0,
+                    "hp": hp,
+                    "maxHp": max_hp,
+                    "alive": alive,
+                    "up": alive,
+                    "respawnAt": respawn_at,
+                    "event": is_world_boss,
+                    "endsAt": 0,
+                    "killer": killer,
+                    "line": 1
+                });
+                if let Some(view) = scheduled_bosses
+                    .get(&(map_id.clone(), kind.to_owned()))
+                    .and_then(Value::as_object)
+                {
+                    for (key, value) in view {
+                        entry[key] = value.clone();
+                    }
+                }
+                entry["up"] = entry["alive"].clone();
+                bosses.push((level, entry));
             }
         }
 
@@ -1171,7 +1544,17 @@ impl AppState {
         for it in &cfg.starter.items {
             if let Some(id) = it.get("id").and_then(|v| v.as_str()) {
                 let qty = it.get("qty").and_then(|v| v.as_i64()).unwrap_or(1);
-                crate::ws::add_item_to_inventory(self, &mut starter_items, id, qty, false);
+                crate::ws::add_item_to_inventory_or_mail(
+                    self,
+                    &mut starter_items,
+                    id,
+                    qty,
+                    false,
+                    chrono::Utc::now().timestamp_millis(),
+                )
+                .unwrap_or_else(
+                    |error| tracing::warn!(%error, item_id = id, "Could not grant starter item"),
+                );
             }
         }
 
@@ -1262,6 +1645,11 @@ impl AppState {
                     }
                 ]),
             );
+            if let Some(overflow_mail) = starter_items.get("mail").and_then(Value::as_array) {
+                if let Some(mail) = obj.get_mut("mail").and_then(Value::as_array_mut) {
+                    mail.extend(overflow_mail.iter().cloned());
+                }
+            }
         }
         self.recalculate_character_stats(&mut ch);
         let max_hp = ch["stats"]["maxHp"].as_i64().unwrap_or(249);
@@ -1272,6 +1660,8 @@ impl AppState {
     }
 
     pub fn recalculate_character_stats(&self, ch: &mut Value) {
+        crate::systems::cultivation::ensure_sword_unlock(ch);
+        crate::systems::inventory_smith::initialize_jade_glyphs(self, ch);
         let sect = ch
             .get("sect")
             .and_then(|v| v.as_str())
@@ -1295,6 +1685,9 @@ impl AppState {
         for (key, value) in crate::systems::cultivation::cultivation_modifiers(self, ch) {
             *modifiers.entry(key).or_default() += value;
         }
+        let war_title = crate::systems::war::title_bonus(ch, Utc::now().timestamp_millis());
+        *modifiers.entry("maxHpPct".into()).or_default() += war_title;
+        *modifiers.entry("dmgPct".into()).or_default() += war_title;
         let modifier = |key: &str| modifiers.get(key).copied().unwrap_or(0.0);
         let cc = base_attrs
             .get("canCot")
@@ -1333,8 +1726,8 @@ impl AppState {
 
         let mut gear_hp = modifier("maxHp");
         let gear_mp = modifier("maxMp");
-        let mut gear_patk = modifier("patk");
-        let mut gear_matk = modifier("matk");
+        let gear_patk = modifier("patk");
+        let gear_matk = modifier("matk");
         let mut gear_def = modifier("def");
         let gear_res = modifier("res");
 
@@ -1358,15 +1751,6 @@ impl AppState {
                 cult_mult += (nt_lv as f64) * 0.012;
             }
         }
-        if let Some(sw_lv) = ch
-            .get("sword")
-            .and_then(|s| s.get("lv"))
-            .and_then(|v| v.as_i64())
-        {
-            gear_patk += (sw_lv as f64) * 6.0;
-            gear_matk += (sw_lv as f64) * 6.0;
-        }
-
         let range = sect_def
             .and_then(|s| s.get("attack"))
             .and_then(|a| a.get("range"))
@@ -1413,14 +1797,17 @@ impl AppState {
             "critDmg": 1.5 + modifier("critDmg"),
             "dodge": tp * 0.0005 + modifier("dodge"),
             "aspd": (1.0 + tp * 0.002) * (1.0 + modifier("aspdPct")),
-            "speed": 4.6 * (1.0 + modifier("speedPct")),
+            "speed": 4.6 * (1.0 + modifier("speedPct"))
+                * crate::systems::companion_home::sword_runtime::speed_multiplier(
+                    ch, Utc::now().timestamp_millis(),
+                ),
             "dmgPct": modifier("dmgPct"),
             "dmgTakenPct": modifier("dmgTakenPct"),
             "lifesteal": modifier("lifesteal"),
             "reflect": modifier("reflect"),
             "healPct": modifier("healPct"),
-            "hpRegen": 4 + realm * 3,
-            "mpRegen": 2 + realm * 2,
+            "hpRegen": ((4 + realm * 3) as f64 + modifier("hpRegen")).round().max(0.0) as i64,
+            "mpRegen": ((2 + realm * 2) as f64 + modifier("mpRegen")).round().max(0.0) as i64,
             "cdr": modifier("cdr"),
             "pvpDmgPct": modifier("pvpDmgPct"),
             "pvpTakenPct": modifier("pvpTakenPct"),
@@ -1497,6 +1884,9 @@ impl AppState {
                         .and_then(|m| m.get("hp"))
                         .and_then(|v| v.as_i64())
                         .unwrap_or(99);
+                    // A scheduled boss becomes live only when the world
+                    // transaction projects its durable event ledger.
+                    let initial_hp = if is_world_boss { 0 } else { max_hp };
                     let atk = mon_def
                         .and_then(|m| m.get("atk"))
                         .and_then(|v| v.as_i64())
@@ -1590,7 +1980,7 @@ impl AppState {
                                 patrol_x: mx,
                                 patrol_y: my,
                                 next_patrol_at: now_ms + ((m_idx as i64 % 9) * 550 + 1400),
-                                hp: max_hp,
+                                hp: initial_hp,
                                 max_hp,
                                 atk,
                                 def,
@@ -1608,6 +1998,7 @@ impl AppState {
                                 boss_phases: boss_phases.clone(),
                                 triggered_phases: Vec::new(),
                                 ability_cooldowns: HashMap::new(),
+                                damage_contributors: HashMap::new(),
                                 pending_telegraph: None,
                                 enraged: false,
                                 action: String::new(),

@@ -45,6 +45,28 @@ fn bearer_headers(token: &str) -> HeaderMap {
 }
 
 #[tokio::test]
+async fn server_roles_report_saved_activity_without_inventing_a_login_time() {
+    let state = test_support::state();
+    let token = seed_account(&state, "activity_role", 72).await;
+    for (saved, expected) in [
+        (json!(1_795_800_000_123_i64), json!(1_795_800_000_123_i64)),
+        (Value::Null, json!(0)),
+        (json!(-1), json!(0)),
+        (json!("recent"), json!(0)),
+    ] {
+        let ch = json!({"name":"Saved","lastSeen":saved});
+        state.db.write().await.characters.insert(72, ch.clone());
+        let response = api_servers(bearer_headers(&token), State(state.clone()))
+            .await
+            .into_response();
+        let (status, body) = response_json(response).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["roles"][0]["lastSeen"], expected);
+        assert_eq!(state.db.read().await.characters[&72], ch);
+    }
+}
+
+#[tokio::test]
 async fn readiness_requires_initialized_reachable_postgresql() {
     let state = test_support::state();
     let (status, body) = response_json(readyz_handler(State(state)).await).await;
@@ -59,7 +81,7 @@ async fn readiness_requires_initialized_reachable_postgresql() {
 #[tokio::test]
 async fn registration_storage_failure_rolls_back_and_retry_persists() {
     let state = test_support::state();
-    state.save_db().await;
+    state.save_db().await.unwrap();
     let before_disk = disk_bytes(&state).await;
     let before_id = state.db.read().await.next_account_id;
     let blocked_temp = state.data_dir.join("runtime_db.json.tmp");
@@ -112,7 +134,7 @@ async fn login_storage_failure_retains_token_tickets_and_legacy_password() {
             token: "other-token".into(),
         },
     );
-    state.save_db().await;
+    state.save_db().await.unwrap();
     let before_disk = disk_bytes(&state).await;
     let blocked_temp = state.data_dir.join("runtime_db.json.tmp");
     tokio::fs::create_dir(&blocked_temp).await.unwrap();
@@ -164,7 +186,7 @@ async fn password_storage_failure_retains_credentials_and_retry_rotates() {
             token: old_token.clone(),
         },
     );
-    state.save_db().await;
+    state.save_db().await.unwrap();
     let before_disk = disk_bytes(&state).await;
     let blocked_temp = state.data_dir.join("runtime_db.json.tmp");
     tokio::fs::create_dir(&blocked_temp).await.unwrap();
@@ -219,7 +241,7 @@ async fn character_creation_failure_does_not_publish_character_and_retry_persist
     let state = test_support::state();
     let id = 82;
     let token = seed_account(&state, "persist_character", id).await;
-    state.save_db().await;
+    state.save_db().await.unwrap();
     let before_disk = disk_bytes(&state).await;
     let blocked_temp = state.data_dir.join("runtime_db.json.tmp");
     tokio::fs::create_dir(&blocked_temp).await.unwrap();
@@ -254,7 +276,7 @@ async fn character_creation_failure_does_not_publish_character_and_retry_persist
 async fn registration_identifier_overflow_does_not_publish_account() {
     let state = test_support::state();
     state.db.write().await.next_account_id = u64::MAX;
-    state.save_db().await;
+    state.save_db().await.unwrap();
     let before_disk = disk_bytes(&state).await;
     let (status, body) = response_json(
         api_register(

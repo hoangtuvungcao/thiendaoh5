@@ -3,10 +3,11 @@ const __vite__mapDeps = () => [];
 import { $ as e } from "./client.js";
 import { Ca as t } from "../data/maps.v2.js";
 import { H as n, t as r } from "./preloadHelper.js";
+import { createCatalogLoaders, legacyCatalogEntries } from "../i18n/catalogLoaders.js";
 import { d as i, f as a, n as o, r as s } from "./types.js";
 import { a as ee, f as c, n as l, o as u, s as d } from "../ui/refText.js";
 import { o as te, s as f } from "./settings.js";
-var p = { vi: () => r(() => import("../i18n/vi.v2.js").then((e2) => e2.VI_CATALOG), []), en: () => r(() => import("../i18n/en.v5.js").then((e2) => e2.EN_CATALOG), []), "zh-Hans": () => r(() => import("../i18n/zhHans.js").then((e2) => e2.ZH_HANS_CATALOG), []), "zh-Hant": () => r(() => import("../i18n/zhHant.v5.js").then((e2) => e2.ZH_HANT_CATALOG), []), ja: () => r(() => import("../i18n/ja.js").then((e2) => e2.JA_CATALOG), []), ko: () => r(() => import("../i18n/ko.v2.js").then((e2) => e2.KO_CATALOG), []), th: () => r(() => import("../i18n/th.v4.js").then((e2) => e2.TH_CATALOG), []), id: () => r(() => import("../i18n/id.v5.js").then((e2) => e2.ID_CATALOG), []) };
+var p = createCatalogLoaders(r, legacyCatalogEntries);
 function m() {
   return f.locale ? f.locale : a(typeof navigator > `u` ? void 0 : navigator.language);
 }

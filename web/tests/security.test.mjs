@@ -209,9 +209,10 @@ test('disabled soul capability stops automatic polling and keeps authoritative s
   const sent = [];
   const room = { onMessage: (type, callback) => handlers.set(type, callback), onLeave() {}, send: (...args) => sent.push(args) };
   context.install(room);
+  assert.deepEqual(sent, [['soulInfo']], 'joining requests the authoritative status immediately');
   assert.equal(intervals.size, 1);
   [...intervals.values()][0]();
-  assert.deepEqual(sent, [['soulInfo']]);
+  assert.deepEqual(sent, [['soulInfo'], ['soulInfo']]);
 
   const status = { enabled: false, at: 1234, karma: 7, markers: [] };
   handlers.get('soulInfo')(status);

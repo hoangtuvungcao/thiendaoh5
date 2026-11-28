@@ -196,7 +196,8 @@ pub async fn admin_config_post(
     Json(body): Json<Value>,
 ) -> Response {
     let _configuration_guard = SEPAY_CONFIGURATION_WRITES.lock().await;
-    let mut next = state.sepay_config.read().await.clone();
+    let mut config = state.sepay_config.write().await;
+    let mut next = config.clone();
     macro_rules! string_field{($key:literal,$field:ident)=>{if let Some(v)=body.get($key){let Some(v)=v.as_str()else{return error(StatusCode::BAD_REQUEST,"Cấu hình không đúng kiểu dữ liệu.");};next.$field=v.trim().to_owned();}};}
     string_field!("bank", bank);
     string_field!("account", account);
@@ -254,7 +255,8 @@ pub async fn admin_config_post(
         );
     }
     let public_config = next;
-    *state.sepay_config.write().await = public_config.clone();
+    *config = public_config.clone();
+    drop(config);
     let db = state.db.read().await;
     Json(public_config.public(&db)).into_response()
 }

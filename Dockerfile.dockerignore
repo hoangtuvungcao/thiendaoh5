@@ -1,0 +1,21 @@
+# This build context is the H5 repository, never the workspace or sibling game.
+**/.git
+**/target
+**/node_modules
+**/.env
+**/.env.*
+**/.secrets
+**/*.log
+**/*.tmp
+data
+database
+migrations
+docs
+web/dist
+web/release
+web/native-validation-*
+web/android
+web/ios
+web/tests
+
+# web/assets is required both by the Vite inventories and the runtime server.

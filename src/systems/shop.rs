@@ -14,6 +14,10 @@ const RAMP: [i64; 4] = [2, 3, 4, 6]; // Public liveops.js: [1, 1.5, 2, 3].
 #[path = "shop_extras.rs"]
 mod extras;
 
+#[path = "shop_packs.rs"]
+mod packs;
+pub(crate) use packs::buy as buy_pack;
+
 pub(crate) fn event_window(event: &Value, now: i64) -> Option<(i64, i64)> {
     extras::event_window(event, now)
 }
@@ -526,7 +530,7 @@ fn purchase(state: &AppState, ch: &mut Value, data: &Value, now: i64) -> Result<
             .filter(|n| *n <= SAFE)
             .ok_or_else(|| anyhow!("Linh thạch đã đầy."))?);
     }
-    extras::grant(state, &mut next, entry, qty, cost, now)?;
+    extras::grant(state, &mut next, entry, qty, cost, pay, now)?;
     next["wallet"][pay] = json!(balance - cost);
     if pay == "ngoc" {
         super::liveops::record_spend(state, &mut next, cost, now);
@@ -1182,7 +1186,7 @@ mod tests {
             .await
             .characters
             .insert(1, original.clone());
-        state.save_db().await;
+        state.save_db().await.unwrap();
         let path = state.data_dir.join("runtime_db.json");
         let bytes = tokio::fs::read(&path).await.unwrap();
         let obstruction = state.data_dir.join("runtime_db.json.tmp");
@@ -1262,7 +1266,7 @@ mod tests {
             },
         );
         state.token_to_account.insert("shop-test-token".into(), 1);
-        state.save_db().await;
+        state.save_db().await.unwrap();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("ws://{}/room/world", listener.local_addr().unwrap());
         let app = Router::new()

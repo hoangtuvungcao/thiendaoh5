@@ -20,6 +20,11 @@ mod forge_handler_regressions;
 mod forge_socket_regressions;
 #[path = "inventory_gear_sets.rs"]
 mod gear_sets;
+#[path = "inventory_jade.rs"]
+mod jade;
+#[cfg(test)]
+#[path = "inventory_liveops_progress_tests.rs"]
+mod liveops_progress_regressions;
 #[path = "inventory_profession.rs"]
 mod profession;
 #[path = "inventory_reforge.rs"]
@@ -37,6 +42,20 @@ pub(crate) fn hourly_linh_thach(level: i64) -> f64 {
 
 pub(crate) fn character_level(ch: &Value) -> i64 {
     ch["realm"].as_i64().unwrap_or(0).max(0) * 9 + ch["layer"].as_i64().unwrap_or(1).clamp(1, 9) - 1
+}
+
+/// Public Jade migration initializes the wash tab once, preserving existing
+/// rolls and extending them when the jade's rarity opens an additional line.
+pub(crate) fn initialize_jade_glyphs(_state: &AppState, ch: &mut Value) {
+    jade::initialize_owned(ch, &mut rand::random::<f64>);
+}
+
+pub(crate) fn evolve_owned_jade(
+    state: &AppState,
+    ch: &mut Value,
+    stage: i64,
+) -> anyhow::Result<()> {
+    jade::evolve_owned(state, ch, stage, &mut rand::random::<f64>)
 }
 
 pub(crate) fn equipment_modifiers(
@@ -83,6 +102,7 @@ pub(crate) fn equipment_modifiers(
         }
     };
     for item in eq.values() {
+        let mut item_sum = std::collections::HashMap::new();
         let Some(def) = state.items_catalog.get(item["id"].as_str().unwrap_or("")) else {
             continue;
         };
@@ -102,7 +122,7 @@ pub(crate) fn equipment_modifiers(
                 } else {
                     mult
                 };
-                *sum.entry(key.clone()).or_default() +=
+                *item_sum.entry(key.clone()).or_default() +=
                     round(key, value.as_f64().unwrap_or(0.) * factor);
             }
         }
@@ -137,7 +157,7 @@ pub(crate) fn equipment_modifiers(
                         1.
                     };
                 }
-                *sum.entry(key.to_string()).or_default() += value;
+                *item_sum.entry(key.to_string()).or_default() += value;
             }
         }
         let group = match slot {
@@ -206,8 +226,12 @@ pub(crate) fn equipment_modifiers(
                 } else {
                     (value * 1000.).round() / 1000.
                 };
-                *sum.entry(key.to_string()).or_default() += value * slot_mult;
+                *item_sum.entry(key.to_string()).or_default() += value * slot_mult;
             }
+        }
+        jade::apply_stats(item, &mut item_sum);
+        for (key, value) in item_sum {
+            *sum.entry(key).or_default() += value;
         }
     }
     sum
@@ -377,6 +401,17 @@ fn fuse_gems(state: &AppState, ch: &mut Value, data: &Value) -> anyhow::Result<(
         json!({"id":result_id,"qty":count,"bound":bound}),
     )
     .map_err(anyhow::Error::msg)?;
+    // Public Luyện Ngọc counts actual catalysts spent on linked outputs,
+    // not transferable gems or a caller-supplied event score.
+    if bound && catalyst > 0 {
+        super::liveops::record_progress(
+            state,
+            &mut next,
+            "hongMong",
+            catalyst,
+            chrono::Utc::now().timestamp_millis(),
+        );
+    }
     *ch = next;
     Ok(())
 }
@@ -754,6 +789,9 @@ fn inventory_action(
     data: &Value,
     rate_bonus: f64,
 ) -> anyhow::Result<()> {
+    if jade::handles(msg) {
+        return jade::action(state, ch, msg, data, chrono::Utc::now().timestamp_millis());
+    }
     if advanced::action(
         state,
         ch,
@@ -964,6 +1002,15 @@ fn inventory_action(
                             }
                             break;
                         }
+                        // Every paid attempt counts, including failed rolls
+                        // and all attempts in an automatic target request.
+                        super::liveops::record_progress(
+                            state,
+                            ch,
+                            "enhance",
+                            1,
+                            chrono::Utc::now().timestamp_millis(),
+                        );
                         let chance = (state.mechanics_raw["enhanceRates"][plus as usize]
                             .as_f64()
                             .unwrap_or(0.0)
@@ -1020,6 +1067,15 @@ fn inventory_action(
                             }
                             break;
                         }
+                        // The public Thần Binh rules award the target star
+                        // for each paid attempt, regardless of its roll.
+                        super::liveops::record_progress(
+                            state,
+                            ch,
+                            "refine",
+                            next,
+                            chrono::Utc::now().timestamp_millis(),
+                        );
                         if rand::thread_rng().gen_bool(RATES[star as usize]) {
                             star += 1;
                         }
@@ -1347,27 +1403,30 @@ pub async fn handle_inventory_smith_message(
 ) -> bool {
     if msg_type == "smithCraft" {
         let result = state
-            .mutate_persisted(|db| {
-                let ch = db
-                    .characters
-                    .get_mut(&account_id)
-                    .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
-                forge::validate_npc(state, ch, data)?;
-                let serial = match ch.get("smithSerial") {
-                    None | Some(Value::Null) => 0,
-                    Some(value) => value
-                        .as_u64()
-                        .ok_or_else(|| anyhow::anyhow!("Số lượt luyện khí không hợp lệ."))?,
-                };
-                anyhow::ensure!(
-                    serial < 9_007_199_254_740_991_u64 && data["at"].as_u64() == Some(serial),
-                    "Yêu cầu luyện khí đã cũ; hãy thử lại."
-                );
-                let made = forge::craft(state, ch, data)?;
-                ch["smithSerial"] = json!(serial + 1);
-                state.recalculate_character_stats(ch);
-                Ok((ch.clone(), made))
-            })
+            .mutate_persisted_finalized(
+                |db| {
+                    let ch = db
+                        .characters
+                        .get_mut(&account_id)
+                        .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+                    forge::validate_npc(state, ch, data)?;
+                    let serial = match ch.get("smithSerial") {
+                        None | Some(Value::Null) => 0,
+                        Some(value) => value
+                            .as_u64()
+                            .ok_or_else(|| anyhow::anyhow!("Số lượt luyện khí không hợp lệ."))?,
+                    };
+                    anyhow::ensure!(
+                        serial < 9_007_199_254_740_991_u64 && data["at"].as_u64() == Some(serial),
+                        "Yêu cầu luyện khí đã cũ; hãy thử lại."
+                    );
+                    let made = forge::craft(state, ch, data)?;
+                    ch["smithSerial"] = json!(serial + 1);
+                    state.recalculate_character_stats(ch);
+                    Ok((Value::Null, made))
+                },
+                |db, (ch, _)| *ch = db.characters[&account_id].clone(),
+            )
             .await;
         match result {
             Ok((ch, made)) => {
@@ -1421,31 +1480,40 @@ pub async fn handle_inventory_smith_message(
             | "reforge"
             | "reforgePick"
     ) || advanced::handles(msg_type)
+        || jade::handles(msg_type)
     {
         let bonus = state.config.read().await.rates.enhance_success_bonus;
         let result = state
-            .mutate_persisted(|db| {
-                let ch = db
-                    .characters
-                    .get_mut(&account_id)
-                    .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
-                inventory_action(state, ch, msg_type, data, bonus)?;
-                if matches!(msg_type, "enhance" | "craft") {
-                    super::liveops::record_progress(
+            .mutate_persisted_finalized(
+                |db| {
+                    let ch = db
+                        .characters
+                        .get_mut(&account_id)
+                        .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+                    let ngoc_before = ch["wallet"]["ngoc"].as_i64().unwrap_or(0);
+                    inventory_action(state, ch, msg_type, data, bonus)?;
+                    let ngoc_spent =
+                        ngoc_before.saturating_sub(ch["wallet"]["ngoc"].as_i64().unwrap_or(0));
+                    super::liveops::record_spend(
                         state,
                         ch,
-                        msg_type,
-                        if msg_type == "craft" {
-                            data["batch"].as_i64().unwrap_or(1)
-                        } else {
-                            1
-                        },
+                        ngoc_spent,
                         chrono::Utc::now().timestamp_millis(),
                     );
-                }
-                state.recalculate_character_stats(ch);
-                Ok(ch.clone())
-            })
+                    if msg_type == "craft" {
+                        super::liveops::record_progress(
+                            state,
+                            ch,
+                            msg_type,
+                            data["batch"].as_i64().unwrap_or(1),
+                            chrono::Utc::now().timestamp_millis(),
+                        );
+                    }
+                    state.recalculate_character_stats(ch);
+                    Ok(Value::Null)
+                },
+                |db, ch| *ch = db.characters[&account_id].clone(),
+            )
             .await;
         match result {
             Ok(ch) => {
@@ -1459,14 +1527,17 @@ pub async fn handle_inventory_smith_message(
     match msg_type {
         "gearSave" => {
             let result = state
-                .mutate_persisted(|db| {
-                    let ch = db
-                        .characters
-                        .get_mut(&account_id)
-                        .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
-                    save_gear_set(ch, data)?;
-                    Ok(ch.clone())
-                })
+                .mutate_persisted_finalized(
+                    |db| {
+                        let ch = db
+                            .characters
+                            .get_mut(&account_id)
+                            .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+                        save_gear_set(ch, data)?;
+                        Ok(Value::Null)
+                    },
+                    |db, ch| *ch = db.characters[&account_id].clone(),
+                )
                 .await;
             match result {
                 Ok(snapshot) => send_room_msg(tx, "me", snapshot),
@@ -1476,36 +1547,39 @@ pub async fn handle_inventory_smith_message(
         }
         "sell" | "sellMany" | "destroy" | "lock" => {
             let result = state
-                .mutate_persisted(|db| {
-                    let Some(ch) = db.characters.get_mut(&account_id) else {
-                        return Err(anyhow::anyhow!("Không tìm thấy nhân vật."));
-                    };
-                    let result = if msg_type == "lock" {
-                        let uid = data.get("uid").and_then(Value::as_str).unwrap_or("");
-                        if let Some(item) = ch
-                            .get_mut("inventory")
-                            .and_then(Value::as_array_mut)
-                            .and_then(|inv| {
-                                inv.iter_mut().find(|it| it["uid"].as_str() == Some(uid))
-                            })
-                        {
-                            item["locked"] = json!(!item["locked"].as_bool().unwrap_or(false));
-                            Ok(())
+                .mutate_persisted_finalized(
+                    |db| {
+                        let Some(ch) = db.characters.get_mut(&account_id) else {
+                            return Err(anyhow::anyhow!("Không tìm thấy nhân vật."));
+                        };
+                        let result = if msg_type == "lock" {
+                            let uid = data.get("uid").and_then(Value::as_str).unwrap_or("");
+                            if let Some(item) = ch
+                                .get_mut("inventory")
+                                .and_then(Value::as_array_mut)
+                                .and_then(|inv| {
+                                    inv.iter_mut().find(|it| it["uid"].as_str() == Some(uid))
+                                })
+                            {
+                                item["locked"] = json!(!item["locked"].as_bool().unwrap_or(false));
+                                Ok(())
+                            } else {
+                                Err(anyhow::anyhow!("Không sở hữu vật phẩm."))
+                            }
                         } else {
-                            Err(anyhow::anyhow!("Không sở hữu vật phẩm."))
-                        }
-                    } else {
-                        remove_owned_items(
-                            state,
-                            ch,
-                            data,
-                            msg_type == "sellMany",
-                            msg_type != "destroy",
-                        )
-                        .map_err(anyhow::Error::msg)
-                    };
-                    result.map(|()| ch.clone())
-                })
+                            remove_owned_items(
+                                state,
+                                ch,
+                                data,
+                                msg_type == "sellMany",
+                                msg_type != "destroy",
+                            )
+                            .map_err(anyhow::Error::msg)
+                        };
+                        result.map(|()| Value::Null)
+                    },
+                    |db, ch| *ch = db.characters[&account_id].clone(),
+                )
                 .await;
             match result {
                 Ok(snapshot) => send_room_msg(tx, "me", snapshot),
@@ -2765,6 +2839,65 @@ mod tests {
         assert_eq!(bag_capacity(&state, &ch), 80);
         ch["bagExtra"] = json!(176);
         assert!(inventory_action(&state, &mut ch, "bagExpand", &json!({}), 0.).is_err());
+    }
+
+    #[tokio::test]
+    async fn bag_expansion_tracks_only_committed_unbound_spending() {
+        let state = crate::state::test_support::state();
+        let mut original = state.initial_char_template.clone();
+        original["wallet"] = json!({"khoa":0,"ngoc":1000});
+        original["bagExtra"] = json!(0);
+        state
+            .mutate_persisted(|db| {
+                db.characters.insert(1, original.clone());
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let original = state.db.read().await.characters[&1].clone();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let tmp = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&tmp).await.unwrap();
+        handle_inventory_smith_message(&state, 1, &tx, "bagExpand", &json!({})).await;
+        assert_eq!(state.db.read().await.characters[&1], original);
+        while rx.try_recv().is_ok() {}
+        tokio::fs::remove_dir(&tmp).await.unwrap();
+        handle_inventory_smith_message(&state, 1, &tx, "bagExpand", &json!({})).await;
+        let saved = state.db.read().await.characters[&1].clone();
+        let packets: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|packet| serde_json::from_str(&packet).unwrap())
+            .collect();
+        let public_saved: Value =
+            serde_json::from_slice(&serde_json::to_vec(&saved).unwrap()).unwrap();
+        assert_eq!(
+            packets
+                .iter()
+                .find(|packet| packet["type"] == "me")
+                .unwrap()["data"],
+            public_saved
+        );
+        assert_eq!(saved["wallet"]["ngoc"], 900);
+        let spend = saved["wallet"]["events"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(key, _)| key.starts_with("spend:"))
+            .map(|(_, value)| value.as_i64().unwrap())
+            .sum::<i64>();
+        assert_eq!(spend, 100);
+        state
+            .mutate_persisted(|db| {
+                db.characters.get_mut(&1).unwrap()["wallet"]["khoa"] = json!(200);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        handle_inventory_smith_message(&state, 1, &tx, "bagExpand", &json!({})).await;
+        let reopened = AppState::load(state.base_dir.clone()).unwrap();
+        let ch = reopened.db.read().await.characters[&1].clone();
+        assert_eq!(ch["wallet"]["ngoc"], 900);
+        assert_eq!(ch["wallet"]["khoa"], 0);
+        assert_eq!(ch["wallet"]["events"], saved["wallet"]["events"]);
     }
 
     #[test]

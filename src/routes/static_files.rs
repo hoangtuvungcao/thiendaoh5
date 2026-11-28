@@ -55,6 +55,7 @@ fn safe_public_path(path: &str) -> bool {
             .all(|part| matches!(part, std::path::Component::Normal(_)))
         && path.split('/').all(|part| {
             !part.starts_with('.')
+                && !part.starts_with("native-validation-")
                 && !matches!(
                     part,
                     "node_modules"
@@ -181,6 +182,8 @@ mod tests {
             "assets/%2e%2e/private",
             "assets/../private",
             "release/game.AppImage",
+            "native-validation-20261128/app-debug.apk",
+            "assets/native-validation-20261128/original-app-debug.apk",
         ] {
             assert!(!safe_public_path(path), "{path}");
         }

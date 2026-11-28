@@ -7,7 +7,8 @@ import { d as r, f as i, n as a, r as o } from "./types.js";
 import { a as s, f as c, n as l, o as u, s as d } from "../ui/refText.v2.js";
 import { o as f, s as p } from "./settings.js";
 import { t as m } from "./preloadHelper.v3.js";
-var ee = { vi: () => m(() => import("../data/vi.v2.js").then((e2) => e2.VI_CATALOG), []), en: () => m(() => import("../i18n/en.v3.js").then((e2) => e2.SCREEN_CATALOG), []), "zh-Hans": () => m(() => import("../i18n/zhHans.v3.js").then((e2) => e2.SCREEN_CATALOG), []), "zh-Hant": () => m(() => import("../i18n/zhHant.v2.js").then((e2) => e2.SCREEN_CATALOG), []), ja: () => m(() => import("../i18n/ja.v5.js").then((e2) => e2.SCREEN_CATALOG), []), ko: () => m(() => import("../i18n/ko.v5.js").then((e2) => e2.SCREEN_CATALOG), []), th: () => m(() => import("../i18n/th.v5.js").then((e2) => e2.SCREEN_CATALOG), []), id: () => m(() => import("../i18n/id.v2.js").then((e2) => e2.SCREEN_CATALOG), []) }, h = { vi: () => Promise.resolve(null), en: () => m(() => import("../i18n/en.js").then((e2) => e2.EN_CONTENT), []), "zh-Hans": () => m(() => import("../i18n/zhHans.v5.js").then((e2) => e2.ZH_HANS_CONTENT), []), "zh-Hant": () => m(() => import("../i18n/zhHant.v4.js").then((e2) => e2.ZH_HANT_CONTENT), []), ja: () => m(() => import("../i18n/ja.v6.js").then((e2) => e2.JA_CONTENT), []), ko: () => m(() => import("../i18n/ko.v3.js").then((e2) => e2.KO_CONTENT), []), th: () => m(() => import("../i18n/th.js").then((e2) => e2.TH_CONTENT), []), id: () => m(() => import("../i18n/id.v6.js").then((e2) => e2.ID_CONTENT), []) }, g = false, _ = g ? `vi` : void 0;
+import { contentCatalogEntries, createCatalogLoaders, screenCatalogEntries } from "../i18n/catalogLoaders.js";
+var ee = createCatalogLoaders(m, screenCatalogEntries), h = createCatalogLoaders(m, contentCatalogEntries), g = false, _ = g ? `vi` : void 0;
 async function v() {
   for (g = true; _ !== b.locale; ) {
     let e2 = b.locale;

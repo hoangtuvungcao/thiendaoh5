@@ -16,6 +16,7 @@ pub const REQUIRED_DOCUMENTS: &[&str] = &[
     "tkl_arena_public",
     "tkl_garden_public",
     "tkl_companion_public",
+    "tkl_ky_duyen_public",
 ];
 
 static DOCUMENTS: OnceLock<HashMap<String, Value>> = OnceLock::new();
