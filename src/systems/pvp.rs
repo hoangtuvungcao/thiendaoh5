@@ -126,6 +126,57 @@ pub async fn execute_pvp_skill(
     let Some(p) = room.players.get(sid).filter(|p| p.account_id == account_id) else {
         return true;
     };
+    if target_arg
+        .as_ref()
+        .or(p.target_id.as_ref())
+        .is_none_or(|target| !room.players.contains_key(target))
+    {
+        return false;
+    }
+    match crate::ws::commit_room_change(state, &mut room, |db, pending| {
+        let pending_tx = pending.players[sid].tx.clone();
+        let handled = execute_pvp_skill_in_db(
+            state,
+            pending,
+            db,
+            pvp_enabled,
+            sid,
+            account_id,
+            &pending_tx,
+            requested_skill,
+            target_arg,
+            now,
+        );
+        super::arena::checkpoint_in_db(db, pending, now);
+        Ok(handled)
+    })
+    .await
+    {
+        Ok(handled) => handled,
+        Err(error) => {
+            tracing::error!(%error, account_id, "Could not commit PvP skill");
+            reject_action(tx, "Không thể lưu chiến đấu. Vui lòng thử lại.");
+            true
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn execute_pvp_skill_in_db(
+    state: &AppState,
+    mut room: &mut MapRoom,
+    db: &mut crate::state::PersistentDb,
+    pvp_enabled: bool,
+    sid: &str,
+    account_id: u64,
+    tx: &mpsc::UnboundedSender<String>,
+    requested_skill: &str,
+    target_arg: Option<String>,
+    now: i64,
+) -> bool {
+    let Some(p) = room.players.get(sid).filter(|p| p.account_id == account_id) else {
+        return true;
+    };
     let target_id = target_arg.or_else(|| p.target_id.clone());
     let Some(target_id) = target_id.filter(|id| room.players.contains_key(id)) else {
         return false;
@@ -146,7 +197,6 @@ pub async fn execute_pvp_skill(
     let source_character_for_skill = match super::arena::fighter_character(&room, sid) {
         Some(character) => character,
         None => {
-            let db = state.db.read().await;
             let Some(character) = db.characters.get(&account_id) else {
                 return true;
             };
@@ -188,7 +238,6 @@ pub async fn execute_pvp_skill(
     if def["needTarget"].as_bool().unwrap_or(true) && (cx - px).hypot(cy - py) > range + 0.35 {
         return true;
     }
-    let mut db = state.db.write().await;
     let Some(target_ch) = super::arena::fighter_character(&room, &target_id)
         .or_else(|| db.characters.get(&target_account).cloned())
     else {
@@ -251,33 +300,11 @@ pub async fn execute_pvp_skill(
         + effects::modifier(state, &p.effects, "cdr", now))
     .clamp(0.0, 0.9);
     let cooldown = ((number(def, "cooldownMs") * (1.0 - cdr)).round() as i64).max(global);
-    p.mp -= mp_cost;
-    p.last_attack_at = now;
-    p.skill_cooldowns
-        .insert(skill_id.into(), now.saturating_add(cooldown));
-    p.target_id = Some(target_id.clone());
-    p.meditate = false;
-    if is_basic {
-        p.combo_step = p.combo_step.wrapping_add(1);
-    }
-    let combo = p.combo_step;
-    let skill_cooldowns = p.skill_cooldowns.clone();
-    let remaining_mp = p.mp;
-    if room.map_id != super::arena::MAP {
-        if let Some(ch) = db.characters.get_mut(&account_id) {
-            ch["mp"] = json!(remaining_mp);
-            ch["cooldowns"][skill_id] = json!(now.saturating_add(cooldown));
-            ch["lastCombatAt"] = json!(now);
-            record_quest_event(state, ch, "cast");
-        }
-    }
-    send_room_msg(
-        tx,
-        "me",
-        json!({"mp":room.players[sid].mp,"cooldowns":skill_cooldowns,"now":now}),
-    );
+    let remaining_mp = p.mp - mp_cost;
+    let mut skill_cooldowns = p.skill_cooldowns.clone();
+    skill_cooldowns.insert(skill_id.into(), now.saturating_add(cooldown));
     let heal_out = number(&source_ch["stats"], "healOut")
-        + effects::modifier(state, &room.players[sid].effects, "healOut", now);
+        + effects::modifier(state, &p.effects, "healOut", now);
     let healing = room
         .players
         .iter()
@@ -300,7 +327,29 @@ pub async fn execute_pvp_skill(
             )
         })
         .collect::<HashMap<_, _>>();
-    drop(db);
+    if room.map_id != super::arena::MAP {
+        let source = db.characters.get_mut(&account_id).unwrap();
+        source["mp"] = json!(remaining_mp);
+        source["cooldowns"][skill_id] = json!(now.saturating_add(cooldown));
+        source["lastCombatAt"] = json!(now);
+        record_quest_event(state, source, "cast");
+    }
+    let p = room.players.get_mut(sid).unwrap();
+    p.mp = remaining_mp;
+    p.last_attack_at = now;
+    p.skill_cooldowns
+        .insert(skill_id.into(), now.saturating_add(cooldown));
+    p.target_id = Some(target_id.clone());
+    p.meditate = false;
+    if is_basic {
+        p.combo_step = p.combo_step.wrapping_add(1);
+    }
+    let combo = p.combo_step;
+    send_room_msg(
+        tx,
+        "me",
+        json!({"mp":room.players[sid].mp,"cooldowns":skill_cooldowns,"now":now}),
+    );
     let dir = (cy - py).atan2(cx - px);
     let finisher = combo % def["basic"]["combo"].as_u64().unwrap_or(3).max(1) as u32 == 0;
     let event = if is_basic {
@@ -320,6 +369,24 @@ pub async fn execute_pvp_skill(
         &healing,
         now,
     );
+    // A mixed skill can heal or buff a third player. Persist every eligible
+    // recipient before publishing the buffered support packets.
+    if room.map_id != super::arena::MAP {
+        for player in room.players.values() {
+            let Some(character) = db.characters.get_mut(&player.account_id) else {
+                continue;
+            };
+            if !valid_player(state, room, player, character) {
+                continue;
+            }
+            character["hp"] = json!(player.hp);
+            character["mp"] = json!(player.mp);
+            character["effects"] = json!(effects::serialize(&player.effects, now)
+                .as_object()
+                .map(|effects| effects.values().cloned().collect::<Vec<_>>())
+                .unwrap_or_default());
+        }
+    }
     combat::schedule_skill_zone(
         &mut room, sid, account_id, skill_id, def, skill_lv, cx, cy, now,
     );
@@ -352,9 +419,10 @@ pub async fn execute_pvp_skill(
             execute_at: now.saturating_add(delay.saturating_mul(n as i64)),
         });
     }
-    apply_pvp_hits(
+    apply_pvp_hits_in_transaction(
         state,
         &mut room,
+        db,
         sid,
         account_id,
         skill_id,
@@ -366,10 +434,7 @@ pub async fn execute_pvp_skill(
         combo,
         Some(&target_id),
         now,
-    )
-    .await;
-    drop(room);
-    state.save_db().await;
+    );
     true
 }
 
@@ -378,6 +443,30 @@ pub async fn execute_pvp_pulse(
     room_arc: &Arc<RwLock<MapRoom>>,
     pulse: &SkillPulse,
 ) -> bool {
+    let pvp_enabled = state.config.read().await.combat.pvp_enabled;
+    let mut room = room_arc.write().await;
+    match crate::ws::commit_room_change(state, &mut room, |db, pending| {
+        let handled = execute_pvp_pulse_in_db(state, pending, db, pulse, pvp_enabled);
+        super::arena::checkpoint_in_db(db, pending, Utc::now().timestamp_millis());
+        Ok(handled)
+    })
+    .await
+    {
+        Ok(handled) => handled,
+        Err(error) => {
+            tracing::error!(%error, "Could not commit queued PvP impact");
+            true
+        }
+    }
+}
+
+pub(crate) fn execute_pvp_pulse_in_db(
+    state: &AppState,
+    room: &mut MapRoom,
+    db: &mut crate::state::PersistentDb,
+    pulse: &SkillPulse,
+    pvp_enabled: bool,
+) -> bool {
     let Some(target) = pulse
         .target
         .as_deref()
@@ -385,11 +474,13 @@ pub async fn execute_pvp_pulse(
     else {
         return false;
     };
+    if room.map_id != super::arena::MAP && !pvp_enabled {
+        return true;
+    }
     let now = Utc::now().timestamp_millis();
     let Some(base_def) = state.skills_catalog.get(&pulse.skill_id) else {
         return true;
     };
-    let mut room = room_arc.write().await;
     let Some(p) = room
         .players
         .get(&pulse.session_id)
@@ -404,7 +495,6 @@ pub async fn execute_pvp_pulse(
     let source_character = match super::arena::fighter_character(&room, &pulse.session_id) {
         Some(character) => character,
         None => {
-            let db = state.db.read().await;
             let Some(character) = db.characters.get(&pulse.account_id) else {
                 return true;
             };
@@ -429,9 +519,10 @@ pub async fn execute_pvp_pulse(
                 .unwrap_or(1)
         })
         .max(1);
-    apply_pvp_hits(
+    apply_pvp_hits_in_transaction(
         state,
-        &mut room,
+        room,
+        db,
         &pulse.session_id,
         pulse.account_id,
         &pulse.skill_id,
@@ -443,8 +534,7 @@ pub async fn execute_pvp_pulse(
         combo,
         Some(target),
         now,
-    )
-    .await;
+    );
     true
 }
 
@@ -509,10 +599,45 @@ pub async fn apply_pvp_hits(
     primary: Option<&str>,
     now: i64,
 ) -> bool {
-    if protected_map(state, room) || !offensive(def) {
+    if room.map_id != super::arena::MAP && !state.config.read().await.combat.pvp_enabled {
         return false;
     }
-    if room.map_id != super::arena::MAP && !state.config.read().await.combat.pvp_enabled {
+    let committed = crate::ws::commit_room_change(state, room, |db, pending| {
+        let hit = apply_pvp_hits_in_transaction(
+            state, pending, db, sid, account_id, _skill_id, def, skill_lv, x, y, dir, combo_step,
+            primary, now,
+        );
+        super::arena::checkpoint_in_db(db, pending, now);
+        Ok(hit)
+    })
+    .await;
+    match committed {
+        Ok(hit) => hit,
+        Err(error) => {
+            tracing::error!(%error, account_id, "Could not commit PvP hit");
+            false
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_pvp_hits_in_transaction(
+    state: &AppState,
+    room: &mut MapRoom,
+    db: &mut crate::state::PersistentDb,
+    sid: &str,
+    account_id: u64,
+    _skill_id: &str,
+    def: &Value,
+    skill_lv: i64,
+    x: f64,
+    y: f64,
+    dir: f64,
+    combo_step: u32,
+    primary: Option<&str>,
+    now: i64,
+) -> bool {
+    if protected_map(state, room) || !offensive(def) {
         return false;
     }
     let Some(source) = room
@@ -522,11 +647,8 @@ pub async fn apply_pvp_hits(
     else {
         return false;
     };
-    let source_ch = {
-        let db = state.db.read().await;
-        super::arena::fighter_character(room, sid)
-            .or_else(|| db.characters.get(&account_id).cloned())
-    };
+    let source_ch = super::arena::fighter_character(room, sid)
+        .or_else(|| db.characters.get(&account_id).cloned());
     let Some(source_ch) = source_ch else {
         return false;
     };
@@ -588,7 +710,6 @@ pub async fn apply_pvp_hits(
     };
     let source_level = level(&source_ch);
     let mut targets = {
-        let db = state.db.read().await;
         room.players
             .iter()
             .filter_map(|(id, p)| {
@@ -783,7 +904,6 @@ pub async fn apply_pvp_hits(
     changed.sort();
     changed.dedup();
     let mut patches = serde_json::Map::new();
-    let mut db = state.db.write().await;
     if room.map_id != super::arena::MAP && total_lost > 0 {
         if let Some(ch) = db.characters.get_mut(&account_id) {
             super::cultivation::gain_combat_energy(ch, now);
@@ -795,7 +915,7 @@ pub async fn apply_pvp_hits(
             .map(|(_, p)| p.account_id)
             .collect();
         for victim in victims {
-            super::social_economy::record_pvp_kill(state, &mut db, account_id, victim, now);
+            super::social_economy::record_pvp_kill(state, db, account_id, victim, now);
         }
     }
     for id in changed {
@@ -836,7 +956,6 @@ pub async fn apply_pvp_hits(
         );
         patches.insert(id, serialize_player_entity(p));
     }
-    drop(db);
     if !patches.is_empty() {
         broadcast_room_packet(room, &json!({"_op":"patch","players":patches}));
     }
@@ -888,6 +1007,153 @@ mod tests {
             room.write().await.players.insert(id.into(), p);
         }
         (state, room, tx, rx)
+    }
+
+    #[tokio::test]
+    async fn pvp_storage_failure_preserves_costs_vitals_and_suppresses_hit_packets() {
+        let (state, room, tx, mut rx) = fixture().await;
+        state.save_db().await.unwrap();
+        let before = serde_json::to_value(&*state.db.read().await).unwrap();
+        let persisted = std::fs::read(state.data_dir.join("runtime_db.json")).unwrap();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        let original_mp = room.read().await.players["attacker"].mp;
+        execute_pvp_skill(
+            &state,
+            &room,
+            "attacker",
+            1,
+            &tx,
+            "th_loiDinh",
+            Some("victim".into()),
+        )
+        .await;
+        assert_eq!(room.read().await.players["attacker"].mp, original_mp);
+        assert!(room.read().await.players["attacker"]
+            .skill_cooldowns
+            .is_empty());
+        while let Ok(packet) = rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            assert_ne!(packet["type"], "me");
+            assert_ne!(packet["type"], "fx");
+        }
+        let definition = state.skills_catalog["th_loiDinh"].clone();
+        let mut current = room.write().await;
+        assert!(
+            !apply_pvp_hits(
+                &state,
+                &mut current,
+                "attacker",
+                1,
+                "th_loiDinh",
+                &definition,
+                1,
+                12.0,
+                10.0,
+                0.0,
+                0,
+                Some("victim"),
+                Utc::now().timestamp_millis()
+            )
+            .await
+        );
+        assert_eq!(current.players["attacker"].mp, original_mp);
+        assert_eq!(current.players["attacker"].hp, 10000);
+        assert_eq!(current.players["victim"].hp, 10000);
+        assert!(rx.try_recv().is_err());
+        drop(current);
+        assert_eq!(
+            serde_json::to_value(&*state.db.read().await).unwrap(),
+            before
+        );
+        assert_eq!(
+            std::fs::read(state.data_dir.join("runtime_db.json")).unwrap(),
+            persisted
+        );
+        std::fs::remove_dir(blocked).unwrap();
+    }
+
+    #[tokio::test]
+    async fn mixed_pvp_support_commits_allies_with_attack_and_rolls_back_together() {
+        let (mut state, room, tx, mut rx) = fixture().await;
+        let definition = Arc::get_mut(&mut state)
+            .unwrap()
+            .skills_catalog
+            .get_mut("th_loiDinh")
+            .unwrap();
+        definition["heal"] = json!(0.2);
+        definition["shape"]["radius"] = json!(4.0);
+        definition["effects"] = json!([
+            {"id":"shield","to":"allies","durationMs":8000,"shieldPct":0.1}
+        ]);
+        let mut ally = state.db.read().await.characters[&1].clone();
+        ally["name"] = json!("Ally");
+        ally["hp"] = json!(1000);
+        ally["party"] = json!("support-party");
+        state.db.write().await.characters.get_mut(&1).unwrap()["party"] = json!("support-party");
+        state.db.write().await.characters.insert(3, ally);
+        let mut ally_player = room.read().await.players["attacker"].clone();
+        ally_player.session_id = "ally".into();
+        ally_player.account_id = 3;
+        ally_player.name = "Ally".into();
+        ally_player.hp = 1000;
+        ally_player.x = 11.0;
+        room.write()
+            .await
+            .players
+            .insert("ally".into(), ally_player);
+        state.save_db().await.unwrap();
+        let before = state.db.read().await.characters.clone();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+
+        execute_pvp_skill(
+            &state,
+            &room,
+            "attacker",
+            1,
+            &tx,
+            "th_loiDinh",
+            Some("victim".into()),
+        )
+        .await;
+        assert_eq!(state.db.read().await.characters, before);
+        assert_eq!(room.read().await.players["ally"].hp, 1000);
+        assert!(room.read().await.players["ally"].effects.is_empty());
+        while let Ok(packet) = rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            assert_ne!(packet["type"], "me");
+            assert_ne!(packet["type"], "fx");
+            assert_ne!(packet["_op"], "patch");
+        }
+
+        std::fs::remove_dir(&blocked).unwrap();
+        execute_pvp_skill(
+            &state,
+            &room,
+            "attacker",
+            1,
+            &tx,
+            "th_loiDinh",
+            Some("victim".into()),
+        )
+        .await;
+        let current = room.read().await;
+        assert!(current.players["ally"].hp > 1000);
+        assert!(current.players["ally"].effects.contains_key("shield"));
+        let db = state.db.read().await;
+        assert_eq!(db.characters[&3]["hp"], current.players["ally"].hp);
+        assert_eq!(db.characters[&3]["effects"][0]["id"], "shield");
+        assert!(current.players["victim"].hp < 10000);
+        let committed = db.characters.clone();
+        drop(db);
+        drop(current);
+        let restarted = AppState::load_with_catalog_overrides(
+            state.base_dir.clone(),
+            crate::catalog::test_documents(),
+        )
+        .unwrap();
+        assert_eq!(restarted.db.read().await.characters, committed);
     }
 
     #[test]

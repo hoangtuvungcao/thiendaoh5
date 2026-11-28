@@ -5,7 +5,9 @@ use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::{mpsc, Mutex, RwLock};
@@ -16,7 +18,7 @@ pub const CLIENT_REVISION: &str =
     "f7d2b062b106308ab2021e06ed2b8fa6ab349f067388da76b4c59d0f9791d6fc";
 pub const CLIENT_VERSION: u32 = 155;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AccountRecord {
     pub id: u64,
     pub username: String,
@@ -33,7 +35,7 @@ pub struct GateTicket {
     pub token: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SepayOrder {
     pub code: String,
     pub account_id: u64,
@@ -67,7 +69,7 @@ pub struct SepayOrder {
     pub first_bonus_applied: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct GiftcodeRecord {
     pub code: String,
     pub items: Vec<Value>,
@@ -77,8 +79,11 @@ pub struct GiftcodeRecord {
     pub used_by: Vec<u64>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct PersistentDb {
+    /// PostgreSQL commit revision; stale snapshot writers cannot replace newer state.
+    #[serde(default)]
+    pub revision: u64,
     pub next_account_id: u64,
     pub accounts: HashMap<String, AccountRecord>,
     pub characters: HashMap<u64, Value>,
@@ -216,20 +221,14 @@ pub(crate) mod test_support {
     use super::*;
 
     pub(crate) fn state() -> Arc<AppState> {
-        // Build a fresh database from immutable catalogs. Never load or modify
-        // real accounts, configuration, or runtime_db.json during tests.
+        // Build isolated state from fixtures in the consolidated SQL seed.
         let directory = std::env::temp_dir().join(format!("thiendao-test-{}", Uuid::new_v4()));
         std::fs::create_dir_all(directory.join("data")).unwrap();
-        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data");
-        for name in [
-            "tkl_full_maps_monsters_quests_npcs.json",
-            "tkl_full_mechanics.json",
-            "tkl_full_items.json",
-            "initial_character_template.json",
-        ] {
-            std::fs::copy(source.join(name), directory.join("data").join(name)).unwrap();
-        }
-        AppState::load(directory).unwrap()
+        AppState::load_with_catalog_overrides(directory, crate::catalog::test_documents()).unwrap()
+    }
+
+    fn base_catalogs_from_files(_data_dir: &Path) -> HashMap<String, Value> {
+        crate::catalog::test_documents()
     }
 
     pub(crate) fn player(account_id: u64, tx: mpsc::UnboundedSender<String>) -> PlayerRoomEntity {
@@ -304,7 +303,11 @@ pub(crate) mod test_support {
             .insert(1, json!({"linhThach":0}));
         for n in 1..=10 {
             state.db.write().await.characters.get_mut(&1).unwrap()["linhThach"] = json!(n);
-            tokio::join!(state.save_db(), state.save_db(), state.save_db());
+            let (first, second, third) =
+                tokio::join!(state.save_db(), state.save_db(), state.save_db());
+            first.unwrap();
+            second.unwrap();
+            third.unwrap();
             let persisted: PersistentDb = serde_json::from_slice(
                 &tokio::fs::read(state.data_dir.join("runtime_db.json"))
                     .await
@@ -324,7 +327,7 @@ pub(crate) mod test_support {
             .await
             .characters
             .insert(1, json!({"linhThach":10}));
-        state.save_db().await;
+        state.save_db().await.unwrap();
         let path = state.data_dir.join("runtime_db.json");
         let before = tokio::fs::read(&path).await.unwrap();
         tokio::fs::create_dir(state.data_dir.join("runtime_db.json.tmp"))
@@ -364,15 +367,53 @@ pub(crate) mod test_support {
     }
 
     #[test]
-    fn admin_catalog_table_override_is_used_after_restart() {
+    fn sql_catalog_table_override_is_used_after_restart() {
         let state = state();
         let tables = state.base_dir.join("database/tables");
         std::fs::create_dir_all(&tables).unwrap();
         let mut maps = serde_json::to_value(&state.maps).unwrap();
         maps["vanKhe"]["w"] = json!(123);
         std::fs::write(tables.join("maps.json"), serde_json::to_vec(&maps).unwrap()).unwrap();
-        let reopened = AppState::load(state.base_dir.clone()).unwrap();
+        let mut documents = crate::catalog::test_documents();
+        documents.insert("maps".into(), maps);
+        let reopened =
+            AppState::load_with_catalog_overrides(state.base_dir.clone(), documents).unwrap();
         assert_eq!(reopened.maps["vanKhe"]["w"], 123);
+    }
+
+    #[test]
+    fn postgres_catalog_overrides_are_authoritative_and_missing_rows_use_static_data() {
+        let state = state();
+        let tables = state.base_dir.join("database/tables");
+        std::fs::create_dir_all(&tables).unwrap();
+        std::fs::write(
+            tables.join("maps.json"),
+            serde_json::to_vec(&json!({
+                "vanKhe": {"id":"vanKhe","name":"Stale local map","w":777}
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let base_catalogs = base_catalogs_from_files(&state.data_dir);
+        let from_static =
+            AppState::load_with_catalog_overrides(state.base_dir.clone(), base_catalogs.clone())
+                .unwrap();
+        assert_ne!(from_static.maps["vanKhe"]["w"], 777);
+
+        let sql_maps = json!({
+            "vanKhe": {"id":"vanKhe","name":"SQL map","w":456}
+        });
+        let from_sql = AppState::load_with_catalog_overrides(
+            state.base_dir.clone(),
+            base_catalogs
+                .into_iter()
+                .chain([("maps".to_owned(), sql_maps)])
+                .collect(),
+        )
+        .unwrap();
+        assert_eq!(from_sql.maps["vanKhe"]["w"], 456);
+        assert_eq!(from_sql.maps["vanKhe"]["name"], "SQL map");
     }
 }
 
@@ -422,31 +463,48 @@ pub struct AppState {
 
 impl AppState {
     pub fn load(base_dir: PathBuf) -> Result<Arc<Self>> {
+        #[cfg(test)]
+        return Self::load_internal(base_dir, Some(crate::catalog::test_documents()));
+        #[cfg(not(test))]
+        anyhow::bail!(
+            "Catalogs must be loaded from PostgreSQL before constructing state at {}",
+            base_dir.display()
+        )
+    }
+
+    /// Builds state using catalog documents already selected by PostgreSQL.
+    /// Required SQL documents are validated before building gameplay indexes.
+    pub fn load_with_catalog_overrides(
+        base_dir: PathBuf,
+        catalog_overrides: HashMap<String, Value>,
+    ) -> Result<Arc<Self>> {
+        Self::load_internal(base_dir, Some(catalog_overrides))
+    }
+
+    fn load_internal(
+        base_dir: PathBuf,
+        catalog_overrides: Option<HashMap<String, Value>>,
+    ) -> Result<Arc<Self>> {
         let web_dir = base_dir.join("web");
         let data_dir = base_dir.join("data");
-        let tables_dir = base_dir.join("database").join("tables");
-        let postgres_configured = std::env::var_os("DATABASE_URL").is_some();
-        // PostgreSQL is authoritative when configured. Do not make a valid SQL
-        // deployment depend on stale or malformed local runtime/config JSON.
-        let server_cfg = if postgres_configured {
-            ServerConfig::default()
-        } else {
-            ServerConfig::load_or_default(&data_dir.join("server_config.json"))?
-        };
+        let catalog_overrides = catalog_overrides.context("PostgreSQL catalogs are required")?;
+        crate::catalog::validate(&catalog_overrides)?;
+        #[cfg(not(test))]
+        let server_cfg = ServerConfig::default();
+        #[cfg(test)]
+        let server_cfg = ServerConfig::load_or_default(&data_dir.join("server_config.json"))?;
+        #[cfg(not(test))]
+        let sepay_config = crate::routes::payment::SepayConfig::default();
+        #[cfg(test)]
         let sepay_config = crate::routes::payment::SepayConfig::load(&data_dir)?;
 
-        let mut mm_raw: Value = serde_json::from_str(&std::fs::read_to_string(
-            data_dir.join("tkl_full_maps_monsters_quests_npcs.json"),
-        )?)?;
-        let mut mech_raw: Value = serde_json::from_str(&std::fs::read_to_string(
-            data_dir.join("tkl_full_mechanics.json"),
-        )?)?;
+        let mut mm_raw = catalog_overrides["tkl_full_maps_monsters_quests_npcs"].clone();
+        let mut mech_raw = catalog_overrides["tkl_full_mechanics"].clone();
         // Admin catalog edits become authoritative on restart, consistently
         // across every table actually loaded by the game server.
         for table in ["maps", "monsters", "quests", "npcs"] {
-            let path = tables_dir.join(format!("{}.json", table));
-            if path.exists() {
-                let data: Value = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+            let data = catalog_overrides.get(table).cloned();
+            if let Some(data) = data {
                 mm_raw[table] = data.get(table).cloned().unwrap_or(data);
             }
         }
@@ -455,28 +513,22 @@ impl AppState {
             ("realms", "realms"),
             ("skills", "skills"),
         ] {
-            let path = tables_dir.join(format!("{}.json", table));
-            if path.exists() {
-                let data: Value = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+            let data = catalog_overrides.get(table).cloned();
+            if let Some(data) = data {
                 mech_raw[key] = data.get(table).cloned().unwrap_or(data);
             }
         }
-        let items_raw: Value = if tables_dir.join("items.json").exists() {
-            let v: Value =
-                serde_json::from_str(&std::fs::read_to_string(tables_dir.join("items.json"))?)?;
+        let items_override = catalog_overrides.get("items").cloned();
+        let items_raw: Value = if let Some(v) = items_override {
             if v.get("items").is_some() {
                 v
             } else {
                 json!({"items": v})
             }
         } else {
-            serde_json::from_str(&std::fs::read_to_string(
-                data_dir.join("tkl_full_items.json"),
-            )?)?
+            catalog_overrides["tkl_full_items"].clone()
         };
-        let initial_char_template: Value = serde_json::from_str(&std::fs::read_to_string(
-            data_dir.join("initial_character_template.json"),
-        )?)?;
+        let initial_char_template = catalog_overrides["initial_character_template"].clone();
 
         let mut maps = HashMap::new();
         if let Some(obj) = mm_raw.get("maps").and_then(|v| v.as_object()) {
@@ -552,15 +604,17 @@ impl AppState {
             }
         }
 
-        let shop_public: Value =
-            serde_json::from_str(include_str!("systems/shop_public_data.json"))?;
+        let shop_public = &catalog_overrides["shop_public_data"];
         if let Some(overrides) = shop_public["itemOverrides"].as_object() {
             for (id, item) in overrides {
                 items_catalog.insert(id.clone(), item.clone());
             }
         }
 
-        let mut db = load_runtime_db(&data_dir, postgres_configured)?;
+        #[cfg(not(test))]
+        let mut db = PersistentDb::default();
+        #[cfg(test)]
+        let mut db = load_runtime_db(&data_dir, std::env::var_os("DATABASE_URL").is_some())?;
         if db.next_account_id == 0 {
             db.next_account_id = 1;
         }
@@ -648,52 +702,41 @@ impl AppState {
             .store(multiplier.to_bits(), Ordering::Relaxed);
     }
 
-    /// Connect PostgreSQL when DATABASE_URL is configured. Existing JSON
-    /// runtime data is never imported implicitly: an empty SQL database plus
-    /// a populated JSON database is an error that requires an explicit import.
+    /// Connect the authoritative SQL store and reload runtime/configuration.
     pub async fn initialize_storage(&self) -> Result<()> {
         let Ok(database_url) = std::env::var("DATABASE_URL") else {
-            return Ok(());
+            anyhow::bail!("DATABASE_URL is required; local file persistence is disabled");
         };
         if database_url.trim().is_empty() {
             anyhow::bail!("DATABASE_URL is set but empty");
         }
 
-        let repository =
-            std::sync::Arc::new(crate::storage::PgRepository::connect(&database_url).await?);
+        let repository = if let Some(repository) = self.storage.read().await.clone() {
+            repository
+        } else {
+            std::sync::Arc::new(crate::storage::PgRepository::connect(&database_url).await?)
+        };
         match repository.load().await? {
             Some(persisted) => *self.db.write().await = persisted,
             None => {
-                // A blank destination must never silently start a fresh world
-                // while an old local save exists. Existing SQL state, however,
-                // is deliberately independent of stale local JSON files.
-                let legacy = load_runtime_db(&self.data_dir, false).context(
-                    "PostgreSQL is empty and the local runtime save cannot be safely inspected",
-                )?;
-                if has_player_data(&legacy) {
-                    anyhow::bail!("PostgreSQL is empty while data/runtime_db.json has player data; export and explicitly import/verify it before switching storage");
-                }
-                let snapshot = self.db.read().await.clone();
-                repository.store(&snapshot).await?;
+                let mut db = self.db.write().await;
+                db.revision = repository.store(&db).await?;
             }
         }
-        let cfg = match repository.load_server_config().await? {
-            Some(database_config) => database_config,
-            None => {
-                let config_path = self.data_dir.join("server_config.json");
-                let local_config = if config_path.exists() {
-                    serde_json::from_slice::<ServerConfig>(&std::fs::read(&config_path)?)?
-                } else {
-                    ServerConfig::default()
-                };
-                local_config.validate()?;
-                repository.store_server_config(&local_config).await?;
-                local_config
-            }
-        };
+        let cfg = repository
+            .load_server_config()
+            .await?
+            .context("PostgreSQL server configuration is missing; apply database.sql")?;
         cfg.validate()?;
         self.set_quest_reward_multiplier(cfg.rates.tu_vi_quest_multiplier);
         *self.config.write().await = cfg;
+
+        let sepay_config = repository
+            .load_sepay_config()
+            .await?
+            .context("PostgreSQL SePay configuration is missing; apply database.sql")?;
+        *self.sepay_config.write().await = sepay_config;
+
         self.token_to_account.clear();
         for account in self.db.read().await.accounts.values() {
             self.token_to_account
@@ -707,59 +750,219 @@ impl AppState {
         if let Some(repository) = self.storage.read().await.clone() {
             repository.store_server_config(config).await
         } else {
-            config.save(&self.data_dir.join("server_config.json"))
+            #[cfg(test)]
+            return config.save(&self.data_dir.join("server_config.json"));
+            #[cfg(not(test))]
+            anyhow::bail!("PostgreSQL storage has not been initialized")
         }
     }
 
-    pub async fn save_db(&self) {
-        // Serialize writers before taking the snapshot, so an older snapshot cannot
-        // overwrite a newer one and concurrent saves cannot share a temporary file.
+    pub async fn save_db(&self) -> Result<()> {
+        // This explicit flush is for bootstrap/shutdown and test fixtures. Game
+        // operations must use mutate_persisted so failure also rejects the action.
         let _save_guard = self.save_lock.lock().await;
-        let snapshot = self.db.read().await.clone();
-        let result = self.persist_db_snapshot(&snapshot).await;
-        if let Err(error) = result {
-            tracing::error!(%error, "Could not persist game database");
-        }
+        let mut db = self.db.write().await;
+        db.revision = self.persist_db_snapshot(&db).await?;
+        Ok(())
     }
 
     /// Persist a state change before reporting it as successful. The save lock
-    /// serializes transactions with legacy saves; the database write lock stays
-    /// held until the durable backend commit succeeds or the old value is restored.
+    /// serializes local writers; PostgreSQL serializes the same operation across
+    /// processes. Only committed drafts become visible through the memory cache.
     pub async fn mutate_persisted<T, F>(&self, change: F) -> Result<T>
+    where
+        F: FnOnce(&mut PersistentDb) -> Result<T>,
+    {
+        self.mutate_persisted_with_documents(change, None, None)
+            .await
+    }
+
+    pub async fn mutate_persisted_with_documents<T, F>(
+        &self,
+        change: F,
+        server: Option<&ServerConfig>,
+        sepay: Option<&crate::routes::payment::SepayConfig>,
+    ) -> Result<T>
+    where
+        F: FnOnce(&mut PersistentDb) -> Result<T>,
+    {
+        self.mutate_persisted_documents(
+            change,
+            crate::storage::RuntimeDocuments::Configurations { server, sepay },
+        )
+        .await
+    }
+
+    pub async fn mutate_persisted_with_catalog_row<T, F>(
+        &self,
+        change: F,
+        name: &str,
+        key: &str,
+        value: &Value,
+    ) -> Result<T>
+    where
+        F: FnOnce(&mut PersistentDb) -> Result<T>,
+    {
+        self.mutate_persisted_documents(
+            change,
+            crate::storage::RuntimeDocuments::CatalogRow { name, key, value },
+        )
+        .await
+    }
+
+    async fn mutate_persisted_documents<T, F>(
+        &self,
+        change: F,
+        documents: crate::storage::RuntimeDocuments<'_>,
+    ) -> Result<T>
     where
         F: FnOnce(&mut PersistentDb) -> Result<T>,
     {
         let _save_guard = self.save_lock.lock().await;
         let mut db = self.db.write().await;
-        let previous = db.clone();
-        let result = match change(&mut db) {
-            Ok(value) => value,
-            Err(error) => {
-                *db = previous;
-                return Err(error);
-            }
-        };
-
-        if let Err(error) = self.persist_db_snapshot(&db).await {
-            *db = previous;
-            return Err(error);
+        if let Some(repository) = self.storage.read().await.clone() {
+            let (result, committed) = repository.mutate(change, documents).await?;
+            *db = committed;
+            return Ok(result);
         }
-        Ok(result)
+
+        #[cfg(test)]
+        {
+            let mut draft = db.clone();
+            let result = change(&mut draft)?;
+            self.persist_test_snapshot_and_documents(&mut draft, documents)
+                .await?;
+            *db = draft;
+            Ok(result)
+        }
+        #[cfg(not(test))]
+        anyhow::bail!("PostgreSQL storage has not been initialized")
     }
 
-    async fn persist_db_snapshot(&self, snapshot: &PersistentDb) -> Result<()> {
+    async fn persist_db_snapshot(&self, snapshot: &PersistentDb) -> Result<u64> {
         if let Some(repository) = self.storage.read().await.clone() {
             return repository.store(snapshot).await;
         }
+        #[cfg(test)]
+        {
+            // Legacy fault-injection fixtures stay isolated from production storage.
+            use tokio::io::AsyncWriteExt;
+            let bytes = serde_json::to_vec_pretty(snapshot)?;
+            let temporary = self.data_dir.join("runtime_db.json.tmp");
+            let mut file = tokio::fs::File::create(&temporary).await?;
+            file.write_all(&bytes).await?;
+            file.sync_all().await?;
+            drop(file);
+            tokio::fs::rename(temporary, self.data_dir.join("runtime_db.json")).await?;
+            Ok(snapshot.revision)
+        }
+        #[cfg(not(test))]
+        anyhow::bail!("PostgreSQL storage has not been initialized")
+    }
+
+    #[cfg(test)]
+    async fn persist_test_snapshot_and_documents(
+        &self,
+        snapshot: &mut PersistentDb,
+        documents: crate::storage::RuntimeDocuments<'_>,
+    ) -> Result<()> {
         use tokio::io::AsyncWriteExt;
-        let json_bytes = serde_json::to_vec_pretty(snapshot)?;
-        let tmp_path = self.data_dir.join("runtime_db.json.tmp");
-        let final_path = self.data_dir.join("runtime_db.json");
-        let mut file = tokio::fs::File::create(&tmp_path).await?;
-        file.write_all(&json_bytes).await?;
-        file.sync_all().await?;
-        drop(file);
-        tokio::fs::rename(&tmp_path, &final_path).await?;
+
+        let mut changes = vec![(
+            self.data_dir.join("runtime_db.json"),
+            self.data_dir.join("runtime_db.json.tmp"),
+            serde_json::to_vec_pretty(snapshot)?,
+        )];
+        let mut document = |path: PathBuf, bytes: Vec<u8>| {
+            let temporary = path.with_extension(format!("{}.tmp", Uuid::new_v4().simple()));
+            changes.push((path, temporary, bytes));
+        };
+        match documents {
+            crate::storage::RuntimeDocuments::Configurations { server, sepay } => {
+                if let Some(config) = server {
+                    config.validate()?;
+                    document(
+                        self.data_dir.join("server_config.json"),
+                        serde_json::to_vec_pretty(config)?,
+                    );
+                }
+                if let Some(config) = sepay {
+                    config.validate()?;
+                    document(
+                        self.data_dir.join("sepay_config.json"),
+                        serde_json::to_vec_pretty(config)?,
+                    );
+                }
+            }
+            crate::storage::RuntimeDocuments::CatalogRow { name, key, value } => {
+                crate::storage::validate_catalog_name(name)?;
+                let path = self
+                    .base_dir
+                    .join("database/tables")
+                    .join(format!("{name}.json"));
+                let mut payload: Value = serde_json::from_slice(&tokio::fs::read(&path).await?)?;
+                crate::storage::validate_catalog_payload(&payload)?;
+                anyhow::ensure!(
+                    !key.is_empty() && key.len() <= 128,
+                    "Invalid editable catalog row key"
+                );
+                anyhow::ensure!(
+                    crate::storage::replace_catalog_row(&mut payload, key, value.clone()),
+                    "Editable catalog row does not exist"
+                );
+                document(path, serde_json::to_vec_pretty(&payload)?);
+            }
+        }
+
+        // Stage every file first. Failure fixtures for any document must leave
+        // the runtime file and all other documents exactly as they were.
+        let mut staged = Vec::new();
+        for (path, temporary, bytes) in changes {
+            let previous = match tokio::fs::read(&path).await {
+                Ok(bytes) => Some(bytes),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+                Err(error) => {
+                    for (_, temporary, _) in &staged {
+                        let _ = tokio::fs::remove_file(temporary).await;
+                    }
+                    return Err(error.into());
+                }
+            };
+            let mut options = tokio::fs::OpenOptions::new();
+            options.write(true).create(true).truncate(true);
+            #[cfg(unix)]
+            options.mode(0o600);
+            let staged_file = async {
+                let mut file = options.open(&temporary).await?;
+                file.write_all(&bytes).await?;
+                file.sync_all().await?;
+                Ok::<_, anyhow::Error>(())
+            }
+            .await;
+            if let Err(error) = staged_file {
+                for (_, temporary, _) in &staged {
+                    let _ = tokio::fs::remove_file(temporary).await;
+                }
+                return Err(error);
+            }
+            staged.push((path, temporary, previous));
+        }
+
+        for (index, (path, temporary, _)) in staged.iter().enumerate() {
+            if let Err(error) = tokio::fs::rename(temporary, path).await {
+                for (path, _, previous) in &staged[..index] {
+                    if let Some(bytes) = previous {
+                        tokio::fs::write(path, bytes).await?;
+                    } else {
+                        tokio::fs::remove_file(path).await?;
+                    }
+                }
+                for (_, temporary, _) in &staged[index..] {
+                    let _ = tokio::fs::remove_file(temporary).await;
+                }
+                return Err(error.into());
+            }
+        }
         Ok(())
     }
 
@@ -1436,18 +1639,7 @@ impl AppState {
     }
 }
 
-fn has_player_data(db: &PersistentDb) -> bool {
-    !db.accounts.is_empty()
-        || !db.characters.is_empty()
-        || !db.orders.is_empty()
-        || !db.market_listings.is_empty()
-        || !db.market_sales.is_empty()
-        || !db.shop_stock.is_empty()
-        || !db.guilds.is_empty()
-        || !db.admin_history.is_empty()
-        || !db.sepay_transactions.is_empty()
-}
-
+#[cfg(test)]
 fn load_runtime_db(data_dir: &Path, ignore_local: bool) -> Result<PersistentDb> {
     if ignore_local {
         return Ok(PersistentDb::default());

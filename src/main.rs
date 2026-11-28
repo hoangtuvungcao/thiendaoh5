@@ -1,3 +1,4 @@
+mod catalog;
 mod config;
 mod deployment;
 mod http_security;
@@ -34,6 +35,7 @@ use crate::routes::{
     static_files::{admin_html_handler, standalone_static_handler},
 };
 use crate::state::AppState;
+use anyhow::Context;
 use axum::{
     http::HeaderValue,
     routing::{get, post},
@@ -45,14 +47,6 @@ use tower_http::cors::{Any, CorsLayer};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args
-        .first()
-        .is_some_and(|arg| arg == "--import-runtime-json")
-    {
-        storage::run_legacy_import_cli(&args[1..]).await?;
-        return Ok(());
-    }
     deployment::validate(std::env::var("APP_ENV").ok().as_deref())?;
 
     tracing_subscriber::fmt()
@@ -66,7 +60,19 @@ async fn main() -> anyhow::Result<()> {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
 
-    let state = AppState::load(base_dir)?;
+    // Catalogs must be selected before AppState builds indexes. PostgreSQL is
+    // required so runtime storage cannot silently switch to local JSON.
+    let database_url = std::env::var("DATABASE_URL")
+        .context("DATABASE_URL is required; file-backed runtime storage is disabled")?;
+    anyhow::ensure!(
+        !database_url.trim().is_empty(),
+        "DATABASE_URL is set but empty"
+    );
+    let repository = std::sync::Arc::new(storage::PgRepository::connect(&database_url).await?);
+    let catalogs = repository.load_all_catalogs().await?;
+    catalog::initialize(catalogs.clone())?;
+    let state = AppState::load_with_catalog_overrides(base_dir, catalogs)?;
+    *state.storage.write().await = Some(repository);
     state.initialize_storage().await?;
     tracing::info!(
         "Loaded Thiên Kiếp Lục Standalone Server: {} maps, {} monsters, {} quests, {} items, {} skills, {} sects",
@@ -236,7 +242,7 @@ async fn main() -> anyhow::Result<()> {
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
-    state.save_db().await;
+    state.save_db().await?;
     Ok(())
 }
 

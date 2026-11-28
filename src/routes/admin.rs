@@ -13,6 +13,8 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+static CONFIGURATION_WRITES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 pub(super) fn record_admin_history(db: &mut PersistentDb, mut event: Value) {
     event["at"] = json!(Utc::now().timestamp_millis());
     db.admin_history.insert(0, event);
@@ -23,6 +25,33 @@ fn admin_error(message: &str) -> Response {
     (
         StatusCode::BAD_REQUEST,
         Json(json!({"ok": false, "error": message})),
+    )
+        .into_response()
+}
+
+#[derive(Debug)]
+struct AdminMutationError(StatusCode, String);
+
+impl std::fmt::Display for AdminMutationError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.1)
+    }
+}
+
+impl std::error::Error for AdminMutationError {}
+
+fn reject_admin_change(status: StatusCode, message: &str) -> anyhow::Error {
+    AdminMutationError(status, message.to_owned()).into()
+}
+
+fn admin_commit_error(error: anyhow::Error) -> Response {
+    if let Some(rejection) = error.downcast_ref::<AdminMutationError>() {
+        return (rejection.0, Json(json!({"ok":false,"error":rejection.1}))).into_response();
+    }
+    tracing::error!(%error, "Could not commit administrative operation");
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({"ok":false,"code":"STORAGE_UNAVAILABLE","error":"Chưa lưu được thay đổi. Hãy thử lại."})),
     )
         .into_response()
 }
@@ -57,24 +86,30 @@ pub async fn api_admin_server_config_post(
             "Cấu hình không hợp lệ. Kiểm tra giới hạn thông số, tên và vật phẩm tân thủ.",
         );
     }
-    if state.persist_server_config(&new_cfg).await.is_err() {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
-    {
-        let mut db = state.db.write().await;
-        db.tu_vi_rate = new_cfg.rates.tu_vi_kill_multiplier;
-        db.full_realm_opening = new_cfg.world.full_realm_opening;
-        record_admin_history(
-            &mut db,
-            json!({"action":"config", "description":"Cập nhật cấu hình máy chủ"}),
-        );
+    let _configuration_guard = CONFIGURATION_WRITES.lock().await;
+    let committed = state
+        .mutate_persisted_with_documents(
+            |db| {
+                db.tu_vi_rate = new_cfg.rates.tu_vi_kill_multiplier;
+                db.full_realm_opening = new_cfg.world.full_realm_opening;
+                record_admin_history(
+                    db,
+                    json!({"action":"config", "description":"Cập nhật cấu hình máy chủ"}),
+                );
+                Ok(())
+            },
+            Some(&new_cfg),
+            None,
+        )
+        .await;
+    if let Err(error) = committed {
+        return admin_commit_error(error);
     }
     {
         let mut config = state.config.write().await;
         *config = new_cfg.clone();
         state.set_quest_reward_multiplier(new_cfg.rates.tu_vi_quest_multiplier);
     }
-    state.save_db().await;
     Json(json!({"ok": true, "config": new_cfg})).into_response()
 }
 
@@ -319,182 +354,229 @@ pub async fn api_admin_character_action(
     {
         return admin_error("Bản đồ đích không tồn tại.");
     }
-    let mut db = state.db.write().await;
-    let mut character = match db.characters.get(&acc_id) {
-        Some(c) => c.clone(),
-        None => {
-            return (
-                StatusCode::NOT_FOUND,
-                Json(json!({"error": "Không tìm thấy nhân vật."})),
-            )
-                .into_response()
-        }
-    };
-    let ch = &mut character;
+    let committed = state
+        .mutate_persisted(|db| {
+            let mut character = match db.characters.get(&acc_id) {
+                Some(c) => c.clone(),
+                None => {
+                    return Err(reject_admin_change(
+                        StatusCode::NOT_FOUND,
+                        "Không tìm thấy nhân vật.",
+                    ));
+                }
+            };
+            let ch = &mut character;
 
-    let mut travel_map: Option<String> = None;
+            let mut travel_map: Option<String> = None;
 
-    match action.as_str() {
-        "grant" | "setCurrency" => {
-            let is_set = action == "setCurrency";
-            if let (Some(cur_key), Some(amt)) = (
-                body.get("currency").and_then(|v| v.as_str()),
-                body.get("amount").and_then(|v| v.as_i64()),
-            ) {
-                match cur_key {
-                    "linhThach" | "tuVi" | "skillFree" | "attrFree" => {
-                        let cur = ch.get(cur_key).and_then(|v| v.as_i64()).unwrap_or(0);
-                        let Some(value) = (if is_set {
-                            Some(amt)
-                        } else {
-                            cur.checked_add(amt)
-                        }) else {
-                            return admin_error("Số dư tài nguyên vượt giới hạn.");
-                        };
-                        ch[cur_key] = json!(value);
-                        if cur_key == "skillFree" {
-                            let sp = ch.get("skillPoints").and_then(|v| v.as_i64()).unwrap_or(0);
-                            let Some(value) = (if is_set {
-                                Some(amt)
-                            } else {
-                                sp.checked_add(amt)
-                            }) else {
-                                return admin_error("Điểm kỹ năng vượt giới hạn.");
-                            };
-                            ch["skillPoints"] = json!(value);
-                        } else if cur_key == "attrFree" {
-                            let ap = ch.get("attrPoints").and_then(|v| v.as_i64()).unwrap_or(0);
-                            let Some(value) = (if is_set {
-                                Some(amt)
-                            } else {
-                                ap.checked_add(amt)
-                            }) else {
-                                return admin_error("Điểm tiềm năng vượt giới hạn.");
-                            };
-                            ch["attrPoints"] = json!(value);
+            match action.as_str() {
+                "grant" | "setCurrency" => {
+                    let is_set = action == "setCurrency";
+                    if let (Some(cur_key), Some(amt)) = (
+                        body.get("currency").and_then(|v| v.as_str()),
+                        body.get("amount").and_then(|v| v.as_i64()),
+                    ) {
+                        match cur_key {
+                            "linhThach" | "tuVi" | "skillFree" | "attrFree" => {
+                                let cur = ch.get(cur_key).and_then(|v| v.as_i64()).unwrap_or(0);
+                                let Some(value) = (if is_set {
+                                    Some(amt)
+                                } else {
+                                    cur.checked_add(amt)
+                                }) else {
+                                    return Err(reject_admin_change(
+                                        StatusCode::BAD_REQUEST,
+                                        "Số dư tài nguyên vượt giới hạn.",
+                                    ));
+                                };
+                                ch[cur_key] = json!(value);
+                                if cur_key == "skillFree" {
+                                    let sp =
+                                        ch.get("skillPoints").and_then(|v| v.as_i64()).unwrap_or(0);
+                                    let Some(value) = (if is_set {
+                                        Some(amt)
+                                    } else {
+                                        sp.checked_add(amt)
+                                    }) else {
+                                        return Err(reject_admin_change(
+                                            StatusCode::BAD_REQUEST,
+                                            "Điểm kỹ năng vượt giới hạn.",
+                                        ));
+                                    };
+                                    ch["skillPoints"] = json!(value);
+                                } else if cur_key == "attrFree" {
+                                    let ap =
+                                        ch.get("attrPoints").and_then(|v| v.as_i64()).unwrap_or(0);
+                                    let Some(value) = (if is_set {
+                                        Some(amt)
+                                    } else {
+                                        ap.checked_add(amt)
+                                    }) else {
+                                        return Err(reject_admin_change(
+                                            StatusCode::BAD_REQUEST,
+                                            "Điểm tiềm năng vượt giới hạn.",
+                                        ));
+                                    };
+                                    ch["attrPoints"] = json!(value);
+                                }
+                            }
+                            "xu" | "phieu" | "ngoc" | "khoa" | "ltThuong" => {
+                                let cur = ch["wallet"]
+                                    .get(cur_key)
+                                    .and_then(|v| v.as_i64())
+                                    .unwrap_or(0);
+                                let Some(value) = (if is_set {
+                                    Some(amt)
+                                } else {
+                                    cur.checked_add(amt)
+                                }) else {
+                                    return Err(reject_admin_change(
+                                        StatusCode::BAD_REQUEST,
+                                        "Số dư ví vượt giới hạn.",
+                                    ));
+                                };
+                                ch["wallet"][cur_key] = json!(value);
+                            }
+                            _ => {}
                         }
                     }
-                    "xu" | "phieu" | "ngoc" | "khoa" | "ltThuong" => {
-                        let cur = ch["wallet"]
-                            .get(cur_key)
+                    for k in ["linhThach", "tuVi", "skillFree", "attrFree"] {
+                        if let Some(v) = body.get(k).and_then(|x| x.as_i64()) {
+                            let cur = ch.get(k).and_then(|x| x.as_i64()).unwrap_or(0);
+                            let Some(value) = (if is_set { Some(v) } else { cur.checked_add(v) })
+                            else {
+                                return Err(reject_admin_change(
+                                    StatusCode::BAD_REQUEST,
+                                    "Số dư tài nguyên vượt giới hạn.",
+                                ));
+                            };
+                            ch[k] = json!(value);
+                            if let Some(alias) = match k {
+                                "skillFree" => Some("skillPoints"),
+                                "attrFree" => Some("attrPoints"),
+                                _ => None,
+                            } {
+                                let current = ch[alias].as_i64().unwrap_or(0);
+                                let Some(value) = (if is_set {
+                                    Some(v)
+                                } else {
+                                    current.checked_add(v)
+                                }) else {
+                                    return Err(reject_admin_change(
+                                        StatusCode::BAD_REQUEST,
+                                        "Điểm nhân vật vượt giới hạn.",
+                                    ));
+                                };
+                                ch[alias] = json!(value);
+                            }
+                        }
+                    }
+                    for k in ["ngoc", "khoa", "phieu", "xu", "ltThuong"] {
+                        if let Some(v) = body.get(k).and_then(|x| x.as_i64()) {
+                            let cur = ch["wallet"].get(k).and_then(|x| x.as_i64()).unwrap_or(0);
+                            let Some(value) = (if is_set { Some(v) } else { cur.checked_add(v) })
+                            else {
+                                return Err(reject_admin_change(
+                                    StatusCode::BAD_REQUEST,
+                                    "Số dư ví vượt giới hạn.",
+                                ));
+                            };
+                            ch["wallet"][k] = json!(value);
+                        }
+                    }
+                }
+                "item" => {
+                    if let Some(item_id) = body
+                        .get("itemId")
+                        .or_else(|| body.get("id"))
+                        .and_then(|v| v.as_str())
+                    {
+                        let qty = body
+                            .get("amount")
+                            .or_else(|| body.get("qty"))
                             .and_then(|v| v.as_i64())
-                            .unwrap_or(0);
-                        let Some(value) = (if is_set {
-                            Some(amt)
-                        } else {
-                            cur.checked_add(amt)
-                        }) else {
-                            return admin_error("Số dư ví vượt giới hạn.");
-                        };
-                        ch["wallet"][cur_key] = json!(value);
-                    }
-                    _ => {}
-                }
-            }
-            for k in ["linhThach", "tuVi"] {
-                if let Some(v) = body.get(k).and_then(|x| x.as_i64()) {
-                    let cur = ch.get(k).and_then(|x| x.as_i64()).unwrap_or(0);
-                    let Some(value) = (if is_set { Some(v) } else { cur.checked_add(v) }) else {
-                        return admin_error("Số dư tài nguyên vượt giới hạn.");
-                    };
-                    ch[k] = json!(value);
-                }
-            }
-            for k in ["ngoc", "khoa", "phieu", "xu"] {
-                if let Some(v) = body.get(k).and_then(|x| x.as_i64()) {
-                    let cur = ch["wallet"].get(k).and_then(|x| x.as_i64()).unwrap_or(0);
-                    let Some(value) = (if is_set { Some(v) } else { cur.checked_add(v) }) else {
-                        return admin_error("Số dư ví vượt giới hạn.");
-                    };
-                    ch["wallet"][k] = json!(value);
-                }
-            }
-        }
-        "item" => {
-            if let Some(item_id) = body
-                .get("itemId")
-                .or_else(|| body.get("id"))
-                .and_then(|v| v.as_str())
-            {
-                let qty = body
-                    .get("amount")
-                    .or_else(|| body.get("qty"))
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(1);
-                add_item_to_inventory(&state, ch, item_id, qty, false);
-            }
-        }
-        "level" => {
-            if let Some(r) = body.get("realm").and_then(|v| v.as_i64()) {
-                ch["realm"] = json!(r.clamp(0, 10));
-            }
-            if let Some(l) = body.get("layer").and_then(|v| v.as_i64()) {
-                ch["layer"] = json!(l.clamp(1, 9));
-            }
-        }
-        "heal" => {
-            let max_hp = ch["stats"]["maxHp"].as_i64().unwrap_or(500);
-            let max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(200);
-            ch["hp"] = json!(max_hp);
-            ch["mp"] = json!(max_mp);
-        }
-        "skills" => {
-            let sect = ch
-                .get("sect")
-                .and_then(|v| v.as_str())
-                .unwrap_or("thaiHu")
-                .to_string();
-            for sk in state.skills_catalog.values() {
-                if sk.get("sect").and_then(|v| v.as_str()) == Some(&sect) {
-                    if let Some(sk_id) = sk.get("id").and_then(|v| v.as_str()) {
-                        let max_lv = sk.get("maxLevel").and_then(|v| v.as_i64()).unwrap_or(20);
-                        ch["skills"][sk_id] = json!(max_lv);
+                            .unwrap_or(1);
+                        add_item_to_inventory(&state, ch, item_id, qty, false);
                     }
                 }
-            }
-        }
-        "cooldowns" => {
-            ch["cooldowns"] = json!({});
-        }
-        "teleport" => {
-            if let Some(map_id) = body
-                .get("mapId")
-                .or_else(|| body.get("map"))
-                .and_then(|v| v.as_str())
-            {
-                if let Some(map_def) = state.maps.get(map_id) {
-                    let spawn = map_def
-                        .get("spawn")
-                        .and_then(|v| v.as_array())
-                        .cloned()
-                        .unwrap_or_else(|| vec![json!(15.0), json!(15.0)]);
-                    let sx = spawn.first().and_then(|v| v.as_f64()).unwrap_or(15.0);
-                    let sy = spawn.get(1).and_then(|v| v.as_f64()).unwrap_or(15.0);
-                    ch["map"] = json!(map_id);
-                    ch["x"] = json!(sx);
-                    ch["y"] = json!(sy);
-                    travel_map = Some(map_id.to_string());
+                "level" => {
+                    if let Some(r) = body.get("realm").and_then(|v| v.as_i64()) {
+                        ch["realm"] = json!(r.clamp(0, 10));
+                    }
+                    if let Some(l) = body.get("layer").and_then(|v| v.as_i64()) {
+                        ch["layer"] = json!(l.clamp(1, 9));
+                    }
                 }
+                "heal" => {
+                    let max_hp = ch["stats"]["maxHp"].as_i64().unwrap_or(500);
+                    let max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(200);
+                    ch["hp"] = json!(max_hp);
+                    ch["mp"] = json!(max_mp);
+                }
+                "skills" => {
+                    let sect = ch
+                        .get("sect")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("thaiHu")
+                        .to_string();
+                    for sk in state.skills_catalog.values() {
+                        if sk.get("sect").and_then(|v| v.as_str()) == Some(&sect) {
+                            if let Some(sk_id) = sk.get("id").and_then(|v| v.as_str()) {
+                                let max_lv =
+                                    sk.get("maxLevel").and_then(|v| v.as_i64()).unwrap_or(20);
+                                ch["skills"][sk_id] = json!(max_lv);
+                            }
+                        }
+                    }
+                }
+                "cooldowns" => {
+                    ch["cooldowns"] = json!({});
+                }
+                "teleport" => {
+                    if let Some(map_id) = body
+                        .get("mapId")
+                        .or_else(|| body.get("map"))
+                        .and_then(|v| v.as_str())
+                    {
+                        if let Some(map_def) = state.maps.get(map_id) {
+                            let spawn = map_def
+                                .get("spawn")
+                                .and_then(|v| v.as_array())
+                                .cloned()
+                                .unwrap_or_else(|| vec![json!(15.0), json!(15.0)]);
+                            let sx = spawn.first().and_then(|v| v.as_f64()).unwrap_or(15.0);
+                            let sy = spawn.get(1).and_then(|v| v.as_f64()).unwrap_or(15.0);
+                            ch["map"] = json!(map_id);
+                            ch["x"] = json!(sx);
+                            ch["y"] = json!(sy);
+                            travel_map = Some(map_id.to_string());
+                        }
+                    }
+                }
+                _ => {}
             }
-        }
-        _ => {}
-    }
 
-    state.recalculate_character_stats(ch);
-    let updated = ch.clone();
-    db.characters.insert(acc_id, updated.clone());
-    record_admin_history(
-        &mut db,
-        json!({
-            "action": action,
-            "accountId": acc_id,
-            "currency": body.get("currency"),
-            "amount": body.get("amount").or_else(|| body.get("qty")),
-            "itemId": body.get("itemId").or_else(|| body.get("id")),
-            "map": body.get("mapId").or_else(|| body.get("map"))
-        }),
-    );
-    drop(db);
+            state.recalculate_character_stats(ch);
+            let updated = ch.clone();
+            db.characters.insert(acc_id, updated.clone());
+            record_admin_history(
+                db,
+                json!({
+                    "action": action,
+                    "accountId": acc_id,
+                    "currency": body.get("currency"),
+                    "amount": body.get("amount").or_else(|| body.get("qty")),
+                    "itemId": body.get("itemId").or_else(|| body.get("id")),
+                    "map": body.get("mapId").or_else(|| body.get("map"))
+                }),
+            );
+            Ok((updated, travel_map))
+        })
+        .await;
+    let (updated, travel_map) = match committed {
+        Ok(result) => result,
+        Err(error) => return admin_commit_error(error),
+    };
 
     if action == "cooldowns" {
         let rooms: Vec<_> = state
@@ -515,8 +597,6 @@ pub async fn api_admin_character_action(
         }
     }
     notify_online_account(&state, acc_id, &updated, travel_map.as_deref()).await;
-    state.save_db().await;
-
     (
         StatusCode::OK,
         Json(json!({"ok": true, "online": state.active_sessions.contains_key(&acc_id), "character": updated})),
@@ -543,35 +623,47 @@ pub async fn api_admin_moderation(
     if reason.as_ref().is_some_and(|reason| reason.len() > 2000) {
         return admin_error("Lý do xử lý quá dài.");
     }
-    let mut db = state.db.write().await;
-    if let Some(acc) = db.accounts.values_mut().find(|a| a.id == acc_id) {
-        acc.banned = action == "ban";
-        acc.ban_reason = if acc.banned { reason.clone() } else { None };
-    } else {
-        return StatusCode::NOT_FOUND.into_response();
+    let committed = state
+        .mutate_persisted(|db| {
+            let Some(acc) = db.accounts.values_mut().find(|a| a.id == acc_id) else {
+                return Ok(None);
+            };
+            acc.banned = action == "ban";
+            acc.ban_reason = if acc.banned { reason.clone() } else { None };
+            let revoked = if acc.banned {
+                let token = acc.token.clone();
+                acc.token = format!("revoked_{}", uuid::Uuid::new_v4().simple());
+                Some(token)
+            } else {
+                None
+            };
+            record_admin_history(
+                db,
+                json!({"action": action, "accountId": acc_id, "reason": reason}),
+            );
+            Ok(Some(revoked))
+        })
+        .await;
+    let revoked = match committed {
+        Ok(Some(token)) => token,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(error) => {
+            tracing::error!(%error, acc_id, "Could not commit account moderation");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"ok":false,"error":"Chưa lưu được xử lý tài khoản. Hãy thử lại."})),
+            )
+                .into_response();
+        }
+    };
+    if let Some(token) = revoked {
+        state.token_to_account.remove(&token);
+        evict_online_account(&state, acc_id).await;
     }
-    record_admin_history(
-        &mut db,
-        json!({"action": action, "accountId": acc_id, "reason": reason}),
-    );
-    drop(db);
-    if action == "ban" {
-        revoke_online_account(&state, acc_id).await;
-    }
-    state.save_db().await;
     Json(json!({"ok": true})).into_response()
 }
 
-async fn revoke_online_account(state: &AppState, account_id: u64) -> bool {
-    {
-        let mut db = state.db.write().await;
-        let Some(account) = db.accounts.values_mut().find(|a| a.id == account_id) else {
-            return false;
-        };
-        state.token_to_account.remove(&account.token);
-        // This unissued token is replaced on the next password-authenticated login.
-        account.token = format!("revoked_{}", uuid::Uuid::new_v4().simple());
-    }
+async fn evict_online_account(state: &AppState, account_id: u64) {
     state
         .tickets
         .retain(|_, ticket| ticket.account_id != account_id);
@@ -586,21 +678,30 @@ async fn revoke_online_account(state: &AppState, account_id: u64) -> bool {
         room.players
             .retain(|_, player| player.account_id != account_id);
     }
-    true
 }
 
 pub async fn api_admin_kick(
     Path(acc_id): Path<u64>,
     State(state): State<Arc<AppState>>,
 ) -> Response {
-    if !revoke_online_account(&state, acc_id).await {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    record_admin_history(
-        &mut *state.db.write().await,
-        json!({"action":"kick", "accountId":acc_id}),
-    );
-    state.save_db().await;
+    let committed = state
+        .mutate_persisted(|db| {
+            let Some(account) = db.accounts.values_mut().find(|a| a.id == acc_id) else {
+                return Ok(None);
+            };
+            let token = account.token.clone();
+            account.token = format!("revoked_{}", uuid::Uuid::new_v4().simple());
+            record_admin_history(db, json!({"action":"kick", "accountId":acc_id}));
+            Ok(Some(token))
+        })
+        .await;
+    let token = match committed {
+        Ok(Some(token)) => token,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(error) => return admin_commit_error(error),
+    };
+    state.token_to_account.remove(&token);
+    evict_online_account(&state, acc_id).await;
     Json(json!({"ok": true})).into_response()
 }
 
@@ -613,23 +714,29 @@ pub async fn api_admin_rates_post(
     State(state): State<Arc<AppState>>,
     Json(body): Json<Value>,
 ) -> impl IntoResponse {
-    let mut db = state.db.write().await;
+    let _configuration_guard = CONFIGURATION_WRITES.lock().await;
+    let mut updated = state.config.read().await.clone();
     let rate = body
         .get("tuVi")
         .and_then(|v| v.as_f64())
-        .unwrap_or(db.tu_vi_rate)
+        .unwrap_or(updated.rates.tu_vi_kill_multiplier)
         .clamp(0.1, 1000.0);
-    let mut cfg = state.config.write().await;
-    let mut updated = cfg.clone();
     updated.rates.tu_vi_kill_multiplier = rate;
-    if state.persist_server_config(&updated).await.is_err() {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    let committed = state
+        .mutate_persisted_with_documents(
+            |db| {
+                db.tu_vi_rate = rate;
+                record_admin_history(db, json!({"action":"rates", "tuVi":rate}));
+                Ok(())
+            },
+            Some(&updated),
+            None,
+        )
+        .await;
+    if let Err(error) = committed {
+        return admin_commit_error(error);
     }
-    *cfg = updated;
-    db.tu_vi_rate = rate;
-    drop(cfg);
-    drop(db);
-    state.save_db().await;
+    *state.config.write().await = updated;
     Json(json!({"tuVi": rate})).into_response()
 }
 
@@ -645,20 +752,24 @@ pub async fn api_admin_realm_opening_post(
     let Some(full) = body.get("full").and_then(Value::as_bool) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    {
-        // Startup takes this setting from server_config.json, so changing only
-        // runtime_db.json silently reverted the toggle after every restart.
-        let mut config = state.config.write().await;
-        let mut updated = config.clone();
-        updated.world.full_realm_opening = full;
-        if let Err(error) = state.persist_server_config(&updated).await {
-            tracing::error!(%error, "Could not persist realm opening configuration");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-        *config = updated;
-        state.db.write().await.full_realm_opening = full;
+    let _configuration_guard = CONFIGURATION_WRITES.lock().await;
+    let mut updated = state.config.read().await.clone();
+    updated.world.full_realm_opening = full;
+    let committed = state
+        .mutate_persisted_with_documents(
+            |db| {
+                db.full_realm_opening = full;
+                record_admin_history(db, json!({"action":"realm_opening", "full":full}));
+                Ok(())
+            },
+            Some(&updated),
+            None,
+        )
+        .await;
+    if let Err(error) = committed {
+        return admin_commit_error(error);
     }
-    state.save_db().await;
+    *state.config.write().await = updated;
     Json(json!({"full": full})).into_response()
 }
 
@@ -744,57 +855,71 @@ pub async fn api_admin_giftcodes_post(
         return admin_error("Phần thưởng giftcode hoặc vật phẩm không hợp lệ.");
     }
 
-    let mut db = state.db.write().await;
-    let used_by = db
-        .giftcodes
-        .get(&code)
-        .map(|existing| existing.used_by.clone())
-        .unwrap_or_default();
-    let max_uses = body
+    if body
         .get("maxUses")
         .or_else(|| body.get("max_uses"))
-        .and_then(Value::as_i64)
-        .unwrap_or_else(|| {
-            db.giftcodes
-                .get(&code)
-                .map(|gift| gift.max_uses)
-                .unwrap_or(99999)
-        });
-    if !(-1..=1_000_000_000).contains(&max_uses)
-        || body
-            .get("maxUses")
-            .is_some_and(|value| value.as_i64().is_none())
+        .is_some_and(|value| {
+            !value
+                .as_i64()
+                .is_some_and(|limit| (-1..=1_000_000_000).contains(&limit))
+        })
     {
         return admin_error("Giới hạn lượt dùng giftcode không hợp lệ.");
     }
-    db.giftcodes.insert(
-        code.clone(),
-        GiftcodeRecord {
-            code: code.clone(),
-            items,
-            linh_thach: lt,
-            ngoc,
-            max_uses,
-            used_by,
-        },
-    );
-    record_admin_history(&mut db, json!({"action":"giftcode_save", "code":code}));
-    drop(db);
-    state.save_db().await;
+    let committed = state
+        .mutate_persisted(|db| {
+            let used_by = db
+                .giftcodes
+                .get(&code)
+                .map(|existing| existing.used_by.clone())
+                .unwrap_or_default();
+            let max_uses = body
+                .get("maxUses")
+                .or_else(|| body.get("max_uses"))
+                .and_then(Value::as_i64)
+                .unwrap_or_else(|| {
+                    db.giftcodes
+                        .get(&code)
+                        .map(|gift| gift.max_uses)
+                        .unwrap_or(99999)
+                });
+            db.giftcodes.insert(
+                code.clone(),
+                GiftcodeRecord {
+                    code: code.clone(),
+                    items,
+                    linh_thach: lt,
+                    ngoc,
+                    max_uses,
+                    used_by,
+                },
+            );
+            record_admin_history(db, json!({"action":"giftcode_save", "code":code}));
+            Ok(())
+        })
+        .await;
+    if let Err(error) = committed {
+        return admin_commit_error(error);
+    }
     Json(json!({"ok": true})).into_response()
 }
 
 pub async fn api_admin_giftcode_delete(
     Path(code): Path<String>,
     State(state): State<Arc<AppState>>,
-) -> impl IntoResponse {
-    let mut db = state.db.write().await;
+) -> Response {
     let code = code.to_uppercase();
-    db.giftcodes.remove(&code);
-    record_admin_history(&mut db, json!({"action":"giftcode_delete", "code":code}));
-    drop(db);
-    state.save_db().await;
-    Json(json!({"ok": true}))
+    let committed = state
+        .mutate_persisted(|db| {
+            db.giftcodes.remove(&code);
+            record_admin_history(db, json!({"action":"giftcode_delete", "code":code}));
+            Ok(())
+        })
+        .await;
+    if let Err(error) = committed {
+        return admin_commit_error(error);
+    }
+    Json(json!({"ok": true})).into_response()
 }
 
 pub async fn api_admin_sepay_orders(State(state): State<Arc<AppState>>) -> impl IntoResponse {
@@ -915,11 +1040,40 @@ pub async fn api_admin_sepay_approve(
     super::payment::approve_order(Path(code), State(state)).await
 }
 
-pub async fn api_admin_activities(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    let dungeons = tokio::fs::read_to_string(state.base_dir.join("database/tables/dungeons.json")).await.ok()
-        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        .map(|data| if let Some(entries) = data.as_object() { entries.values().map(|entry| json!({"id":entry["id"],"name":entry["name"],"minLevel":entry["minLevel"]})).collect::<Vec<_>>() } else { data.as_array().cloned().unwrap_or_default() })
-        .unwrap_or_default();
+pub async fn api_admin_activities(State(state): State<Arc<AppState>>) -> Response {
+    let dungeons = if let Some(repository) = state.storage.read().await.clone() {
+        match repository.load_catalog("dungeons").await {
+            Ok(Some(data)) => {
+                if let Some(entries) = data.as_object() {
+                    entries
+                        .values()
+                        .map(|entry| {
+                            json!({"id":entry["id"],"name":entry["name"],"minLevel":entry["minLevel"]})
+                        })
+                        .collect::<Vec<_>>()
+                } else {
+                    data.as_array().cloned().unwrap_or_default()
+                }
+            }
+            Ok(None) => {
+                return (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(json!({"error":"Catalog dungeons chưa có trong PostgreSQL."})),
+                )
+                    .into_response();
+            }
+            Err(error) => {
+                tracing::error!(%error, "Could not load dungeons catalog from PostgreSQL");
+                return (
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(json!({"error":"Không đọc được dữ liệu hoạt động từ PostgreSQL."})),
+                )
+                    .into_response();
+            }
+        }
+    } else {
+        Vec::new()
+    };
     Json(json!({
         "readOnly": true,
         "activities": [
@@ -933,6 +1087,7 @@ pub async fn api_admin_activities(State(state): State<Arc<AppState>>) -> impl In
         ],
         "dungeons": dungeons
     }))
+    .into_response()
 }
 
 pub async fn api_admin_activity_action() -> impl IntoResponse {

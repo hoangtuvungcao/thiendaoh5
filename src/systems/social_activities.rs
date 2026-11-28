@@ -6,20 +6,11 @@ use crate::state::{AppState, MapRoom, MonsterInstance, PersistentDb};
 use crate::ws::{broadcast_room_packet, reject_action, send_room_msg, serialize_monster};
 use anyhow::{anyhow, bail, ensure, Result};
 use serde_json::{json, Value};
-use std::{
-    collections::HashMap,
-    sync::{Arc, OnceLock},
-};
+use std::{collections::HashMap, sync::Arc};
 use tokio::sync::{mpsc, RwLock};
 
 fn catalog() -> &'static Value {
-    static C: OnceLock<Value> = OnceLock::new();
-    C.get_or_init(|| {
-        serde_json::from_str(include_str!(
-            "../../data/tkl_full_maps_monsters_quests_npcs.json"
-        ))
-        .unwrap()
-    })
+    crate::catalog::document("tkl_full_maps_monsters_quests_npcs")
 }
 pub(crate) fn activity_instance(ch: &Value, map: &str, instance: &str, now: i64) -> bool {
     instance.starts_with('w')
@@ -248,9 +239,11 @@ fn finish(state: &AppState, ch: &mut Value, win: bool, reason: &str, now: i64) -
         object(&mut ch["svActivityDone"]);
         ch["svActivityDone"][run["vault"].as_str().unwrap_or(kind)] = json!(true);
         crate::ws::record_quest_event(state, ch, kind);
+        crate::systems::liveops::record_progress(state, ch, kind, 1, now);
         if run["spec"]["tower"] == true {
             object(&mut ch["tower"]);
             ch["tower"]["best"] = run["spec"]["floor"].clone();
+            crate::systems::liveops::record_progress(state, ch, "tower", 1, now);
         }
     }
     ch["svActivity"]["settled"] = json!(true);

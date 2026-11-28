@@ -1,9 +1,9 @@
 //! Pháp Tướng runtime, using public nguyenThan.js form and talent values.
 //! The client does not publish the base per-hit Thần Lực acquisition rate;
 //! activation uses the character's existing, server-owned `thanLuc` balance.
-use super::combat::{grant_dot_kill, monster_respawn_at, DotKill};
+use super::combat::{grant_dot_kill_in_db, monster_respawn_at, DotKill};
 use super::combat_effects::{self as effects, DotSource};
-use crate::state::{AppState, MapRoom, PlayerRoomEntity};
+use crate::state::{AppState, MapRoom, PersistentDb, PlayerRoomEntity};
 use crate::ws::{
     broadcast_room_packet, reject_action, send_room_msg, serialize_monster, serialize_player_entity,
 };
@@ -215,6 +215,10 @@ fn healing(state: &AppState, p: &PlayerRoomEntity, ch: &Value, fraction: f64, no
         * (1.0
             + number(&ch["stats"], "healPct")
             + effects::modifier(state, &p.effects, "healPct", now))
+        .max(0.0)
+        * (1.0
+            + number(&ch["stats"], "healOut")
+            + effects::modifier(state, &p.effects, "healOut", now))
         .max(0.0))
     .round()
     .max(0.0) as i64
@@ -247,17 +251,23 @@ fn fight_live(room: &MapRoom, sid: &str, now: i64) -> bool {
     super::arena::can_attack(room, sid, other, now) == Some(true)
 }
 
-async fn character(state: &AppState, room: &MapRoom, sid: &str) -> Option<Value> {
+fn character(db: &PersistentDb, room: &MapRoom, sid: &str) -> Option<Value> {
     if room.map_id == super::arena::MAP {
         return super::arena::fighter_character(room, sid);
     }
     let p = room.players.get(sid)?;
-    state.db.read().await.characters.get(&p.account_id).cloned()
+    db.characters.get(&p.account_id).cloned()
 }
 
 /// Only combat runtime fields can change here. Arena snapshots never write
 /// through to the owner's real hp/mp/effects/charge or create account-zero jobs.
-async fn store_runtime(state: &AppState, room: &mut MapRoom, sid: &str, ch: &Value) -> bool {
+fn store_runtime(
+    state: &AppState,
+    db: &mut PersistentDb,
+    room: &mut MapRoom,
+    sid: &str,
+    ch: &Value,
+) -> bool {
     if room.map_id == super::arena::MAP {
         if let Some(target) = super::arena::fighter_character_mut(room, sid) {
             for key in [RUNTIME, "thanLuc"] {
@@ -269,7 +279,6 @@ async fn store_runtime(state: &AppState, room: &mut MapRoom, sid: &str, ch: &Val
     let Some(p) = room.players.get(sid) else {
         return false;
     };
-    let mut db = state.db.write().await;
     let Some(target) = db.characters.get_mut(&p.account_id) else {
         return false;
     };
@@ -290,46 +299,73 @@ pub async fn activate(
     tx: &mpsc::UnboundedSender<String>,
 ) {
     let now = Utc::now().timestamp_millis();
-    let cfg = state.config.read().await.combat.clone();
-    let respawn_mult = cfg.monster_respawn_multiplier;
+    let cfg = state.config.read().await.clone();
     let mut room = room.write().await;
+    if !room
+        .players
+        .get(sid)
+        .is_some_and(|player| player.account_id == account_id)
+    {
+        return;
+    }
+    let result = crate::ws::commit_room_change(state, &mut room, |db, next| {
+        let kills = activate_in_db(state, db, next, sid, account_id, now, &cfg.combat)?;
+        reward_kills(state, db, next, kills, &cfg);
+        super::arena::checkpoint_in_db(db, next, now);
+        Ok(())
+    })
+    .await;
+    match result {
+        Ok(()) => {}
+        Err(error) => {
+            tracing::warn!(%error, account_id, "Phap Tuong activation was not committed");
+            reject_action(tx, &error.to_string());
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn activate_in_db(
+    state: &AppState,
+    db: &mut PersistentDb,
+    room: &mut MapRoom,
+    sid: &str,
+    account_id: u64,
+    now: i64,
+    cfg: &crate::config::CombatConfig,
+) -> anyhow::Result<Vec<DotKill>> {
     let Some(player) = room.players.get(sid).filter(|p| p.account_id == account_id) else {
-        return;
+        return Ok(Vec::new());
     };
-    let Some(mut ch) = character(state, &room, sid).await else {
-        return;
+    let Some(mut ch) = character(db, room, sid) else {
+        return Ok(Vec::new());
     };
-    if !owner_valid(state, &room, player, &ch)
-        || !fight_live(&room, sid, now)
+    if !owner_valid(state, room, player, &ch)
+        || !fight_live(room, sid, now)
         || player.hp <= 0
         || player.dead_at != 0
         || effects::flag(state, &player.effects, "stun", now)
     {
-        reject_action(tx, "Không thể giáng lâm lúc này.");
-        return;
+        anyhow::bail!("Không thể giáng lâm lúc này.");
     }
     let nt = &ch["tuLuyen"]["nt"];
     let Some(f) = nt["on"].as_str().and_then(form) else {
-        reject_action(tx, "Chưa chọn Pháp Tướng.");
-        return;
+        anyhow::bail!("Chưa chọn Pháp Tướng.");
     };
     let stars = nt["forms"][f.id].as_i64().unwrap_or(0);
     let nt_level = nt["lv"].as_i64().unwrap_or(0);
     if stars <= 0 || stars > 10 || nt_level <= 0 {
-        reject_action(tx, "Chưa sở hữu Pháp Tướng này.");
-        return;
+        anyhow::bail!("Chưa sở hữu Pháp Tướng này.");
     }
     if ch[RUNTIME]["until"].as_i64().unwrap_or(0) > now
         || FORM_EFFECTS
             .iter()
             .any(|id| player.effects.get(*id).is_some_and(|e| e.until > now))
     {
-        reject_action(tx, "Đang hóa thân Pháp Tướng.");
-        return;
+        anyhow::bail!("Đang hóa thân Pháp Tướng.");
     }
     if number(&ch, "thanLuc") < 100.0 {
-        reject_action(tx, "Cần tích đủ 100 Thần Lực.");
-        return;
+        anyhow::bail!("Cần tích đủ 100 Thần Lực.");
     }
     let t = talents(nt);
     let duration =
@@ -358,7 +394,9 @@ pub async fn activate(
             now,
         );
     }
-    let shield = f.shield * stars as f64 + t.shield;
+    let heal_out =
+        number(&ch["stats"], "healOut") + effects::modifier(state, &player.effects, "healOut", now);
+    let shield = (f.shield * stars as f64 + t.shield) * (1.0 + heal_out).max(0.0);
     if shield > 0.0 {
         effects::apply(
             state,
@@ -374,15 +412,15 @@ pub async fn activate(
     persist_and_send(player, &mut ch, now);
     let caster = player.clone();
     let character = ch.clone();
-    let save = store_runtime(state, &mut room, sid, &ch).await;
+    store_runtime(state, db, room, sid, &ch);
     let mut events = vec![json!({"k":"phap","id":sid,"form":f.id,"n":stars,"wave":t.wave})];
     let mut kills = Vec::new();
     if t.wave {
-        let ids = nearby(&room, caster.x, caster.y, 4.0);
+        let ids = nearby(room, caster.x, caster.y, 4.0);
         for id in ids {
             strike(
                 state,
-                &mut room,
+                room,
                 &caster,
                 &character,
                 f,
@@ -391,14 +429,15 @@ pub async fn activate(
                 2.5,
                 Some(json!({"id":"stun","to":"target","durationMs":800})),
                 now,
-                respawn_mult,
+                cfg.monster_respawn_multiplier,
                 &mut events,
                 &mut kills,
             );
         }
         for id in player_targets(
             state,
-            &room,
+            db,
+            room,
             &caster,
             &character,
             f,
@@ -406,12 +445,11 @@ pub async fn activate(
             Some(4.0),
             now,
             cfg.pvp_enabled,
-        )
-        .await
-        {
+        ) {
             strike_player(
                 state,
-                &mut room,
+                db,
+                room,
                 &caster,
                 &character,
                 f,
@@ -422,16 +460,11 @@ pub async fn activate(
                 now,
                 &mut events,
                 cfg.pvp_enabled,
-            )
-            .await;
+            );
         }
     }
-    publish(&room, &caster, &events);
-    drop(room);
-    if save {
-        state.save_db().await;
-    }
-    reward_kills(state, kills).await;
+    publish(room, &caster, &events);
+    Ok(kills)
 }
 
 fn nearby(room: &MapRoom, x: f64, y: f64, radius: f64) -> Vec<String> {
@@ -483,8 +516,9 @@ fn strike_targets(
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn player_targets(
+fn player_targets(
     state: &AppState,
+    db: &PersistentDb,
     room: &MapRoom,
     p: &PlayerRoomEntity,
     ch: &Value,
@@ -510,7 +544,7 @@ async fn player_targets(
         if sid == &p.session_id || target.hp <= 0 || target.dead_at != 0 {
             continue;
         }
-        let Some(target_ch) = character(state, room, sid).await else {
+        let Some(target_ch) = character(db, room, sid) else {
             continue;
         };
         let eligible = super::arena::can_attack(room, &p.session_id, sid, now)
@@ -558,7 +592,7 @@ async fn player_targets(
             {
                 continue;
             }
-            let Some(other_ch) = character(state, room, sid).await else {
+            let Some(other_ch) = character(db, room, sid) else {
                 continue;
             };
             if owner_valid(state, room, other, &other_ch)
@@ -592,8 +626,9 @@ fn die(p: &mut PlayerRoomEntity, source: &str, now: i64, events: &mut Vec<Value>
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn strike_player(
+fn strike_player(
     state: &AppState,
+    db: &mut PersistentDb,
     room: &mut MapRoom,
     source: &PlayerRoomEntity,
     ch: &Value,
@@ -618,7 +653,7 @@ async fn strike_player(
     {
         return;
     }
-    let Some(target_ch) = character(state, room, id).await else {
+    let Some(target_ch) = character(db, room, id) else {
         return;
     };
     let Some(target) = room.players.get(id).filter(|p| p.hp > 0 && p.dead_at == 0) else {
@@ -708,7 +743,7 @@ async fn strike_player(
     die(p, &source.name, now, events);
     let mut target_ch = target_ch;
     persist_and_send(p, &mut target_ch, now);
-    store_runtime(state, room, id, &target_ch).await;
+    store_runtime(state, db, room, id, &target_ch);
     if lost > 0 {
         if let Some(p) = room
             .players
@@ -746,7 +781,7 @@ async fn strike_player(
             }
             let mut source_ch = ch.clone();
             persist_and_send(p, &mut source_ch, now);
-            store_runtime(state, room, &source.session_id, &source_ch).await;
+            store_runtime(state, db, room, &source.session_id, &source_ch);
         }
     }
 }
@@ -896,28 +931,26 @@ fn publish(room: &MapRoom, p: &PlayerRoomEntity, events: &[Value]) {
     }
 }
 
-async fn reward_kills(state: &Arc<AppState>, kills: Vec<DotKill>) {
+fn reward_kills(
+    state: &AppState,
+    db: &mut PersistentDb,
+    room: &MapRoom,
+    kills: Vec<DotKill>,
+    cfg: &crate::config::ServerConfig,
+) {
     for kill in kills {
-        if let Some(reward) = grant_dot_kill(state, kill).await {
-            for room in state
-                .rooms
-                .iter()
-                .map(|r| r.value().clone())
-                .collect::<Vec<_>>()
+        if let Some(reward) = grant_dot_kill_in_db(state, db, kill, cfg) {
+            for p in room
+                .players
+                .values()
+                .filter(|p| p.account_id == reward.account_id)
             {
-                let room = room.read().await;
-                for p in room
-                    .players
-                    .values()
-                    .filter(|p| p.account_id == reward.account_id)
+                if !state
+                    .active_sessions
+                    .get(&p.account_id)
+                    .is_some_and(|id| id.value() != &p.session_id)
                 {
-                    if !state
-                        .active_sessions
-                        .get(&p.account_id)
-                        .is_some_and(|id| id.value() != &p.session_id)
-                    {
-                        send_room_msg(&p.tx, "me", reward.character.clone());
-                    }
+                    send_room_msg(&p.tx, "me", reward.character.clone());
                 }
             }
         }
@@ -925,25 +958,57 @@ async fn reward_kills(state: &Arc<AppState>, kills: Vec<DotKill>) {
 }
 
 pub async fn tick(state: &Arc<AppState>, room: &Arc<RwLock<MapRoom>>, now: i64) {
-    let cfg = state.config.read().await.combat.clone();
-    let respawn_mult = cfg.monster_respawn_multiplier;
+    let cfg = state.config.read().await.clone();
     let mut room = room.write().await;
+    let active = if room.map_id == super::arena::MAP {
+        room.arena.as_ref().is_some_and(|battle| {
+            battle.attacker[RUNTIME].is_object() || battle.foe[RUNTIME].is_object()
+        })
+    } else {
+        let db = state.db.read().await;
+        room.players.values().any(|p| {
+            db.characters
+                .get(&p.account_id)
+                .is_some_and(|ch| ch[RUNTIME].is_object())
+        })
+    };
+    if !active {
+        return;
+    }
+    if let Err(error) = crate::ws::commit_room_change(state, &mut room, |db, next| {
+        let kills = tick_in_db(state, db, next, now, &cfg.combat);
+        reward_kills(state, db, next, kills, &cfg);
+        super::arena::checkpoint_in_db(db, next, now);
+        Ok(())
+    })
+    .await
+    {
+        tracing::error!(%error, room_id = %room.room_id, "Phap Tuong tick was not committed");
+    }
+}
+
+fn tick_in_db(
+    state: &AppState,
+    db: &mut PersistentDb,
+    room: &mut MapRoom,
+    now: i64,
+    cfg: &crate::config::CombatConfig,
+) -> Vec<DotKill> {
     let mut kills = Vec::new();
-    let mut save = false;
     let mut ids: Vec<_> = room.players.keys().cloned().collect();
     ids.sort();
     for sid in ids {
         let p = room.players[&sid].clone();
-        let Some(mut ch) = character(state, &room, &sid).await else {
+        let Some(mut ch) = character(db, room, &sid) else {
             continue;
         };
-        if !ch[RUNTIME].is_object() || !owner_valid(state, &room, &p, &ch) {
+        if !ch[RUNTIME].is_object() || !owner_valid(state, room, &p, &ch) {
             continue;
         }
         let runtime = ch[RUNTIME].clone();
         let Some(f) = runtime["form"].as_str().and_then(form) else {
             ch[RUNTIME] = Value::Null;
-            save |= store_runtime(state, &mut room, &sid, &ch).await;
+            store_runtime(state, db, room, &sid, &ch);
             continue;
         };
         let t: Talents =
@@ -953,11 +1018,7 @@ pub async fn tick(state: &Arc<AppState>, room: &Arc<RwLock<MapRoom>>, now: i64) 
             });
         let until = runtime["until"].as_i64().unwrap_or(0);
         let form_live = p.effects.get(f.effect).is_some_and(|e| e.until > now);
-        if now >= until
-            || p.hp <= 0
-            || p.dead_at != 0
-            || !form_live
-            || !fight_live(&room, &sid, now)
+        if now >= until || p.hp <= 0 || p.dead_at != 0 || !form_live || !fight_live(room, &sid, now)
         {
             let p = room.players.get_mut(&sid).unwrap();
             clear_form(p);
@@ -967,8 +1028,8 @@ pub async fn tick(state: &Arc<AppState>, room: &Arc<RwLock<MapRoom>>, now: i64) 
             ch[RUNTIME] = Value::Null;
             persist_and_send(p, &mut ch, now);
             let p = p.clone();
-            save |= store_runtime(state, &mut room, &sid, &ch).await;
-            publish(&room, &p, &[]);
+            store_runtime(state, db, room, &sid, &ch);
+            publish(room, &p, &[]);
             continue;
         }
         let mut changed = false;
@@ -995,12 +1056,13 @@ pub async fn tick(state: &Arc<AppState>, room: &Arc<RwLock<MapRoom>>, now: i64) 
         let caster = room.players[&sid].clone();
         if changed {
             persist_and_send(&caster, &mut ch, now);
-            save |= store_runtime(state, &mut room, &sid, &ch).await;
+            store_runtime(state, db, room, &sid, &ch);
         }
         if due {
             let player_targets = player_targets(
                 state,
-                &room,
+                db,
+                room,
                 &caster,
                 &character,
                 f,
@@ -1008,12 +1070,11 @@ pub async fn tick(state: &Arc<AppState>, room: &Arc<RwLock<MapRoom>>, now: i64) 
                 None,
                 now,
                 cfg.pvp_enabled,
-            )
-            .await;
+            );
             let targets = if f.radius <= 0.0 && !player_targets.is_empty() {
                 Vec::new()
             } else {
-                strike_targets(&room, &caster, &character, f, &t)
+                strike_targets(room, &caster, &character, f, &t)
             };
             if let Some(primary) = targets.first() {
                 events.push(json!({"k":"phap","id":sid,"form":f.id,"hit":true,"to":primary,"n":runtime["stars"],"r":f.radius+t.radius}));
@@ -1025,7 +1086,7 @@ pub async fn tick(state: &Arc<AppState>, room: &Arc<RwLock<MapRoom>>, now: i64) 
             for target in targets {
                 strike(
                     state,
-                    &mut room,
+                    room,
                     &caster,
                     &character,
                     f,
@@ -1034,7 +1095,7 @@ pub async fn tick(state: &Arc<AppState>, room: &Arc<RwLock<MapRoom>>, now: i64) 
                     power,
                     None,
                     now,
-                    respawn_mult,
+                    cfg.monster_respawn_multiplier,
                     &mut events,
                     &mut kills,
                 );
@@ -1042,7 +1103,8 @@ pub async fn tick(state: &Arc<AppState>, room: &Arc<RwLock<MapRoom>>, now: i64) 
             for target in player_targets {
                 strike_player(
                     state,
-                    &mut room,
+                    db,
+                    room,
                     &caster,
                     &character,
                     f,
@@ -1053,22 +1115,14 @@ pub async fn tick(state: &Arc<AppState>, room: &Arc<RwLock<MapRoom>>, now: i64) 
                     now,
                     &mut events,
                     cfg.pvp_enabled,
-                )
-                .await;
-                if room.map_id != super::arena::MAP {
-                    save = true;
-                }
+                );
             }
         }
         if changed {
-            publish(&room, &caster, &events);
+            publish(room, &caster, &events);
         }
     }
-    drop(room);
-    if save {
-        state.save_db().await;
-    }
-    reward_kills(state, kills).await;
+    kills
 }
 
 #[cfg(test)]
@@ -1154,6 +1208,175 @@ mod tests {
         );
         activate(&state, &room, "test", 999, &tx).await;
         assert_eq!(state.db.read().await.characters[&1]["thanLuc"], 100);
+    }
+
+    #[tokio::test]
+    async fn activation_applies_outgoing_healing_to_heal_and_shield() {
+        let (state, room, tx, _) = fixture("huyenVu", 10, 45, json!([2, 0, 0, 1, 0])).await;
+        {
+            let mut r = room.write().await;
+            let player = r.players.get_mut("test").unwrap();
+            assert!(effects::apply(
+                &state,
+                &mut player.effects,
+                &json!({"id":"hoiXuan","durationMs":60_000}),
+                1,
+                player.max_hp,
+                Utc::now().timestamp_millis(),
+            ));
+        }
+
+        activate(&state, &room, "test", 1, &tx).await;
+
+        let r = room.read().await;
+        let player = &r.players["test"];
+        assert_eq!(player.hp, 166);
+        assert!((player.effects["shield"].shield - 264.0).abs() < 0.000001);
+    }
+
+    #[tokio::test]
+    async fn failed_activation_rolls_back_charge_wave_rewards_and_packets_then_retries_once() {
+        let (state, room, _, monster) =
+            fixture("bachHo", 1, 45, json!([null, null, null, null, 1])).await;
+        let (tx, mut packets) = mpsc::unbounded_channel();
+        {
+            let mut room = room.write().await;
+            room.players.get_mut("test").unwrap().tx = tx.clone();
+            let target = room.monsters.get_mut(&monster).unwrap();
+            target.hp = 1;
+            target.tu_vi = 50;
+            target.linh_thach = (2, 2);
+        }
+        state.save_db().await.unwrap();
+        let before_db = serde_json::to_value(&*state.db.read().await).unwrap();
+        let before_room = crate::ws::serialize_room_state(&*room.read().await);
+        let before_file = tokio::fs::read(state.data_dir.join("runtime_db.json"))
+            .await
+            .unwrap();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&blocked).await.unwrap();
+
+        activate(&state, &room, "test", 1, &tx).await;
+
+        assert_eq!(
+            serde_json::to_value(&*state.db.read().await).unwrap(),
+            before_db
+        );
+        assert_eq!(
+            crate::ws::serialize_room_state(&*room.read().await),
+            before_room
+        );
+        assert_eq!(
+            tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+            before_file
+        );
+        let rejected: Value = serde_json::from_str(&packets.try_recv().unwrap()).unwrap();
+        assert_eq!(rejected["type"], "toast");
+        assert_eq!(rejected["data"]["kind"], "error");
+        assert!(packets.try_recv().is_err());
+
+        tokio::fs::remove_dir(blocked).await.unwrap();
+        activate(&state, &room, "test", 1, &tx).await;
+        assert_eq!(room.read().await.monsters[&monster].hp, 0);
+        let committed = state.db.read().await.characters[&1].clone();
+        assert_eq!(committed["thanLuc"], 0);
+        assert!(committed[RUNTIME].is_object());
+        assert!(
+            committed["tuVi"].as_i64().unwrap()
+                >= before_db["characters"]["1"]["tuVi"].as_i64().unwrap() + 50
+        );
+        let persisted: PersistentDb = serde_json::from_slice(
+            &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(persisted.characters[&1], committed);
+        activate(&state, &room, "test", 1, &tx).await;
+        assert_eq!(state.db.read().await.characters[&1], committed);
+    }
+
+    #[tokio::test]
+    async fn failed_periodic_strike_rolls_back_pvp_death_monster_reward_and_packets() {
+        let (state, room, _, monster) = fixture("chuTuoc", 1, 1, json!([])).await;
+        let (tx, mut packets) = mpsc::unbounded_channel();
+        {
+            let mut room = room.write().await;
+            room.map_id = "bichThao".into();
+            room.room_id = "room_bichThao_1".into();
+            room.players.get_mut("test").unwrap().tx = tx.clone();
+        }
+        {
+            let mut db = state.db.write().await;
+            let ch = db.characters.get_mut(&1).unwrap();
+            ch["map"] = json!("bichThao");
+            ch["realm"] = json!(1);
+            ch["pk"]["mode"] = json!("party");
+        }
+        add_player(&state, &room, 2, "enemy", 1.0).await;
+        {
+            let mut room = room.write().await;
+            room.players.get_mut("enemy").unwrap().hp = 1;
+            let target = room.monsters.get_mut(&monster).unwrap();
+            target.hp = 1;
+            target.tu_vi = 50;
+            target.linh_thach = (2, 2);
+        }
+        state.db.write().await.characters.get_mut(&2).unwrap()["hp"] = json!(1);
+        activate(&state, &room, "test", 1, &tx).await;
+        while packets.try_recv().is_ok() {}
+        state.save_db().await.unwrap();
+        let due = state.db.read().await.characters[&1][RUNTIME]["nextStrike"]
+            .as_i64()
+            .unwrap();
+        let before_db = serde_json::to_value(&*state.db.read().await).unwrap();
+        let before_room = crate::ws::serialize_room_state(&*room.read().await);
+        let before_file = tokio::fs::read(state.data_dir.join("runtime_db.json"))
+            .await
+            .unwrap();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&blocked).await.unwrap();
+
+        tick(&state, &room, due).await;
+
+        assert_eq!(
+            serde_json::to_value(&*state.db.read().await).unwrap(),
+            before_db
+        );
+        assert_eq!(
+            crate::ws::serialize_room_state(&*room.read().await),
+            before_room
+        );
+        assert_eq!(room.read().await.players["enemy"].dead_at, 0);
+        assert_eq!(
+            tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+            before_file
+        );
+        assert!(packets.try_recv().is_err());
+
+        tokio::fs::remove_dir(blocked).await.unwrap();
+        tick(&state, &room, due).await;
+        {
+            let room = room.read().await;
+            assert_eq!(room.monsters[&monster].hp, 0);
+            assert_eq!(room.players["enemy"].hp, 0);
+            assert_eq!(room.players["enemy"].dead_at, due);
+        }
+        let committed = serde_json::to_value(&*state.db.read().await).unwrap();
+        assert_eq!(committed["characters"]["2"]["hp"], 0);
+        assert!(
+            committed["characters"]["1"]["tuVi"].as_i64().unwrap()
+                > before_db["characters"]["1"]["tuVi"].as_i64().unwrap()
+        );
+        tick(&state, &room, due).await;
+        assert_eq!(
+            serde_json::to_value(&*state.db.read().await).unwrap(),
+            committed
+        );
     }
 
     #[tokio::test]
@@ -1478,6 +1701,88 @@ mod tests {
             });
         }
         (state, room, tx, monster, original)
+    }
+
+    #[tokio::test]
+    async fn arena_form_checkpoints_commit_with_room_and_preserve_real_character_resources() {
+        let (state, room, _, _, original) = arena_fixture().await;
+        let (tx, mut packets) = mpsc::unbounded_channel();
+        {
+            let mut room = room.write().await;
+            room.arena.as_mut().unwrap().starts_at = 0;
+            room.players.get_mut("test").unwrap().tx = tx.clone();
+        }
+        state.db.write().await.characters.get_mut(&1).unwrap()["arena"]["_battle"] =
+            json!({"id":"a-pt","done":false});
+        state.save_db().await.unwrap();
+        let before_db = serde_json::to_value(&*state.db.read().await).unwrap();
+        let before_room = crate::ws::serialize_room_state(&*room.read().await);
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&blocked).await.unwrap();
+
+        activate(&state, &room, "test", 1, &tx).await;
+
+        assert_eq!(
+            serde_json::to_value(&*state.db.read().await).unwrap(),
+            before_db
+        );
+        assert_eq!(
+            crate::ws::serialize_room_state(&*room.read().await),
+            before_room
+        );
+        let rejected: Value = serde_json::from_str(&packets.try_recv().unwrap()).unwrap();
+        assert_eq!(rejected["data"]["kind"], "error");
+        assert!(packets.try_recv().is_err());
+
+        tokio::fs::remove_dir(&blocked).await.unwrap();
+        activate(&state, &room, "test", 1, &tx).await;
+        let committed = state.db.read().await.characters[&1].clone();
+        let checkpoint = &committed["arena"]["_battle"]["live"][0];
+        assert_eq!(checkpoint["hp"], 162);
+        assert_eq!(checkpoint["runtime"]["thanLuc"], 0);
+        assert!(checkpoint["runtime"][RUNTIME].is_object());
+        assert_eq!(committed["thanLuc"], original["thanLuc"]);
+        assert_eq!(committed["hp"], original["hp"]);
+        let due = checkpoint["runtime"][RUNTIME]["nextStrike"]
+            .as_i64()
+            .unwrap();
+        let before_room = crate::ws::serialize_room_state(&*room.read().await);
+        let before_file = tokio::fs::read(state.data_dir.join("runtime_db.json"))
+            .await
+            .unwrap();
+        while packets.try_recv().is_ok() {}
+        tokio::fs::create_dir(&blocked).await.unwrap();
+
+        tick(&state, &room, due).await;
+
+        assert_eq!(state.db.read().await.characters[&1], committed);
+        assert_eq!(
+            crate::ws::serialize_room_state(&*room.read().await),
+            before_room
+        );
+        assert_eq!(
+            tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+            before_file
+        );
+        assert!(packets.try_recv().is_err());
+
+        tokio::fs::remove_dir(&blocked).await.unwrap();
+        tick(&state, &room, due).await;
+        let persisted: PersistentDb = serde_json::from_slice(
+            &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        let ch = &persisted.characters[&1];
+        assert_eq!(ch["arena"]["_battle"]["live"][1]["hp"], 460);
+        assert_eq!(ch["arena"]["_battle"]["live"][0]["hp"], 168);
+        assert_eq!(ch["thanLuc"], original["thanLuc"]);
+        assert_eq!(ch["hp"], original["hp"]);
+        assert_eq!(state.db.read().await.characters[&1], *ch);
+        assert!(!persisted.characters.contains_key(&0));
     }
 
     #[tokio::test]

@@ -41,6 +41,7 @@ ios-open:
 	@if [ "$$(uname -s)" != "Darwin" ]; then echo "iOS build requires macOS and Xcode." >&2; exit 2; fi
 	cd web && ( [ -d ios ] || npx cap add ios ) && npm run ios:open
 
-## Kiểm tra thống kê Cơ sở dữ liệu SQLite (database/thiendaoh5.sqlite)
+## Kiểm tra thống kê PostgreSQL của H5 (chỉ đọc DATABASE_URL đã cấu hình)
 db-check:
-	sqlite3 database/thiendaoh5.sqlite "SELECT 'accounts', COUNT(*) FROM accounts UNION ALL SELECT 'characters', COUNT(*) FROM characters UNION ALL SELECT 'items', COUNT(*) FROM items UNION ALL SELECT 'monsters', COUNT(*) FROM monsters UNION ALL SELECT 'skills', COUNT(*) FROM skills UNION ALL SELECT 'quests', COUNT(*) FROM quests UNION ALL SELECT 'maps', COUNT(*) FROM maps;"
+	@test -n "$$DATABASE_URL" || { printf '%s\n' 'DATABASE_URL is required.' >&2; exit 2; }
+	psql "$$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --command "SELECT 'accounts' AS kind, COUNT(*) FROM h5.accounts UNION ALL SELECT 'characters', COUNT(*) FROM h5.characters UNION ALL SELECT 'catalogs', COUNT(*) FROM h5.editable_catalogs UNION ALL SELECT 'sepay_orders', COUNT(*) FROM h5.sepay_orders;"

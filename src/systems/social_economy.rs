@@ -145,6 +145,9 @@ fn lt_exchange_transaction(
         ch["wallet"] = json!({});
     }
     ch["wallet"][pay] = json!(balance - LT_EXCHANGE_PRICE);
+    if pay == "ngoc" {
+        super::liveops::record_spend(state, ch, LT_EXCHANGE_PRICE, now);
+    }
     ch["linhThach"] = json!(next_lt);
     if !ch["ltExchange"].is_object() {
         ch["ltExchange"] = json!({});
@@ -530,7 +533,6 @@ fn market_transaction(
     let ch = db.characters.get_mut(&account_id).unwrap();
     currency_delta(state, ch, cur, -price)?;
     insert_owned_item(state, ch, row["item"].clone()).map_err(anyhow::Error::msg)?;
-    let snapshot = ch.clone();
     // Public tax rule: floor(10%) for wallet currencies, ceil for TD.
     let tax = price / 10 + i64::from(cur == "td" && price % 10 != 0);
     let seller = db
@@ -538,6 +540,10 @@ fn market_transaction(
         .get_mut(&seller_id)
         .ok_or_else(|| anyhow::anyhow!("Không tìm thấy người bán."))?;
     currency_delta(state, seller, cur, price - tax)?;
+    crate::systems::liveops::record_progress(state, seller, "market", 1, now);
+    let buyer = db.characters.get_mut(&account_id).unwrap();
+    crate::systems::liveops::record_progress(state, buyer, "market", 1, now);
+    let snapshot = buyer.clone();
     market_history::record(db, &row, now);
     db.market_listings.remove(pos);
     Ok(snapshot)

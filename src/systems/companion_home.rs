@@ -491,48 +491,50 @@ pub async fn handle_companion_home_message(
                 .and_then(Value::as_str)
                 .unwrap_or("");
             let mut room = room_arc.write().await;
-            let mut db = state.db.write().await;
-            let Some(ch) = db.characters.get_mut(&account_id) else {
+            let Some(snapshot) = crate::ws::commit_character(state, account_id, tx, |ch| {
+                let valid = match msg_type {
+                    "title" => owns(&ch["titles"]["own"], id),
+                    "avatar" => owns(&ch["avatar"]["own"], id),
+                    "cos" => {
+                        let slot = data["slot"].as_str().unwrap_or("outfit");
+                        ["outfit", "back", "spirit", "fxs", "bg", "frame"].contains(&slot)
+                            && owns(&ch["cos"]["own"], id)
+                    }
+                    "swordSkin" => owns(&ch["sword"]["skins"], id),
+                    "petOut" => owns(&ch["pets"]["list"], id),
+                    "ride" => {
+                        owns(
+                            &ch["sword"]["skins"],
+                            ch["sword"]["skin"].as_str().unwrap_or(""),
+                        ) && ch["sword"].is_object()
+                    }
+                    _ => false,
+                };
+                if !valid {
+                    anyhow::bail!("Chưa sở hữu ngoại trang hoặc linh thú này.");
+                }
+                match msg_type {
+                    "title" => ch["titles"]["on"] = json!(id),
+                    "avatar" => ch["avatar"]["on"] = json!(id),
+                    "cos" => ch["cos"]["on"][data["slot"].as_str().unwrap_or("outfit")] = json!(id),
+                    "swordSkin" => {
+                        if ch["sword"].is_object() {
+                            ch["sword"]["skin"] = json!(id);
+                        }
+                    }
+                    "petOut" => {
+                        if ch["pets"].is_object() {
+                            ch["pets"]["out"] = json!(id);
+                        }
+                    }
+                    _ => {}
+                }
+                Ok(ch.clone())
+            })
+            .await
+            else {
                 return true;
             };
-            let valid = match msg_type {
-                "title" => owns(&ch["titles"]["own"], id),
-                "avatar" => owns(&ch["avatar"]["own"], id),
-                "cos" => {
-                    let slot = data["slot"].as_str().unwrap_or("outfit");
-                    ["outfit", "back", "spirit", "fxs", "bg", "frame"].contains(&slot)
-                        && owns(&ch["cos"]["own"], id)
-                }
-                "swordSkin" => owns(&ch["sword"]["skins"], id),
-                "petOut" => owns(&ch["pets"]["list"], id),
-                "ride" => {
-                    owns(
-                        &ch["sword"]["skins"],
-                        ch["sword"]["skin"].as_str().unwrap_or(""),
-                    ) && ch["sword"].is_object()
-                }
-                _ => false,
-            };
-            if !valid {
-                reject_action(tx, "Chưa sở hữu ngoại trang hoặc linh thú này.");
-                return true;
-            }
-            match msg_type {
-                "title" => ch["titles"]["on"] = json!(id),
-                "avatar" => ch["avatar"]["on"] = json!(id),
-                "cos" => ch["cos"]["on"][data["slot"].as_str().unwrap_or("outfit")] = json!(id),
-                "swordSkin" => {
-                    if ch["sword"].is_object() {
-                        ch["sword"]["skin"] = json!(id);
-                    }
-                }
-                "petOut" => {
-                    if ch["pets"].is_object() {
-                        ch["pets"]["out"] = json!(id);
-                    }
-                }
-                _ => {}
-            }
             if let Some(p) = room.players.get_mut(session_id) {
                 match msg_type {
                     "title" => p.title = id.to_string(),
@@ -540,7 +542,7 @@ pub async fn handle_companion_home_message(
                     "petOut" => p.pet = id.to_string(),
                     "ride" => {
                         p.ride = if data["on"].as_bool().unwrap_or(true) {
-                            ch["sword"]["skin"].as_str().unwrap_or("").to_string()
+                            snapshot["sword"]["skin"].as_str().unwrap_or("").to_string()
                         } else {
                             String::new()
                         }
@@ -559,11 +561,8 @@ pub async fn handle_companion_home_message(
                 let pv = serialize_player_entity(p);
                 broadcast_room_packet(&room, &json!({"_op":"patch","players":{session_id:pv}}));
             }
-            let snapshot = ch.clone();
-            drop(db);
             drop(room);
             send_room_msg(tx, "me", snapshot);
-            state.save_db().await;
             true
         }
         _ => false,
@@ -696,8 +695,7 @@ mod tests {
         }
         let (tx, mut rx) = mpsc::unbounded_channel();
         let room = state.get_or_create_room("dongPhu", 1).await;
-        let catalog: Value =
-            serde_json::from_str(include_str!("../../data/tkl_garden_public.json")).unwrap();
+        let catalog: Value = crate::catalog::document("tkl_garden_public").clone();
         let spot = &catalog["layouts"]["dongPhu"]["spots"]["plots"][0];
         let mut player = crate::state::test_support::player(1, tx.clone());
         player.x = spot[0].as_f64().unwrap();
@@ -885,8 +883,7 @@ mod tests {
             json!([{"name":"Host","intimacy":20}]);
         handle_garden(&state, &room, "test", 1, &tx, "gvCare", &json!({"plot":0})).await;
         assert!(state.db.read().await.characters[&2]["gv"]["plots"][0]["helped"].is_null());
-        let catalog: Value =
-            serde_json::from_str(include_str!("../../data/tkl_garden_public.json")).unwrap();
+        let catalog: Value = crate::catalog::document("tkl_garden_public").clone();
         let pos = &catalog["layouts"]["dongPhuTinh"]["spots"]["plots"][0];
         {
             let mut r = room.write().await;

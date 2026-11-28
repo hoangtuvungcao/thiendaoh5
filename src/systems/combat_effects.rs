@@ -276,6 +276,12 @@ pub fn modifier(state: &AppState, effects: &Effects, key: &str, now: i64) -> f64
         .sum()
 }
 
+pub fn effective_max_hp(state: &AppState, base_max_hp: i64, effects: &Effects, now: i64) -> i64 {
+    ((base_max_hp.max(1) as f64 * (1.0 + modifier(state, effects, "maxHpPct", now)).max(0.0))
+        .round())
+    .clamp(1.0, i64::MAX as f64) as i64
+}
+
 pub fn flag(state: &AppState, effects: &Effects, key: &str, now: i64) -> bool {
     effects.values().any(|e| {
         e.until > now
@@ -942,6 +948,23 @@ mod tests {
         let outcome = tick(&state, &mut effects, &mut hp, 500, 2000);
         assert!(outcome.dots.is_empty());
         assert_eq!(hp, 106, "two Tục Mệnh stacks heal 0.6% each");
+    }
+
+    #[test]
+    fn max_hp_buff_changes_effective_cap_only_while_active() {
+        let state = crate::state::test_support::state();
+        let mut effects = Effects::new();
+        let base_max_hp = 1000;
+        assert!(apply(
+            &state,
+            &mut effects,
+            &json!({"id":"hoThan","durationMs":1000}),
+            1,
+            base_max_hp,
+            100,
+        ));
+        assert_eq!(effective_max_hp(&state, base_max_hp, &effects, 100), 1100);
+        assert_eq!(effective_max_hp(&state, base_max_hp, &effects, 1100), 1000);
     }
 
     #[test]

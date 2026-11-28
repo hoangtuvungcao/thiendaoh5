@@ -6,7 +6,6 @@ use crate::systems::inventory_smith::{
 };
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
 
 const BUILDINGS: [&str; 5] = ["linhDien", "danPhong", "ngocTuyen", "tinhThat", "hoVien"];
 const MAIN_HERBS: [&str; 5] = [
@@ -20,11 +19,7 @@ const SEGMENTS: [i64; 8] = [30, 60, 85, 180, 330, 650, 2000, 2600];
 const DAY_MS: i64 = 86_400_000;
 
 fn catalog() -> &'static Value {
-    static CATALOG: OnceLock<Value> = OnceLock::new();
-    CATALOG.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/tkl_garden_public.json"))
-            .expect("public garden catalog")
-    })
+    crate::catalog::document("tkl_garden_public")
 }
 
 pub(super) fn handles(msg: &str) -> bool {
@@ -109,7 +104,7 @@ fn grant(state: &AppState, ch: &mut Value, id: &str, n: i64) -> anyhow::Result<(
     }
     Ok(())
 }
-fn wallet(ch: &mut Value, cur: &str, n: i64) -> anyhow::Result<()> {
+fn wallet(state: &AppState, ch: &mut Value, cur: &str, n: i64, now: i64) -> anyhow::Result<()> {
     anyhow::ensure!(
         ["ngoc", "khoa"].contains(&cur) && n >= 0,
         "Tiền tệ không hợp lệ."
@@ -118,6 +113,9 @@ fn wallet(ch: &mut Value, cur: &str, n: i64) -> anyhow::Result<()> {
     anyhow::ensure!(have >= n, "Không đủ Tiên Ngọc.");
     obj(&mut ch["wallet"]);
     ch["wallet"][cur] = json!(have - n);
+    if cur == "ngoc" {
+        crate::systems::liveops::record_spend(state, ch, n, now);
+    }
     Ok(())
 }
 
@@ -1071,6 +1069,7 @@ pub(super) fn action(
                 harvested += 1;
             }
             anyhow::ensure!(harvested > 0, "Chưa có dược liệu chín để thu hoạch.");
+            crate::systems::liveops::record_progress(state, ch, "giaVien", harvested, now);
         }
         "gvThuc" => {
             anyhow::ensure!(
@@ -1090,7 +1089,7 @@ pub(super) fn action(
                     pay != "khoa" || used <= 0,
                     "Chỉ lượt đầu trong ngày được dùng ngọc khóa."
                 );
-                wallet(ch, pay, (30 * (used + 1)).min(300))?;
+                wallet(state, ch, pay, (30 * (used + 1)).min(300), now)?;
             }
             g["day"]["thuc"] = json!(used + 1);
             for p in g["plots"].as_array_mut().unwrap() {
@@ -1107,7 +1106,7 @@ pub(super) fn action(
                 !g["kh"].as_bool().unwrap_or(false) && g["kh"].as_i64().unwrap_or(0) == 0,
                 "Đã khai hoang ô đất này."
             );
-            wallet(ch, "ngoc", 980)?;
+            wallet(state, ch, "ngoc", 980, now)?;
             g["kh"] = json!(1);
         }
         "gvBrew" => {
@@ -1338,7 +1337,7 @@ pub(super) fn action(
             let price = [480, 980]
                 .get(ex)
                 .ok_or_else(|| anyhow::anyhow!("Sân đã được mở rộng tối đa."))?;
-            wallet(ch, "ngoc", *price)?;
+            wallet(state, ch, "ngoc", *price, now)?;
             g["ex"] = json!(ex + 1);
         }
         "gvTheme" => {
@@ -1397,7 +1396,7 @@ pub(super) fn action(
                     let used = g["ord"]["swap"].as_i64().unwrap_or(0);
                     anyhow::ensure!(used < 5, "Đã hết lượt đổi đơn hôm nay.");
                     if used > 0 {
-                        wallet(ch, "khoa", 10)?;
+                        wallet(state, ch, "khoa", 10, now)?;
                     }
                     let mut repeats = HashMap::new();
                     for other in g["ord"]["list"].as_array().unwrap() {
@@ -1451,7 +1450,7 @@ pub(super) fn action(
                 pay != "khoa" || used < 5,
                 "Năm lượt đầu mới được dùng ngọc khóa."
             );
-            wallet(ch, pay, if used < 5 { 10 } else { 20 })?;
+            wallet(state, ch, pay, if used < 5 { 10 } else { 20 }, now)?;
             g["day"]["tm"] = json!(used + 1);
             g["fur"][i]["ends"] = json!(now);
         }

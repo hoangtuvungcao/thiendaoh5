@@ -165,8 +165,29 @@ fn ticket_is_fresh(ticket: &str) -> bool {
         .is_some_and(|at| (0..60_000).contains(&Utc::now().timestamp_millis().saturating_sub(at)))
 }
 
-pub async fn readyz_handler() -> impl IntoResponse {
-    (StatusCode::OK, "OK")
+pub async fn readyz_handler(State(state): State<Arc<AppState>>) -> Response {
+    let Some(repository) = state.storage.read().await.clone() else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({"ok":false,"storage":"unavailable"})),
+        )
+            .into_response();
+    };
+    match repository.check_ready().await {
+        Ok(()) => (
+            StatusCode::OK,
+            Json(json!({"ok":true,"storage":"postgresql"})),
+        )
+            .into_response(),
+        Err(error) => {
+            tracing::warn!(%error, "Readiness check could not reach PostgreSQL");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"ok":false,"storage":"unavailable"})),
+            )
+                .into_response()
+        }
+    }
 }
 
 pub async fn health_handler() -> impl IntoResponse {

@@ -1430,6 +1430,19 @@ pub async fn handle_inventory_smith_message(
                     .get_mut(&account_id)
                     .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
                 inventory_action(state, ch, msg_type, data, bonus)?;
+                if matches!(msg_type, "enhance" | "craft") {
+                    super::liveops::record_progress(
+                        state,
+                        ch,
+                        msg_type,
+                        if msg_type == "craft" {
+                            data["batch"].as_i64().unwrap_or(1)
+                        } else {
+                            1
+                        },
+                        chrono::Utc::now().timestamp_millis(),
+                    );
+                }
                 state.recalculate_character_stats(ch);
                 Ok(ch.clone())
             })

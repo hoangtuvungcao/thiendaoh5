@@ -5,17 +5,30 @@ use super::inventory_smith::{character_level, insert_owned_item};
 use crate::state::{AppState, PersistentDb};
 use crate::ws::{reject_action, send_room_msg};
 use anyhow::{anyhow, ensure, Result};
-use chrono::{TimeZone, Utc};
+use chrono::{Datelike, Utc};
+use rand::Rng;
 use serde_json::{json, Value};
 use std::sync::{Arc, LazyLock};
 use tokio::sync::mpsc;
 
-static PUBLIC: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("liveops_public_data.json"))
-        .expect("valid public liveops data")
-});
-static SHOP: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("shop_public_data.json")).expect("valid public shop data")
+static PUBLIC: LazyLock<Value> =
+    LazyLock::new(|| crate::catalog::document("liveops_public_data").clone());
+static SHOP: LazyLock<Value> =
+    LazyLock::new(|| crate::catalog::document("shop_public_data").clone());
+// Public maps-2evbA_8U.js pd/md and liveops.js wi/Ei/Di.
+static WHEEL: LazyLock<Value> = LazyLock::new(|| {
+    json!([
+        {"reward":{"khoa":10},"w":20},
+        {"reward":{"items":[{"id":"cuongHoaThach","qty":20}]},"w":18},
+        {"reward":{"items":[{"id":"taiTaoTinh","qty":20}]},"w":16},
+        {"reward":{"items":[{"id":"kinhVan","qty":3}]},"w":12},
+        {"reward":{"items":[{"id":"tuLinhDan","qty":1}]},"w":10},
+        {"reward":{"items":[{"id":"thanHoaTinh","qty":3}]},"w":8},
+        {"reward":{"items":[{"id":"hoPhuThach","qty":2}]},"w":7},
+        {"reward":{"items":[{"id":"hongMongTinh","qty":1}]},"w":5},
+        {"reward":{"items":[{"id":"hopThienKhi","qty":1}]},"w":3,"big":true},
+        {"reward":{"items":[{"id":"hopBoTrang","qty":1}]},"w":1,"big":true}
+    ])
 });
 
 fn day(now: i64) -> String {
@@ -27,6 +40,12 @@ fn day(now: i64) -> String {
 
 fn month(now: i64) -> String {
     day(now)[..7].to_string()
+}
+
+fn week(now: i64) -> String {
+    let shifted =
+        chrono::DateTime::from_timestamp_millis(now + 25_200_000).unwrap_or_else(|| Utc::now());
+    day(now - i64::from(shifted.weekday().num_days_from_monday()) * 86_400_000)
 }
 
 fn index(data: &Value) -> Result<usize> {
@@ -54,6 +73,460 @@ fn object(value: &mut Value) {
 
 fn number(value: &Value) -> i64 {
     value.as_i64().unwrap_or(0).max(0)
+}
+
+fn event_round<'a>(ch: &'a mut Value, event: &Value, round: i64) -> &'a mut Value {
+    object(&mut ch["welfare"]);
+    object(&mut ch["welfare"]["ev"]);
+    let entry = &mut ch["welfare"]["ev"][event["id"].as_str().unwrap_or("")];
+    object(entry);
+    if event["weekly"].is_array() && entry["r"].as_i64() != Some(round) {
+        let old = (event["rotate"].is_object()
+            && entry["r"].is_number()
+            && (number(&entry["n"]) > 0 || entry["pass"] == true))
+            .then(|| {
+                let mut old =
+                    json!({"r":entry["r"],"n":number(&entry["n"]),"got":number(&entry["got"])});
+                if entry["pass"] == true {
+                    old["pass"] = json!(true);
+                    old["pg"] = json!(number(&entry["pg"]));
+                }
+                old
+            });
+        *entry = json!({"r":round,"n":0,"got":0});
+        if let Some(old) = old {
+            entry["old"] = old;
+        }
+    }
+    entry
+}
+
+/// Public liveops.js fi/_i: progress is recorded by successful server actions.
+/// Completing a daily task grants its points once and twice as much Chân Nguyên.
+pub(crate) fn record_progress(state: &AppState, ch: &mut Value, key: &str, amount: i64, now: i64) {
+    if amount <= 0 {
+        return;
+    }
+    record_event_progress(state, ch, key, amount, now);
+    let Some(task) = state.mechanics_raw["dailyTasks"].get(key) else {
+        return;
+    };
+    let Some(task_key) = task["key"].as_str() else {
+        return;
+    };
+    let need = number(&task["need"]);
+    if need == 0 {
+        return;
+    }
+    object(&mut ch["welfare"]);
+    let today = day(now);
+    if ch["welfare"]["act"]["day"] != today {
+        ch["welfare"]["act"] = json!({"day":today,"n":{},"got":0});
+    }
+    object(&mut ch["welfare"]["act"]["n"]);
+    let before = number(&ch["welfare"]["act"]["n"][task_key]);
+    if before >= need {
+        return;
+    }
+    let next = before.saturating_add(amount).min(need);
+    ch["welfare"]["act"]["n"][task_key] = json!(next);
+    if next == need {
+        let points = number(&task["points"]);
+        record_event_progress(state, ch, "points", points, now);
+        object(&mut ch["tuLuyen"]);
+        ch["tuLuyen"]["cn"] =
+            json!(number(&ch["tuLuyen"]["cn"]).saturating_add(points.saturating_mul(2)));
+        if ch["welfare"]["back"]["long"] == true
+            && ch["welfare"]["back"]["at"]
+                .as_i64()
+                .is_some_and(|at| now >= at && now - at < 864_000_000)
+        {
+            ch["welfare"]["back"]["pts"] =
+                json!(number(&ch["welfare"]["back"]["pts"]).saturating_add(points));
+        }
+    }
+}
+
+fn event_progress_cap(event: &Value, now: i64, round: i64) -> i64 {
+    const UNPACED: &[&str] = &[
+        "points",
+        "spend",
+        "festSpend",
+        "evChest",
+        "boiLinh",
+        "onKiem",
+        "boiLuan",
+        "thuDraw",
+        "kdDraw",
+        "cosStar",
+        "lkTuy",
+        "ttTuy",
+    ];
+    let top = event["tiers"]
+        .as_array()
+        .and_then(|rows| rows.last())
+        .map(|row| number(&row["need"]))
+        .unwrap_or(0);
+    if event["kind"] != "task"
+        || top == 0
+        || event["premium"].as_array().is_some_and(|v| !v.is_empty())
+        || event["id"] == "vanThuThanThu"
+        || UNPACED.contains(&event["count"].as_str().unwrap_or(""))
+        || event["from"]
+            .as_str()
+            .is_some_and(|s| s < "2026-11-03 00:00")
+    {
+        return i64::MAX;
+    }
+    let local_date = |time: i64| (time + 25_200_000).div_euclid(86_400_000);
+    let span = if event["rotate"].is_object() {
+        number(&event["rotate"]["span"]).max(1) * 7
+    } else if let Some(days) = event["weekly"].as_array() {
+        days.len() as i64
+    } else if event["open"].is_object() {
+        number(&event["open"]["to"]) - number(&event["open"]["from"]) + 1
+    } else {
+        super::shop::event_window(event, now)
+            .map(|(start, end)| ((end - start) as f64 / 86_400_000.).round() as i64)
+            .unwrap_or(1)
+    }
+    .max(1);
+    let elapsed = (local_date(now) - local_date(round) + 1).max(1);
+    top.min(((top as f64 * elapsed as f64 / (0.8 * span as f64)).floor() as i64).max(1))
+}
+
+const GUILD_TASKS: [(&str, i64, i64); 11] = [
+    ("kill", 80, 0),
+    ("boss", 1, 0),
+    ("daily", 2, 0),
+    ("enhance", 3, 0),
+    ("craft", 1, 0),
+    ("market", 1, 0),
+    ("tide", 1, 0),
+    ("treasure", 2, 0),
+    ("vault", 1, 15),
+    ("arena", 2, 9),
+    ("war", 1, 9),
+];
+
+pub(crate) fn guild_task_need(key: &str) -> i64 {
+    GUILD_TASKS
+        .iter()
+        .find(|row| row.0 == key)
+        .map_or(1, |row| row.1)
+}
+
+/// Public tongVan.js Zr/$r: three daily tasks selected by name/date FNV seed.
+pub(crate) fn guild_task(ch: &Value, today: &str) -> Value {
+    if ch["guildTask"]["day"] == today
+        && ch["guildTask"]["keys"]
+            .as_array()
+            .is_some_and(|keys| keys.len() == 3)
+        && ch["guildTask"]["n"]
+            .as_array()
+            .is_some_and(|counts| counts.len() == 3)
+    {
+        return ch["guildTask"].clone();
+    }
+    let mut available: Vec<_> = GUILD_TASKS
+        .iter()
+        .filter(|row| character_level(ch) >= row.2)
+        .map(|row| row.0)
+        .collect();
+    let mut seed = 2_166_136_261_u32;
+    for c in format!("{}|{}", ch["name"].as_str().unwrap_or(""), today).chars() {
+        let mut utf16 = [0; 2];
+        let code = c.encode_utf16(&mut utf16)[0];
+        seed = (seed ^ u32::from(code)).wrapping_mul(16_777_619);
+    }
+    let mut selected = Vec::new();
+    while selected.len() < 3 && !available.is_empty() {
+        seed = (seed ^ (seed >> 13)).wrapping_mul(2_654_435_761);
+        selected.push(available.remove(seed as usize % available.len()));
+    }
+    json!({"day":today,"keys":selected,"n":[0,0,0],"got":0})
+}
+
+fn record_guild_progress(ch: &mut Value, key: &str, amount: i64, now: i64) {
+    let mut task = guild_task(ch, &day(now));
+    let Some(i) = task["keys"]
+        .as_array()
+        .and_then(|keys| keys.iter().position(|v| v == key))
+    else {
+        return;
+    };
+    let need = guild_task_need(key);
+    let before = number(&task["n"][i]);
+    if before < need {
+        task["n"][i] = json!(before.saturating_add(amount).min(need));
+        ch["guildTask"] = task;
+    }
+}
+
+fn record_event_progress(state: &AppState, ch: &mut Value, key: &str, amount: i64, now: i64) {
+    record_guild_progress(ch, key, amount, now);
+    let mut divine_owed = 0_i64;
+    for event in state.mechanics_raw["liveopsEvents"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        if !matches!(event["kind"].as_str(), Some("task" | "rank")) {
+            continue;
+        }
+        let challenges = event["challenges"].as_array();
+        let direct = event["count"] == key;
+        if !direct && !challenges.is_some_and(|rows| rows.iter().any(|row| row["key"] == key)) {
+            continue;
+        }
+        let Some((round, _)) = super::shop::event_window(event, now) else {
+            continue;
+        };
+        let entry = event_round(ch, event, round);
+        if direct {
+            let added =
+                if key == "points" && event["premium"].as_array().is_some_and(|v| !v.is_empty()) {
+                    amount.saturating_mul(4) / 5
+                } else {
+                    amount
+                };
+            let cap = event_progress_cap(event, now, round);
+            let before = number(&entry["n"]);
+            entry["n"] = json!(before.saturating_add(added.min(cap.saturating_sub(before).max(0))));
+        }
+        if let Some(challenges) = challenges {
+            if !entry["ch"].is_array() {
+                entry["ch"] = json!(vec![0; challenges.len()]);
+            }
+            entry["ch"]
+                .as_array_mut()
+                .unwrap()
+                .resize(challenges.len(), json!(0));
+            for (i, challenge) in challenges
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| row["key"] == key)
+            {
+                let need = number(&challenge["need"]);
+                let before = number(&entry["ch"][i]);
+                let next = before.saturating_add(amount).min(need);
+                entry["ch"][i] = json!(next);
+                if before < need && next >= need {
+                    let top = event["tiers"]
+                        .as_array()
+                        .and_then(|v| v.last())
+                        .map(|v| number(&v["need"]))
+                        .unwrap_or(i64::MAX);
+                    entry["n"] = json!(number(&entry["n"])
+                        .saturating_add(number(&challenge["pts"]))
+                        .min(top));
+                }
+            }
+        }
+        if event["id"] == "vanThuThanThu" {
+            for (i, tier) in event["tiers"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .take(63)
+            {
+                if number(&entry["n"]) >= number(&tier["need"]) && !mask(&entry["got"], i) {
+                    divine_owed = divine_owed.saturating_add(
+                        tier["reward"]["items"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter(|item| item["id"] == "thanThuTanTrang")
+                            .map(|item| number(&item["qty"]))
+                            .sum::<i64>(),
+                    );
+                    set_mask(&mut entry["got"], i);
+                }
+            }
+        }
+        entry["at"] = json!(now);
+    }
+    if divine_owed > 0 {
+        object(&mut ch["pets"]);
+        if !ch["pets"]["list"].is_array() {
+            ch["pets"]["list"] = json!([]);
+        }
+        ch["pets"]["divineOwed"] =
+            json!(number(&ch["pets"]["divineOwed"]).saturating_add(divine_owed));
+    }
+    settle_divine_owed(state, ch);
+}
+
+fn settle_divine_owed(state: &AppState, ch: &mut Value) {
+    let owed = number(&ch["pets"]["divineOwed"]);
+    if owed == 0 || state.items_catalog.get("thanThuTanTrang").is_none() {
+        return;
+    }
+    let item = json!({"id":"thanThuTanTrang","qty":owed});
+    // The public event promises automatic pages, with a full bag sent to Kho tạm.
+    if insert_owned_item(state, ch, item.clone()).is_err() {
+        if !ch["overflow"].is_array() {
+            ch["overflow"] = json!([]);
+        }
+        let overflow = ch["overflow"].as_array_mut().unwrap();
+        if let Some(slot) = overflow
+            .iter_mut()
+            .find(|slot| slot["id"] == "thanThuTanTrang")
+        {
+            slot["qty"] = json!(number(&slot["qty"]).saturating_add(owed));
+        } else {
+            overflow.push(item);
+        }
+    }
+    ch["pets"]["divineOwed"] = json!(0);
+}
+
+pub(crate) fn record_online_minutes(state: &AppState, ch: &mut Value, minutes: i64, now: i64) {
+    if minutes <= 0 {
+        return;
+    }
+    object(&mut ch["welfare"]);
+    let today = day(now);
+    if ch["welfare"]["online"]["day"] != today {
+        ch["welfare"]["online"] = json!({"day":today,"min":0,"got":0});
+    }
+    ch["welfare"]["online"]["min"] =
+        json!(number(&ch["welfare"]["online"]["min"]).saturating_add(minutes));
+    record_progress(state, ch, "online", minutes, now);
+}
+
+pub(crate) fn record_login(state: &AppState, ch: &mut Value, now: i64) {
+    settle_divine_owed(state, ch);
+    record_return_login(ch, now);
+    record_daily_login(ch, now);
+    for event in state.mechanics_raw["liveopsEvents"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|e| e["kind"] == "login")
+    {
+        let Some((round, _)) = super::shop::event_window(event, now) else {
+            continue;
+        };
+        let entry = event_round(ch, event, round);
+        let today = day(now);
+        let max = event["tiers"].as_array().map_or(0, Vec::len) as i64;
+        if entry["last"] != today && number(&entry["n"]) < max {
+            entry["n"] = json!(number(&entry["n"]) + 1);
+            entry["last"] = json!(today);
+        }
+    }
+}
+
+fn return_active(ch: &Value, now: i64) -> bool {
+    ch["welfare"]["back"]["at"]
+        .as_i64()
+        .is_some_and(|at| now >= at && now - at < 864_000_000)
+}
+
+fn record_return_login(ch: &mut Value, now: i64) {
+    object(&mut ch["welfare"]);
+    let welfare = &ch["welfare"];
+    let last = [
+        &welfare["online"]["day"],
+        &welfare["act"]["day"],
+        &welfare["sign"]["last"],
+        &welfare["login"]["last"],
+        &welfare["back"]["last"],
+    ]
+    .into_iter()
+    .filter_map(|v| v.as_str())
+    .max()
+    .unwrap_or("");
+    let today = day(now);
+    let away = chrono::NaiveDate::parse_from_str(last, "%Y-%m-%d")
+        .ok()
+        .zip(chrono::NaiveDate::parse_from_str(&today, "%Y-%m-%d").ok())
+        .map_or(0, |(last, today)| (today - last).num_days());
+    if away >= 7
+        && character_level(ch) >= 20
+        && !welfare["back"]["at"]
+            .as_i64()
+            .is_some_and(|at| now - at < 5_184_000_000)
+    {
+        let back = &welfare["back"];
+        let mut owed = number(&back["owe"]);
+        if back["long"] == true {
+            for (i, need) in PUBLIC["backCatchNeeds"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                if number(&back["pts"]) >= number(need) && !mask(&back["cg"], i) {
+                    owed |= 1_i64 << i;
+                }
+            }
+        }
+        ch["welfare"]["back"] = json!({"at":now,"away":away,"n":0,"last":"","got":0});
+        if away >= 14 {
+            ch["welfare"]["back"]["long"] = json!(true);
+            ch["welfare"]["back"]["pts"] = json!(0);
+            ch["welfare"]["back"]["cg"] = json!(0);
+        }
+        if owed > 0 {
+            ch["welfare"]["back"]["owe"] = json!(owed);
+        }
+    }
+    if return_active(ch, now) {
+        let back = &mut ch["welfare"]["back"];
+        if back["last"] != today
+            && number(&back["n"]) < PUBLIC["back"].as_array().map_or(0, Vec::len) as i64
+        {
+            back["n"] = json!(number(&back["n"]) + 1);
+            back["last"] = json!(today);
+        }
+    }
+}
+
+/// Payment receipts and gameplay costs call these inside their own transaction.
+pub(crate) fn record_payment(state: &AppState, ch: &mut Value, amount: i64, now: i64) {
+    if amount <= 0 {
+        return;
+    }
+    object(&mut ch["wallet"]);
+    object(&mut ch["wallet"]["events"]);
+    let key = format!("pay:{}", day(now));
+    ch["wallet"]["events"][&key] =
+        json!(number(&ch["wallet"]["events"][&key]).saturating_add(amount));
+    for event in state.mechanics_raw["liveopsEvents"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|e| e["kind"] == "topup" && super::shop::event_window(e, now).is_some())
+    {
+        let id = event["id"].as_str().unwrap_or("");
+        ch["wallet"]["events"][id] =
+            json!(number(&ch["wallet"]["events"][id]).saturating_add(amount));
+    }
+}
+
+pub(crate) fn record_spend(state: &AppState, ch: &mut Value, amount: i64, now: i64) {
+    if amount <= 0 {
+        return;
+    }
+    object(&mut ch["wallet"]);
+    object(&mut ch["wallet"]["events"]);
+    let key = format!("spend:{}", week(now));
+    ch["wallet"]["events"][&key] =
+        json!(number(&ch["wallet"]["events"][&key]).saturating_add(amount));
+    for event in state.mechanics_raw["liveopsEvents"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|e| e["kind"] == "spend" && super::shop::event_window(e, now).is_some())
+    {
+        let id = event["id"].as_str().unwrap_or("");
+        ch["wallet"]["events"][id] =
+            json!(number(&ch["wallet"]["events"][id]).saturating_add(amount));
+    }
+    record_progress(state, ch, "spend", amount, now);
 }
 
 fn daily_points(state: &AppState, ch: &Value, now: i64) -> i64 {
@@ -90,24 +563,14 @@ pub(crate) fn record_daily_login(ch: &mut Value, now: i64) -> bool {
     true
 }
 
-fn event_can_claim(event: &Value, now: i64) -> bool {
-    if let Some((_, end)) = super::shop::event_window(event, now) {
-        return now <= end.saturating_add(86_400_000);
-    }
-    // Event schedules represented by exact dates may still be claimed for
-    // one day after the public window closes. Rotating/weekly windows are
-    // handled by shop::event_window above.
-    let end = event["to"].as_str().and_then(|v| {
-        chrono::NaiveDateTime::parse_from_str(v, "%Y-%m-%d %H:%M")
-            .ok()
-            .or_else(|| {
-                chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d")
-                    .ok()?
-                    .and_hms_opt(23, 59, 59)
-            })
-            .map(|v| Utc.from_utc_datetime(&v).timestamp_millis())
-    });
-    end.is_some_and(|end| now >= end && now <= end.saturating_add(86_400_000))
+fn claim_window(event: &Value, now: i64) -> Option<(i64, i64)> {
+    let mut visible = event.clone();
+    visible.as_object_mut()?.remove("off");
+    super::shop::event_window(&visible, now).or_else(|| {
+        let previous = now.checked_sub(86_400_000)?;
+        let (start, end) = super::shop::event_window(&visible, previous)?;
+        (now >= start && now <= end.saturating_add(86_400_000)).then_some((start, end))
+    })
 }
 
 fn event_entry<'a>(state: &'a AppState, id: &str) -> Option<&'a Value> {
@@ -131,7 +594,27 @@ fn metric_value(ch: &Value, metric: &str) -> i64 {
         "level" => character_level(ch),
         "pet" => ch["pets"]["list"]
             .as_array()
-            .map(|a| a.len() as i64)
+            .into_iter()
+            .flatten()
+            .map(|pet| {
+                let skills = pet["skills"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .filter(|id| {
+                        crate::catalog::document("tkl_companion_public")["skills"][*id].is_object()
+                    })
+                    .map(|id| pet["skillLv"][id].as_i64().unwrap_or(1).clamp(1, 3))
+                    .sum::<i64>();
+                (number(&pet["lv"]) as f64
+                    * (4. + 2. * number(&pet["apt"]) as f64)
+                    * (1. + 0.12 * number(&pet["star"]).min(5) as f64)
+                    * if pet["evo"] == true { 1.08 } else { 1. }
+                    + 60. * skills as f64)
+                    .round() as i64
+            })
+            .max()
             .unwrap_or(0),
         "sword" => number(&ch["sword"]["lv"]),
         "km" => ch["tuLuyen"]["km"]
@@ -191,7 +674,11 @@ fn set_claim(ch: &mut Value, data: &Value, now: i64) -> Result<Value> {
             sign["n"] = json!(n.saturating_add(1));
             sign["last"] = json!(d);
             welfare["sign"] = sign;
-            Ok(json!({"linhThach":1000}))
+            let rewards = PUBLIC["sign"]
+                .as_array()
+                .filter(|rows| !rows.is_empty())
+                .ok_or_else(|| anyhow!("Chưa có bảng điểm danh."))?;
+            Ok(rewards[(n as usize).min(rewards.len() - 1)].clone())
         }
         "signBox" => {
             let row = PUBLIC["signBoxes"]
@@ -280,11 +767,20 @@ fn set_event_claim(
     let event = event_entry(state, id)
         .ok_or_else(|| anyhow!("Không tìm thấy sự kiện."))?
         .clone();
-    ensure!(
-        event_can_claim(&event, now),
-        "Sự kiện chưa mở hoặc đã kết thúc."
-    );
+    let (round, _) =
+        claim_window(&event, now).ok_or_else(|| anyhow!("Sự kiện chưa mở hoặc đã kết thúc."))?;
     let i = index(data)?;
+    ensure!(i < 63, "Mốc sự kiện không hợp lệ.");
+    if event["weekly"]
+        .as_array()
+        .is_some_and(|days| days.len() < 7)
+        || event["rotate"].is_object()
+    {
+        ensure!(
+            ch["welfare"]["ev"][id]["r"].as_i64() == Some(round),
+            "Chưa có tiến độ trong mùa sự kiện này."
+        );
+    }
     let premium = data["p"].as_bool().unwrap_or(false) || data["p"].as_i64().unwrap_or(0) != 0;
     if premium {
         ensure!(
@@ -317,6 +813,35 @@ fn set_event_claim(
 
 fn apply_claim(state: &AppState, ch: &mut Value, data: &Value, now: i64) -> Result<Value> {
     let k = data["k"].as_str().unwrap_or("");
+    let money_event = k == "event"
+        && data["ev"]
+            .as_str()
+            .and_then(|id| event_entry(state, id))
+            .is_some_and(|e| {
+                matches!(e["kind"].as_str(), Some("topup" | "spend"))
+                    || matches!(e["count"].as_str(), Some("festSpend" | "evChest"))
+            });
+    if money_event
+        || matches!(
+            k,
+            "card" | "life" | "fund" | "payDay" | "payWeek" | "payTotal" | "spendWeek"
+        )
+    {
+        ensure!(
+            ch["wallet"]["ngoc"].as_i64().unwrap_or(0) >= 0
+                && ch["wallet"]["phieu"].as_i64().unwrap_or(0) >= 0,
+            "Tài khoản đang hoàn tiền; chưa thể nhận quyền lợi."
+        );
+    }
+    if matches!(k, "card" | "life" | "vip" | "vipGift") {
+        return set_entitlement_claim(state, ch, data, now);
+    }
+    if matches!(
+        k,
+        "first" | "payDay" | "payWeek" | "payTotal" | "spendWeek" | "back" | "backCatch"
+    ) {
+        return set_loyalty_claim(ch, data, now);
+    }
     if k == "event" {
         let wallet = ch["wallet"].clone();
         set_event_claim(state, ch, &wallet, data, now)
@@ -346,11 +871,228 @@ fn apply_claim(state: &AppState, ch: &mut Value, data: &Value, now: i64) -> Resu
                 "Phần thưởng đã nhận rồi."
             );
             set_mask(&mut ch["welfare"]["act"]["got"], i);
-            return Ok(row["reward"].clone());
+            let mut reward = row["reward"].clone();
+            if i == 3 && ch["gv"].is_object() {
+                reward["items"]
+                    .as_array_mut()
+                    .ok_or_else(|| anyhow!("Phần thưởng hoạt động không hợp lệ."))?
+                    .push(json!({"id":"tienChung","qty":1}));
+            }
+            return Ok(reward);
         }
         let _ = &mut claim;
-        set_claim(ch, &claim, now)
+        let reward = set_claim(ch, &claim, now)?;
+        if k == "sign" {
+            record_progress(state, ch, "sign", 1, now);
+        }
+        Ok(reward)
     }
+}
+
+fn set_entitlement_claim(
+    state: &AppState,
+    ch: &mut Value,
+    data: &Value,
+    now: i64,
+) -> Result<Value> {
+    let key = data["k"].as_str().unwrap_or("");
+    let wallet = &ch["wallet"];
+    let today = day(now);
+    let reward = match key {
+        "card" => {
+            ensure!(
+                wallet["cardUntil"].as_i64().unwrap_or(0) > now,
+                "Chưa có thẻ còn hạn."
+            );
+            json!({"khoa":100})
+        }
+        "life" => {
+            ensure!(
+                state.mechanics_raw["topupPackages"]
+                    .as_object()
+                    .into_iter()
+                    .flat_map(|packages| packages.values())
+                    .any(|package| package["life"] == true
+                        && package["id"]
+                            .as_str()
+                            .is_some_and(|id| number(&wallet["events"][format!("life:{id}")]) > 0)),
+                "Chưa sở hữu Trường Sinh Tạp."
+            );
+            json!({"khoa":50})
+        }
+        "vip" | "vipGift" => {
+            let paid = wallet["topupVnd"].as_i64().unwrap_or(0);
+            let rows = state.mechanics_raw["vipLevels"]
+                .as_array()
+                .ok_or_else(|| anyhow!("Chưa có bảng quyền lợi VIP."))?;
+            let vip = rows
+                .iter()
+                .enumerate()
+                .rev()
+                .find(|(_, row)| row["need"].as_i64().is_some_and(|need| paid >= need))
+                .map(|(i, _)| i)
+                .unwrap_or(0);
+            ensure!(vip > 0, "Chưa đạt cấp VIP.");
+            if key == "vipGift" {
+                let i = index(data)?;
+                ensure!(i > 0 && i <= vip && i < 63, "Chưa đạt cấp VIP của quà này.");
+                let row = rows
+                    .get(i)
+                    .ok_or_else(|| anyhow!("Mốc VIP không hợp lệ."))?;
+                ensure!(
+                    !mask(&ch["welfare"]["vipGift"], i),
+                    "Phần thưởng đã nhận rồi."
+                );
+                let reward = row["gift"].clone();
+                object(&mut ch["welfare"]);
+                set_mask(&mut ch["welfare"]["vipGift"], i);
+                return Ok(reward);
+            }
+            rows[vip]["daily"].clone()
+        }
+        _ => bail_claim("Quyền lợi không hợp lệ.")?,
+    };
+    ensure!(
+        ch["welfare"][key] != today,
+        "Hôm nay đã nhận quyền lợi này."
+    );
+    object(&mut ch["welfare"]);
+    ch["welfare"][key] = json!(today);
+    Ok(reward)
+}
+
+fn back_catch_reward(ch: &Value, i: usize) -> Result<Value> {
+    let khoa = PUBLIC["backCatchKhoa"]
+        .get(i)
+        .ok_or_else(|| anyhow!("Mốc tái xuất không hợp lệ."))?;
+    let mut reward =
+        json!({"khoa":khoa,"items":[{"id":"tuLinhDan","qty":PUBLIC["backCatchPills"][i]}]});
+    if let Some(material) = PUBLIC["backCatchMaterials"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|row| character_level(ch) >= number(&row[0]))
+    {
+        reward["items"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":material[1],"qty":material[2][i]}));
+    }
+    Ok(reward)
+}
+
+fn set_loyalty_claim(ch: &mut Value, data: &Value, now: i64) -> Result<Value> {
+    let key = data["k"].as_str().unwrap_or("");
+    let today = day(now);
+    let wk = week(now);
+    let i = if key == "payDay" { 0 } else { index(data)? };
+    ensure!(i < 63, "Mốc nhận thưởng không hợp lệ.");
+    object(&mut ch["welfare"]);
+    let reward = match key {
+        "first" => {
+            let row = PUBLIC["first"]
+                .get(i)
+                .ok_or_else(|| anyhow!("Mốc nạp đầu không hợp lệ."))?;
+            ensure!(number(&ch["wallet"]["topupN"]) > 0, "Chưa có lần nạp đầu.");
+            ensure!(
+                number(&ch["wallet"]["topupVnd"]) >= number(&row["need"]),
+                "Chưa đủ tiền nạp của mốc này."
+            );
+            ensure!(
+                super::shop::server_day(now) >= number(&row["day"]),
+                "Máy chủ chưa mở mốc nạp đầu này."
+            );
+            ensure!(
+                !mask(&ch["welfare"]["firstGot"], i) && !(i == 0 && ch["welfare"]["first"] == true),
+                "Phần thưởng đã nhận rồi."
+            );
+            set_mask(&mut ch["welfare"]["firstGot"], i);
+            if i == 0 {
+                ch["welfare"]["first"] = json!(true);
+            }
+            row["reward"].clone()
+        }
+        "payDay" => {
+            ensure!(
+                number(&ch["wallet"]["events"][format!("pay:{today}")]) >= 20_000,
+                "Chưa nạp đủ 20.000đ hôm nay."
+            );
+            ensure!(
+                ch["welfare"]["payDay"] != today,
+                "Hôm nay đã nhận thưởng nạp."
+            );
+            let weekday = chrono::DateTime::from_timestamp_millis(now + 25_200_000)
+                .ok_or_else(|| anyhow!("Thời gian không hợp lệ."))?
+                .weekday()
+                .num_days_from_sunday() as usize;
+            ch["welfare"]["payDay"] = json!(today);
+            PUBLIC["payDay"][weekday].clone()
+        }
+        "payWeek" | "payTotal" | "spendWeek" => {
+            let row = PUBLIC[key]
+                .get(i)
+                .ok_or_else(|| anyhow!("Mốc tuần không hợp lệ."))?;
+            let progress = if key == "spendWeek" {
+                number(&ch["wallet"]["events"][format!("spend:{wk}")])
+            } else {
+                let from = chrono::NaiveDate::parse_from_str(&wk, "%Y-%m-%d")?;
+                (0..7)
+                    .map(|offset| {
+                        let date = from + chrono::Duration::days(offset);
+                        let paid = number(&ch["wallet"]["events"][format!("pay:{date}")]);
+                        if key == "payWeek" {
+                            i64::from(paid >= 20_000)
+                        } else {
+                            paid
+                        }
+                    })
+                    .fold(0_i64, i64::saturating_add)
+            };
+            let need = if key == "payWeek" {
+                number(&row["days"])
+            } else {
+                number(&row["need"])
+            };
+            ensure!(progress >= need, "Chưa đủ tiến độ nhận thưởng tuần.");
+            let saved = &mut ch["welfare"][if key == "spendWeek" { "spendWk" } else { key }];
+            if saved["wk"] != wk {
+                *saved = json!({"wk":wk,"got":0});
+            }
+            ensure!(!mask(&saved["got"], i), "Phần thưởng đã nhận rồi.");
+            set_mask(&mut saved["got"], i);
+            row["reward"].clone()
+        }
+        "back" | "backCatch" => {
+            ensure!(return_active(ch, now), "Quà tái xuất đã hết hạn.");
+            let back = &ch["welfare"]["back"];
+            let reward = if key == "back" {
+                ensure!(
+                    number(&back["n"]) > i as i64,
+                    "Chưa đủ ngày đăng nhập tái xuất."
+                );
+                PUBLIC["back"]
+                    .get(i)
+                    .ok_or_else(|| anyhow!("Mốc tái xuất không hợp lệ."))?
+                    .clone()
+            } else {
+                let need = PUBLIC["backCatchNeeds"]
+                    .get(i)
+                    .ok_or_else(|| anyhow!("Mốc tái xuất không hợp lệ."))?;
+                ensure!(
+                    back["long"] == true && number(&back["pts"]) >= number(need),
+                    "Chưa đủ điểm tái xuất."
+                );
+                back_catch_reward(ch, i)?
+            };
+            let bits = &mut ch["welfare"]["back"][if key == "back" { "got" } else { "cg" }];
+            ensure!(!mask(bits, i), "Phần thưởng đã nhận rồi.");
+            set_mask(bits, i);
+            reward
+        }
+        _ => return bail_claim("Quyền lợi không hợp lệ."),
+    };
+    ensure!(reward.is_object(), "Phần thưởng chưa được cấu hình.");
+    Ok(reward)
 }
 
 fn claim_fund(ch: &mut Value, data: &Value) -> Result<Value> {
@@ -397,16 +1139,37 @@ fn candidates(win: &str, state: &AppState) -> Vec<Value> {
     };
     if win == "welfare" {
         add("sign", None);
-        for k in ["signBox", "login7", "online", "level"] {
+        for key in ["card", "life", "vip"] {
+            add(key, None);
+        }
+        for k in ["signBox", "login7", "online", "level", "back", "backCatch"] {
             let len = match k {
                 "signBox" => PUBLIC["signBoxes"].as_array().map(Vec::len).unwrap_or(0),
                 "login7" => PUBLIC["login7"].as_array().map(Vec::len).unwrap_or(0),
                 "online" => PUBLIC["online"].as_array().map(Vec::len).unwrap_or(0),
+                "back" => PUBLIC["back"].as_array().map(Vec::len).unwrap_or(0),
+                "backCatch" => PUBLIC["backCatchNeeds"]
+                    .as_array()
+                    .map(Vec::len)
+                    .unwrap_or(0),
                 _ => 8,
             };
             for i in 0..len {
                 add(k, Some(i));
             }
+        }
+    } else if win == "topup" {
+        add("payDay", None);
+        for key in ["first", "payWeek", "payTotal", "spendWeek"] {
+            for i in 0..PUBLIC[key].as_array().map_or(0, Vec::len) {
+                add(key, Some(i));
+            }
+        }
+        for i in 1..state.mechanics_raw["vipLevels"]
+            .as_array()
+            .map_or(0, Vec::len)
+        {
+            add("vipGift", Some(i));
         }
         for (id, cfg) in SHOP["funds"].as_object().into_iter().flat_map(|m| m.iter()) {
             for i in 0..cfg["tiers"].as_array().map(Vec::len).unwrap_or(0) {
@@ -414,15 +1177,22 @@ fn candidates(win: &str, state: &AppState) -> Vec<Value> {
                 out.push(row);
             }
         }
-    } else if win == "activity" {
+    }
+    if win == "activity" {
         for i in 0..PUBLIC["activity"].as_array().map(Vec::len).unwrap_or(0) {
-            add("act", Some(i));
+            out.push(json!({"k":"act","i":i}));
         }
+    }
+    if matches!(win, "activity" | "topup") {
         for event in state.mechanics_raw["liveopsEvents"]
             .as_array()
             .into_iter()
             .flatten()
         {
+            let topup = matches!(event["kind"].as_str(), Some("topup" | "spend"));
+            if topup != (win == "topup") {
+                continue;
+            }
             for i in 0..event["tiers"].as_array().map(Vec::len).unwrap_or(0) {
                 out.push(json!({"k":"event","ev":event["id"],"i":i}));
             }
@@ -470,6 +1240,60 @@ fn reward_many(state: &AppState, ch: &mut Value, rewards: &[Value]) -> Result<()
     Ok(())
 }
 
+fn spin_wheel(state: &AppState, ch: &mut Value, now: i64, roll: f64) -> Result<usize> {
+    let points = daily_points(state, ch, now);
+    let earned = [40, 70, 100].into_iter().filter(|n| points >= *n).count() as i64;
+    let today = day(now);
+    let used = if ch["welfare"]["wheel"]["day"] == today {
+        number(&ch["welfare"]["wheel"]["used"])
+    } else {
+        0
+    };
+    ensure!(
+        used < earned,
+        "Chưa có lượt quay; hãy hoàn thành hoạt động hôm nay."
+    );
+    let rows = WHEEL.as_array().unwrap();
+    let last = rows.len() - 1;
+    let pity = number(&ch["welfare"]["wheel"]["pity"]);
+    let mut selected = last;
+    if pity < 59 {
+        let total: i64 = rows.iter().map(|row| number(&row["w"])).sum();
+        let mut cursor = roll.clamp(0., 1. - f64::EPSILON) * total as f64;
+        for (i, row) in rows.iter().enumerate() {
+            cursor -= number(&row["w"]) as f64;
+            if cursor < 0. {
+                selected = i;
+                break;
+            }
+        }
+    }
+    reward_many(state, ch, std::slice::from_ref(&rows[selected]["reward"]))?;
+    object(&mut ch["welfare"]);
+    ch["welfare"]["wheel"] = json!({
+        "day":today,"used":used + 1,"pity":if selected == last {0} else {pity + 1}
+    });
+    Ok(selected)
+}
+
+async fn spin_transact(
+    state: &Arc<AppState>,
+    account_id: u64,
+    now: i64,
+    roll: f64,
+) -> Result<(Value, usize)> {
+    state
+        .mutate_persisted(|db| {
+            let ch = db
+                .characters
+                .get_mut(&account_id)
+                .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
+            let selected = spin_wheel(state, ch, now, roll)?;
+            Ok((ch.clone(), selected))
+        })
+        .await
+}
+
 async fn transact(
     state: &Arc<AppState>,
     account_id: u64,
@@ -505,10 +1329,22 @@ pub async fn handle_message(
     msg_type: &str,
     data: &Value,
 ) -> bool {
-    if !matches!(msg_type, "claim" | "claimAll") {
+    if !matches!(msg_type, "claim" | "claimAll" | "wheelSpin") {
         return false;
     }
     let now = Utc::now().timestamp_millis();
+    if msg_type == "wheelSpin" {
+        let roll = rand::thread_rng().gen::<f64>();
+        match spin_transact(state, account_id, now, roll).await {
+            Ok((ch, i)) => {
+                send_room_msg(tx, "wallet", ch["wallet"].clone());
+                send_room_msg(tx, "me", ch);
+                send_room_msg(tx, "wheel", json!({"i":i}));
+            }
+            Err(error) => reject_action(tx, &error.to_string()),
+        }
+        return true;
+    }
     let req = if msg_type == "claimAll" {
         json!({"kind":"all","win":data["win"].as_str().unwrap_or("welfare")})
     } else {
@@ -540,6 +1376,262 @@ pub async fn handle_message(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::TimeZone;
+
+    fn instant(date: &str) -> i64 {
+        chrono::NaiveDateTime::parse_from_str(date, "%Y-%m-%d %H:%M")
+            .unwrap()
+            .and_utc()
+            .timestamp_millis()
+            - 25_200_000
+    }
+
+    #[test]
+    fn daily_actions_earn_points_and_chan_nguyen_once_with_season_progress() {
+        let state = crate::state::test_support::state();
+        let now = instant("2026-11-28 10:00");
+        let mut ch = json!({"welfare":{},"tuLuyen":{"cn":3}});
+        record_progress(&state, &mut ch, "enhance", 2, now);
+        assert_eq!(ch["welfare"]["act"]["n"]["enhance"], 2);
+        assert_eq!(ch["tuLuyen"]["cn"], 3);
+        record_progress(&state, &mut ch, "enhance", 2, now);
+        assert_eq!(ch["welfare"]["act"]["n"]["enhance"], 3);
+        assert_eq!(ch["tuLuyen"]["cn"], 13);
+        assert_eq!(ch["welfare"]["ev"]["lenhBai1"]["n"], 4);
+        record_progress(&state, &mut ch, "enhance", 999, now);
+        assert_eq!(ch["tuLuyen"]["cn"], 13);
+        assert_eq!(ch["welfare"]["ev"]["lenhBai1"]["n"], 4);
+        record_progress(&state, &mut ch, "enhance", 3, now + 86_400_000);
+        assert_eq!(ch["tuLuyen"]["cn"], 23);
+        assert_eq!(ch["welfare"]["ev"]["lenhBai1"]["n"], 8);
+    }
+
+    #[test]
+    fn guild_task_selection_matches_public_seed_and_tracks_only_selected_keys() {
+        let state = crate::state::test_support::state();
+        let now = instant("2026-11-28 10:00");
+        let mut ch = json!({"name":"Đạo Hữu","realm":2,"layer":3});
+        assert_eq!(
+            guild_task(&ch, &day(now))["keys"],
+            json!(["kill", "arena", "enhance"])
+        );
+        record_progress(&state, &mut ch, "craft", 999, now);
+        assert!(ch["guildTask"].is_null());
+        record_progress(&state, &mut ch, "kill", 999, now);
+        record_progress(&state, &mut ch, "arena", 1, now);
+        assert_eq!(ch["guildTask"]["n"], json!([80, 1, 0]));
+        assert_eq!(
+            guild_task(&ch, &day(now + 86_400_000))["keys"],
+            json!(["market", "war", "vault"])
+        );
+        assert_eq!(
+            guild_task(&json!({"name":"A"}), &day(now))["keys"],
+            json!(["market", "tide", "kill"])
+        );
+    }
+
+    #[tokio::test]
+    async fn divine_pages_are_automatic_once_per_round_and_full_bags_use_overflow() {
+        let state = crate::state::test_support::state();
+        let now = instant("2026-11-28 10:00");
+        state
+            .mutate_persisted(|db| {
+                let mut ch = json!({"name":"Divine","inventory":[],"wallet":{}});
+                record_progress(&state, &mut ch, "tide", 1, now);
+                assert_eq!(ch["inventory"][0]["id"], "thanThuTanTrang");
+                assert_eq!(ch["inventory"][0]["qty"], 2);
+                record_progress(&state, &mut ch, "tide", 5, now);
+                assert_eq!(ch["inventory"][0]["qty"], 8);
+                record_progress(&state, &mut ch, "tide", 1, now);
+                assert_eq!(ch["inventory"][0]["qty"], 8);
+                assert_eq!(ch["welfare"]["ev"]["vanThuThanThu"]["got"], 7);
+                db.characters.insert(1, ch);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let reopened = AppState::load(state.base_dir.clone()).unwrap();
+        let mut full = reopened.db.read().await.characters[&1].clone();
+        full["inventory"] = json!(vec![json!({"id":"hoiKhiDan","qty":9999}); 1000]);
+        record_progress(&state, &mut full, "tide", 6, now + 7 * 86_400_000);
+        assert_eq!(full["overflow"], json!([{"id":"thanThuTanTrang","qty":8}]));
+        assert_eq!(full["pets"]["divineOwed"], 0);
+        record_login(&state, &mut full, now + 7 * 86_400_000);
+        assert_eq!(full["overflow"][0]["qty"], 8);
+        assert!(set_event_claim(
+            &state,
+            &mut full,
+            &json!({}),
+            &json!({"ev":"vanThuThanThu","i":0}),
+            now + 7 * 86_400_000
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn online_minutes_and_event_login_use_server_day_and_weekly_round() {
+        let mut state = crate::state::test_support::state();
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["liveopsEvents"] = json!([
+            {"id":"login","kind":"login","weekly":[1,2,3,4,5,6],"tiers":[{},{}]}
+        ]);
+        let now = instant("2026-11-28 10:00");
+        let mut ch = json!({});
+        record_online_minutes(&state, &mut ch, 29, now);
+        assert_eq!(ch["welfare"]["online"]["min"], 29);
+        record_online_minutes(&state, &mut ch, 1, now);
+        assert_eq!(ch["tuLuyen"]["cn"], 20);
+        record_login(&state, &mut ch, now);
+        record_login(&state, &mut ch, now);
+        assert_eq!(ch["welfare"]["login"]["n"], 1);
+        assert_eq!(ch["welfare"]["ev"]["login"]["n"], 1);
+        record_login(&state, &mut ch, now + 2 * 86_400_000);
+        assert_eq!(ch["welfare"]["ev"]["login"]["n"], 1);
+        assert_eq!(
+            ch["welfare"]["ev"]["login"]["r"],
+            instant("2026-11-30 00:00")
+        );
+    }
+
+    #[test]
+    fn payment_claims_use_receipts_and_local_calendar_and_cannot_replay() {
+        let mut state = crate::state::test_support::state();
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["liveopsEvents"] = json!([]);
+        let now = instant("2026-11-28 10:00");
+        let mut ch = json!({"realm":2,"layer":3,"wallet":{"topupN":2,"topupVnd":50_000}});
+        record_payment(&state, &mut ch, 20_000, instant("2026-11-23 10:00"));
+        record_payment(&state, &mut ch, 20_000, now);
+        assert_eq!(
+            set_loyalty_claim(&mut ch, &json!({"k":"payDay"}), now).unwrap(),
+            PUBLIC["payDay"][6]
+        );
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"payDay"}), now).is_err());
+        assert_eq!(
+            set_loyalty_claim(&mut ch, &json!({"k":"payWeek","i":0}), now).unwrap(),
+            PUBLIC["payWeek"][0]["reward"]
+        );
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"payWeek","i":0}), now).is_err());
+        assert!(
+            set_loyalty_claim(&mut ch, &json!({"k":"payTotal","i":0,"paid":9999999}), now).is_err()
+        );
+        record_payment(&state, &mut ch, 10_000, now);
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"payTotal","i":0}), now).is_ok());
+        record_spend(&state, &mut ch, 999, now);
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"spendWeek","i":0}), now).is_err());
+        record_spend(&state, &mut ch, 1, now);
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"spendWeek","i":0}), now).is_ok());
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"spendWeek","i":0}), now).is_err());
+        let monday = instant("2026-11-30 00:00");
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"spendWeek","i":0}), monday).is_err());
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"payWeek","i":0}), monday).is_err());
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"first","i":0}), now).is_ok());
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"first","i":0}), now).is_err());
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"first","i":2}), now).is_err());
+    }
+
+    #[test]
+    fn returning_player_uses_observed_inactivity_and_one_claim_per_tier() {
+        let state = crate::state::test_support::state();
+        let now = instant("2026-11-28 10:00");
+        let mut ch =
+            json!({"realm":2,"layer":3,"welfare":{"login":{"last":"2026-11-14","n":7,"got":127}}});
+        record_login(&state, &mut ch, now);
+        assert_eq!(ch["welfare"]["back"]["away"], 14);
+        assert_eq!(ch["welfare"]["back"]["n"], 1);
+        assert_eq!(ch["welfare"]["back"]["long"], true);
+        record_login(&state, &mut ch, now);
+        assert_eq!(ch["welfare"]["back"]["n"], 1);
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"back","i":0}), now).is_ok());
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"back","i":0}), now).is_err());
+        ch["welfare"]["back"]["pts"] = json!(120);
+        let reward = set_loyalty_claim(&mut ch, &json!({"k":"backCatch","i":0}), now).unwrap();
+        assert_eq!(
+            reward,
+            json!({"khoa":50,"items":[{"id":"tuLinhDan","qty":2},{"id":"thongMachDan","qty":2}]})
+        );
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"backCatch","i":0}), now).is_err());
+        assert!(set_loyalty_claim(&mut ch, &json!({"k":"back","i":1}), now + 864_000_000).is_err());
+    }
+
+    #[test]
+    fn public_claim_windows_keep_paid_rewards_in_topup_and_free_gifts_in_welfare() {
+        let state = crate::state::test_support::state();
+        let paid = candidates("topup", &state);
+        assert!(paid.iter().any(|r| r["k"] == "first"));
+        assert!(paid.iter().any(|r| r["k"] == "fund"));
+        assert!(paid.iter().any(|r| r["k"] == "vipGift"));
+        assert!(paid.iter().any(|r| r["k"] == "payTotal"));
+        assert!(paid.iter().all(|r| r["k"] != "sign" && r["k"] != "back"));
+        let welfare = candidates("welfare", &state);
+        assert!(welfare.iter().any(|r| r["k"] == "backCatch"));
+        assert!(welfare
+            .iter()
+            .all(|r| r["k"] != "fund" && r["k"] != "vipGift"));
+    }
+
+    #[test]
+    fn event_claim_grace_uses_local_end_and_rejects_previous_season_progress() {
+        let mut state = crate::state::test_support::state();
+        let event = json!({"id":"task","kind":"task","count":"kill","from":"2026-11-27 00:00","to":"2026-11-28 23:59"});
+        assert!(claim_window(&event, instant("2026-11-29 01:00")).is_some());
+        assert!(claim_window(&event, instant("2026-11-30 00:00")).is_none());
+        let event = json!({"id":"weekly","kind":"task","weekly":[1,2,3,4,5,6],"tiers":[{"need":1,"reward":{"khoa":5}}]});
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["liveopsEvents"] = json!([event]);
+        let mut ch =
+            json!({"welfare":{"ev":{"weekly":{"r":instant("2026-11-23 00:00"),"n":1,"got":0}}}});
+        assert!(set_event_claim(
+            &state,
+            &mut ch,
+            &json!({}),
+            &json!({"ev":"weekly","i":0}),
+            instant("2026-11-29 10:00")
+        )
+        .is_ok());
+        ch["welfare"]["ev"]["weekly"]["got"] = json!(0);
+        assert!(set_event_claim(
+            &state,
+            &mut ch,
+            &json!({}),
+            &json!({"ev":"weekly","i":0}),
+            instant("2026-11-30 10:00")
+        )
+        .is_err());
+    }
+
+    #[tokio::test]
+    async fn card_and_vip_claims_are_entitled_durable_and_rollback_on_failed_commit() {
+        let state = crate::state::test_support::state();
+        let now = instant("2026-11-28 10:00");
+        state.mutate_persisted(|db| {
+            db.characters.insert(1, json!({"inventory":[],"wallet":{"ngoc":0,"phieu":0,"khoa":0,"cardUntil":now+1000,"events":{"life:cardLife":1},"topupVnd":20000}}));
+            Ok(())
+        }).await.unwrap();
+        let req = json!({"kind":"one","data":{"k":"card"}});
+        let path = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&path).await.unwrap();
+        let before = state.db.read().await.characters[&1].clone();
+        assert!(transact(&state, 1, &req, now).await.is_err());
+        assert_eq!(state.db.read().await.characters[&1], before);
+        tokio::fs::remove_dir(&path).await.unwrap();
+        let (ch, _) = transact(&state, 1, &req, now).await.unwrap();
+        assert_eq!(ch["wallet"]["khoa"], 100);
+        assert!(transact(&state, 1, &req, now).await.is_err());
+        let req = json!({"kind":"one","data":{"k":"vip"}});
+        let (ch, _) = transact(&state, 1, &req, now).await.unwrap();
+        assert_eq!(ch["wallet"]["khoa"], 130);
+        assert_eq!(ch["inventory"][0]["id"], "cuongHoaThach");
+        let life = json!({"kind":"one","data":{"k":"life"}});
+        let (ch, _) = transact(&state, 1, &life, now).await.unwrap();
+        assert_eq!(ch["wallet"]["khoa"], 180);
+        assert!(transact(&state, 1, &life, now).await.is_err());
+        let reopened = AppState::load(state.base_dir.clone()).unwrap();
+        assert!(transact(&reopened, 1, &req, now).await.is_err());
+        let mut invalid = json!({"wallet":{"vip":99,"topupVnd":0,"cardUntil":now}});
+        for kind in ["vip", "card", "life"] {
+            assert!(set_entitlement_claim(&state, &mut invalid, &json!({"k":kind}), now).is_err());
+        }
+        invalid["wallet"]["life"] = json!(true);
+        assert!(set_entitlement_claim(&state, &mut invalid, &json!({"k":"life"}), now).is_err());
+    }
 
     fn activity_state() -> Arc<AppState> {
         let mut state = crate::state::test_support::state();
@@ -550,6 +1642,95 @@ mod tests {
         });
         raw["liveopsEvents"] = json!([]);
         state
+    }
+
+    #[tokio::test]
+    async fn wheel_uses_earned_daily_spins_exact_weights_and_persistent_pity() {
+        let mut state = activity_state();
+        Arc::get_mut(&mut state).unwrap().mechanics_raw["dailyTasks"] = json!({
+            "task":{"key":"task","need":1,"points":100}
+        });
+        let now = instant("2026-11-28 10:00");
+        let ch = json!({"inventory":[],"wallet":{"khoa":0},"welfare":{
+            "act":{"day":day(now),"n":{"task":1}},
+            "wheel":{"day":day(now - 86_400_000),"used":3,"pity":58}
+        }});
+        state
+            .mutate_persisted(|db| {
+                db.characters.insert(1, ch);
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let (first, i) = spin_transact(&state, 1, now, 0.).await.unwrap();
+        assert_eq!(i, 0);
+        assert_eq!(first["wallet"]["khoa"], 10);
+        assert_eq!(first["welfare"]["wheel"]["used"], 1);
+        assert_eq!(first["welfare"]["wheel"]["pity"], 59);
+        let reopened = AppState::load(state.base_dir.clone()).unwrap();
+        // Reopening does not reset pity; the next earned draw is guaranteed.
+        let mut restored = first.clone();
+        assert_eq!(spin_wheel(&state, &mut restored, now, 0.).unwrap(), 9);
+        assert_eq!(restored["welfare"]["wheel"]["pity"], 0);
+        assert_eq!(reopened.db.read().await.characters[&1], first);
+        let (second, i) = spin_transact(&state, 1, now, 0.).await.unwrap();
+        assert_eq!(i, 9);
+        assert_eq!(second["inventory"][0]["id"], "hopBoTrang");
+        let (third, i) = spin_transact(&state, 1, now, 20. / 100.).await.unwrap();
+        assert_eq!(i, 1);
+        assert_eq!(third["welfare"]["wheel"]["used"], 3);
+        assert!(spin_transact(&state, 1, now, 0.).await.is_err());
+        assert!(spin_transact(&state, 1, now + 86_400_000, 0.)
+            .await
+            .is_err());
+        assert_eq!(state.db.read().await.characters[&1], third);
+        for (i, row) in WHEEL.as_array().unwrap().iter().enumerate() {
+            let mut independent = json!({"inventory":[],"wallet":{},
+                "welfare":{"act":{"day":day(now),"n":{"task":1}}}});
+            let before: i64 = WHEEL.as_array().unwrap()[..i]
+                .iter()
+                .map(|r| number(&r["w"]))
+                .sum();
+            assert_eq!(
+                spin_wheel(&state, &mut independent, now, (before as f64 + 0.5) / 100.).unwrap(),
+                i
+            );
+            assert!(row["reward"].is_object());
+        }
+    }
+
+    #[tokio::test]
+    async fn wheel_failed_commit_or_full_bag_keeps_spin_and_reward_unchanged() {
+        let state = activity_state();
+        let now = instant("2026-11-28 10:00");
+        let original = json!({"inventory":[],"wallet":{"khoa":5},
+            "welfare":{"act":{"day":day(now),"n":{"first":1,"second":1}}}});
+        state
+            .mutate_persisted(|db| {
+                db.characters.insert(1, original.clone());
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let tmp = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&tmp).await.unwrap();
+        assert!(spin_transact(&state, 1, now, 0.).await.is_err());
+        assert_eq!(state.db.read().await.characters[&1], original);
+        tokio::fs::remove_dir(&tmp).await.unwrap();
+        let (saved, _) = spin_transact(&state, 1, now, 0.).await.unwrap();
+        assert_eq!(saved["wallet"]["khoa"], 15);
+        assert_eq!(saved["welfare"]["wheel"]["used"], 1);
+        let mut full = original;
+        full["inventory"] = json!(vec![json!({"id":"hoiKhiDan","qty":9999}); 1000]);
+        state
+            .mutate_persisted(|db| {
+                db.characters.insert(1, full.clone());
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert!(spin_transact(&state, 1, now, 0.9999).await.is_err());
+        assert_eq!(state.db.read().await.characters[&1], full);
     }
 
     #[tokio::test]
@@ -635,9 +1816,10 @@ mod tests {
             .unwrap()
             .timestamp_millis();
         let mut ch = json!({"welfare":{"sign":{"month":"2026-11","n":6,"last":"2026-11-26","box":0},"online":{"day":"2026-11-27","min":240,"got":0},"login":{"n":7,"got":0}}});
+        let expected_sign_reward = PUBLIC["sign"][6].clone();
         assert_eq!(
             set_claim(&mut ch, &json!({"k":"sign"}), now).unwrap(),
-            json!({"linhThach":1000})
+            expected_sign_reward
         );
         assert!(set_claim(&mut ch, &json!({"k":"sign"}), now).is_err());
         assert_eq!(

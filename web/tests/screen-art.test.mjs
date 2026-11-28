@@ -27,12 +27,13 @@ test('all faction login/load art exists for desktop, portrait, landscape and lit
 });
 
 test('missing faction variants retain their own existing artwork before a generic fallback', () => {
-  assert.equal(resolveScreenArtKey('art/out-tinhLien', available), 'art/out-tinhLien-land');
-  assert.equal(resolveScreenArtKey('art/out-nguThi', available), 'art/out-nguThi-land');
-  assert.equal(resolveScreenArtKey('art/out-miAnh-m.s', available), 'art/out-miAnh');
-  assert.equal(resolveScreenArtKey('art/load-thanhTruc-m.s', available), 'art/load-thanhTruc');
-  assert.equal(resolveScreenArtKey('art/login', available), 'art/login-m');
-  assert.equal(resolveScreenArtKey('icon/coin', available), 'icon/coin');
+  const partial = new Set(['art/out-tinhLien-land', 'art/out-nguThi-land', 'art/out-miAnh', 'art/load-thanhTruc', 'art/login-m']);
+  assert.equal(resolveScreenArtKey('art/out-tinhLien', partial), 'art/out-tinhLien-land');
+  assert.equal(resolveScreenArtKey('art/out-nguThi', partial), 'art/out-nguThi-land');
+  assert.equal(resolveScreenArtKey('art/out-miAnh-m.s', partial), 'art/out-miAnh');
+  assert.equal(resolveScreenArtKey('art/load-thanhTruc-m.s', partial), 'art/load-thanhTruc');
+  assert.equal(resolveScreenArtKey('art/login', partial), 'art/login-m');
+  assert.equal(resolveScreenArtKey('icon/coin', partial), 'icon/coin');
 });
 
 test('inline bootstrap and runtime selectors agree and never advertise nonexistent lightweight files', () => {

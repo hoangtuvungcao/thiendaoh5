@@ -574,15 +574,20 @@ pub async fn handle_cultivation_message(
         let day = (chrono::Utc::now() + chrono::Duration::hours(7))
             .format("%Y-%m-%d")
             .to_string();
+        let now = chrono::Utc::now().timestamp_millis();
         let result = state
             .mutate_persisted(|db| {
                 let ch = db
                     .characters
                     .get_mut(&account_id)
                     .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+                let ngoc_before = ch["wallet"]["ngoc"].as_i64().unwrap_or(0);
                 cultivation_action(state, ch, msg_type, data, &day, &mut |p| {
                     rand::thread_rng().gen_bool(p.clamp(0.0, 1.0))
                 })?;
+                let ngoc_spent =
+                    ngoc_before.saturating_sub(ch["wallet"]["ngoc"].as_i64().unwrap_or(0));
+                super::liveops::record_spend(state, ch, ngoc_spent, now);
                 let lt_crit = ch
                     .as_object_mut()
                     .and_then(|ch| ch.remove("_ltCrit"))
@@ -625,74 +630,82 @@ pub async fn handle_cultivation_message(
             reject_action(tx, "Không thể đột phá khi tử trận.");
             return true;
         }
-        let mut db = state.db.write().await;
-        let full_realm_opening = db.full_realm_opening;
-        let Some(ch) = db.characters.get_mut(&account_id) else {
-            return true;
-        };
-        state.recalculate_character_stats(ch);
-        let realm = ch["realm"].as_i64().unwrap_or(0);
-        let layer = ch["layer"].as_i64().unwrap_or(1);
-        let tv = ch["tuVi"].as_i64().unwrap_or(0);
-        let req = ch["tuViReq"].as_i64().unwrap_or(i64::MAX);
-        if realm < 0
-            || realm as usize + 1 >= state.realms_catalog.len()
-            || layer != 9
-            || req <= 0
-            || tv < req
-        {
-            reject_action(tx, "Chưa đủ tu vi hoặc đã đạt cảnh giới tối đa.");
-            return true;
-        }
-        if !full_realm_opening
-            && state.realms_catalog[realm as usize + 1]["openDay"]
-                .as_i64()
-                .unwrap_or(0)
-                > 0
-        {
-            reject_action(tx, "Cảnh giới này chưa mở.");
-            return true;
-        }
-        let mut pill_bonus = 0.0;
-        if data["usePill"].as_bool().unwrap_or(false) {
-            let pill = state
-                .items_catalog
-                .iter()
-                .find(|(_, it)| it["breakthrough"]["realm"].as_i64() == Some(realm + 1));
-            let Some((id, def)) = pill else {
-                reject_action(tx, "Không có đan đột phá phù hợp.");
-                return true;
-            };
-            if !consume_item_by_id(ch, id, 1) {
-                reject_action(tx, "Không đủ đan đột phá.");
+        let result = state
+            .mutate_persisted(|db| {
+                let full_realm_opening = db.full_realm_opening;
+                let ch = db
+                    .characters
+                    .get_mut(&account_id)
+                    .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
+                state.recalculate_character_stats(ch);
+                let realm = ch["realm"].as_i64().unwrap_or(0);
+                let layer = ch["layer"].as_i64().unwrap_or(1);
+                let tv = ch["tuVi"].as_i64().unwrap_or(0);
+                let req = ch["tuViReq"].as_i64().unwrap_or(i64::MAX);
+                if realm < 0
+                    || realm as usize + 1 >= state.realms_catalog.len()
+                    || layer != 9
+                    || req <= 0
+                    || tv < req
+                {
+                    anyhow::bail!("Chưa đủ tu vi hoặc đã đạt cảnh giới tối đa.");
+                }
+                if !full_realm_opening
+                    && state.realms_catalog[realm as usize + 1]["openDay"]
+                        .as_i64()
+                        .unwrap_or(0)
+                        > 0
+                {
+                    anyhow::bail!("Cảnh giới này chưa mở.");
+                }
+                let mut pill_bonus = 0.0;
+                if data["usePill"].as_bool().unwrap_or(false) {
+                    let pill = state
+                        .items_catalog
+                        .iter()
+                        .find(|(_, it)| it["breakthrough"]["realm"].as_i64() == Some(realm + 1));
+                    let (id, def) =
+                        pill.ok_or_else(|| anyhow::anyhow!("Không có đan đột phá phù hợp."))?;
+                    if !consume_item_by_id(ch, id, 1) {
+                        anyhow::bail!("Không đủ đan đột phá.");
+                    }
+                    pill_bonus = def["breakthrough"]["bonus"]
+                        .as_f64()
+                        .unwrap_or(0.0)
+                        .clamp(0.0, 1.0);
+                }
+                let chance = (state.realms_catalog[realm as usize + 1]["baseChance"]
+                    .as_f64()
+                    .unwrap_or(0.0)
+                    + cfg.rates.breakthrough_chance_bonus
+                    + pill_bonus)
+                    .clamp(0.0, 1.0);
+                let success = rand::thread_rng().gen_bool(chance);
+                if success {
+                    ch["realm"] = json!(realm + 1);
+                    ch["layer"] = json!(1);
+                    ch["tuVi"] = json!(tv - req);
+                    ch["skillPoints"] =
+                        json!(ch["skillPoints"].as_i64().unwrap_or(0).saturating_add(3));
+                    ch["attrPoints"] =
+                        json!(ch["attrPoints"].as_i64().unwrap_or(0).saturating_add(10));
+                    state.recalculate_character_stats(ch);
+                    ch["hp"] = ch["stats"]["maxHp"].clone();
+                    ch["mp"] = ch["stats"]["maxMp"].clone();
+                } else {
+                    ch["tuVi"] = json!(tv / 100 * 85 + tv % 100 * 85 / 100);
+                    state.recalculate_character_stats(ch);
+                }
+                Ok((ch.clone(), success, realm, layer))
+            })
+            .await;
+        let (snapshot, success, realm, layer) = match result {
+            Ok(value) => value,
+            Err(error) => {
+                reject_action(tx, &error.to_string());
                 return true;
             }
-            pill_bonus = def["breakthrough"]["bonus"]
-                .as_f64()
-                .unwrap_or(0.0)
-                .clamp(0.0, 1.0);
-        }
-        let chance = (state.realms_catalog[realm as usize + 1]["baseChance"]
-            .as_f64()
-            .unwrap_or(0.0)
-            + cfg.rates.breakthrough_chance_bonus
-            + pill_bonus)
-            .clamp(0.0, 1.0);
-        let success = rand::thread_rng().gen_bool(chance);
-        if success {
-            ch["realm"] = json!(realm + 1);
-            ch["layer"] = json!(1);
-            ch["tuVi"] = json!(tv - req);
-            ch["skillPoints"] = json!(ch["skillPoints"].as_i64().unwrap_or(0).saturating_add(3));
-            ch["attrPoints"] = json!(ch["attrPoints"].as_i64().unwrap_or(0).saturating_add(10));
-            state.recalculate_character_stats(ch);
-            ch["hp"] = ch["stats"]["maxHp"].clone();
-            ch["mp"] = ch["stats"]["maxMp"].clone();
-        } else {
-            ch["tuVi"] = json!(tv / 100 * 85 + tv % 100 * 85 / 100);
-            state.recalculate_character_stats(ch);
-        }
-        let snapshot = ch.clone();
+        };
         if let Some(p) = room.players.get_mut(session_id) {
             p.realm = snapshot["realm"].as_i64().unwrap_or(realm);
             p.layer = snapshot["layer"].as_i64().unwrap_or(layer);
@@ -703,7 +716,6 @@ pub async fn handle_cultivation_message(
             let pv = serialize_player_entity(p);
             broadcast_room_packet(&room, &json!({"_op":"patch","players":{session_id:pv}}));
         }
-        drop(db);
         drop(room);
         send_room_msg(tx, "me", snapshot);
         send_room_msg(
@@ -711,7 +723,6 @@ pub async fn handle_cultivation_message(
             "toast",
             json!({"kind":if success {"big"} else {"error"},"text":if success {"Đột phá cảnh giới đại thành!"} else {"Đột phá thất bại, tổn thất 15% tu vi."}}),
         );
-        state.save_db().await;
         return true;
     }
     match msg_type {
@@ -915,6 +926,64 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(state.db.read().await.characters[&1], ch);
     }
+
+    #[tokio::test]
+    async fn paid_pages_record_liveops_spending_once_with_the_wallet_commit() {
+        let state = crate::state::test_support::state();
+        let mut ch = state
+            .build_new_character(1, "Test", "thaiHu", &json!({}), "kim")
+            .await;
+        ch["wallet"]["ngoc"] = json!(1000);
+        state.db.write().await.characters.insert(1, ch);
+        state.mutate_persisted(|_| Ok(())).await.unwrap();
+        let room = state.get_or_create_room("vanKhe", 1).await;
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        room.write().await.players.insert(
+            "test".into(),
+            crate::state::test_support::player(1, tx.clone()),
+        );
+        let before = state.db.read().await.characters[&1].clone();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        assert!(
+            handle_cultivation_message(&state, &room, "test", 1, &tx, "tpBuyPage", &json!({}),)
+                .await
+        );
+        assert_eq!(state.db.read().await.characters[&1], before);
+        while let Ok(packet) = rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            assert_ne!(packet["type"], "me");
+        }
+        std::fs::remove_dir(blocked).unwrap();
+        for (expected_pages, expected_ngoc, expected_spent) in
+            [(2, 700, 300), (3, 100, 900), (3, 100, 900)]
+        {
+            assert!(
+                handle_cultivation_message(&state, &room, "test", 1, &tx, "tpBuyPage", &json!({}),)
+                    .await
+            );
+            let committed = state.db.read().await.characters[&1].clone();
+            assert_eq!(
+                committed["tamPhap"]["pages"].as_array().unwrap().len(),
+                expected_pages
+            );
+            assert_eq!(committed["wallet"]["ngoc"], expected_ngoc);
+            let recorded: i64 = committed["wallet"]["events"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(key, _)| key.starts_with("spend:"))
+                .map(|(_, value)| value.as_i64().unwrap())
+                .sum();
+            assert_eq!(recorded, expected_spent);
+            let saved: crate::state::PersistentDb = serde_json::from_slice(
+                &std::fs::read(state.data_dir.join("runtime_db.json")).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(saved.characters[&1], committed);
+        }
+    }
+
     #[test]
     fn material_consumption_is_atomic_and_respects_locked_slots() {
         let mut ch = json!({"inventory":[{"id":"pill","qty":2},{"id":"pill","qty":2},{"id":"pill","qty":9,"locked":true}]});

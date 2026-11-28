@@ -18803,3 +18803,7 @@ m.add(`icon/skx-nt_phienPhap`);
 const __rawScreenArtUrl = D;
 D = (key, extension = 'webp') => __rawScreenArtUrl(extension === 'webp' ? __resolveScreenArt(key) : key, extension);
 import { resolveBundledScreenArt as __resolveScreenArt } from '../shared/screenArt.js';
+import { constrainBundledArtVariants as __constrainArtVariants } from '../shared/assetVariants.js';
+__constrainArtVariants(g, _, h);
+import { constrainBundledHeadMotion as __constrainHeadMotion } from '../shared/assetVariants.js';
+__constrainHeadMotion(v);

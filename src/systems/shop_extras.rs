@@ -4,13 +4,16 @@ use super::super::inventory_smith::hourly_linh_thach;
 use super::*;
 use std::sync::LazyLock;
 
-static PUBLIC: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("shop_public_data.json")).expect("public shop data")
-});
+static PUBLIC: LazyLock<Value> =
+    LazyLock::new(|| crate::catalog::document("shop_public_data").clone());
 const DAY: i64 = 86_400_000;
 const WEEK: i64 = 7 * DAY;
 // Local opening date aligns the extracted opening events with their calendar.
 const OPENING: i64 = 1_793_466_000_000;
+
+pub(super) fn server_day(now: i64) -> i64 {
+    ((now + 25_200_000).div_euclid(DAY) - (OPENING + 25_200_000).div_euclid(DAY) + 1).max(0)
+}
 
 fn local_time(text: &str) -> Option<i64> {
     chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M")

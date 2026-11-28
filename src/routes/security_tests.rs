@@ -43,6 +43,253 @@ fn headers(token: &str) -> HeaderMap {
 }
 
 #[tokio::test]
+async fn admin_grants_giftcodes_and_kicks_publish_only_after_commit() {
+    let state = crate::state::test_support::state();
+    let token = seed_account(&state, "admin-durable", 72).await;
+    let character = state
+        .build_new_character(72, "Admin Durable", "thaiHu", &json!({}), "kim")
+        .await;
+    state.db.write().await.characters.insert(72, character);
+    state
+        .active_sessions
+        .insert(72, "admin-durable-session".into());
+    state.save_db().await;
+    let before = serde_json::to_value(&*state.db.read().await).unwrap();
+    let persisted_path = state.data_dir.join("runtime_db.json");
+    let saved = std::fs::read(&persisted_path).unwrap();
+    let blocked = state.data_dir.join("runtime_db.json.tmp");
+    std::fs::create_dir(&blocked).unwrap();
+    assert_eq!(
+        admin::api_admin_character_action(
+            Path(72),
+            State(state.clone()),
+            Json(json!({"action":"grant","currency":"ngoc","amount":123}))
+        )
+        .await
+        .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(
+        admin::api_admin_giftcodes_post(
+            State(state.clone()),
+            Json(json!({"code":"DURABLE","reward":{"linhThach":10,"ngoc":0}}))
+        )
+        .await
+        .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(
+        admin::api_admin_giftcode_delete(Path("DURABLE".into()), State(state.clone()))
+            .await
+            .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(
+        admin::api_admin_kick(Path(72), State(state.clone()))
+            .await
+            .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(
+        serde_json::to_value(&*state.db.read().await).unwrap(),
+        before
+    );
+    assert_eq!(std::fs::read(&persisted_path).unwrap(), saved);
+    assert!(state.token_to_account.contains_key(&token));
+    assert!(state.active_sessions.contains_key(&72));
+    std::fs::remove_dir(&blocked).unwrap();
+    assert_eq!(
+        admin::api_admin_character_action(
+            Path(72),
+            State(state.clone()),
+            Json(json!({"action":"grant","skillFree":3,"attrFree":2,"ltThuong":7}))
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let snapshot = state.db.read().await.characters[&72].clone();
+    assert_eq!(
+        snapshot["skillPoints"].as_i64().unwrap(),
+        before["characters"]["72"]["skillPoints"]
+            .as_i64()
+            .unwrap_or(0)
+            + 3
+    );
+    assert_eq!(
+        snapshot["attrPoints"].as_i64().unwrap(),
+        before["characters"]["72"]["attrPoints"]
+            .as_i64()
+            .unwrap_or(0)
+            + 2
+    );
+    assert_eq!(
+        snapshot["wallet"]["ltThuong"].as_i64().unwrap(),
+        before["characters"]["72"]["wallet"]["ltThuong"]
+            .as_i64()
+            .unwrap_or(0)
+            + 7
+    );
+    assert_eq!(
+        admin::api_admin_giftcodes_post(
+            State(state.clone()),
+            Json(json!({"code":"DURABLE","max_uses":"invalid"}))
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        admin::api_admin_kick(Path(72), State(state.clone()))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert!(!state.token_to_account.contains_key(&token));
+    assert!(!state.active_sessions.contains_key(&72));
+    let restored: crate::state::PersistentDb =
+        serde_json::from_slice(&std::fs::read(&persisted_path).unwrap()).unwrap();
+    assert_ne!(restored.accounts["admin-durable"].token, token);
+    assert_eq!(restored.characters[&72], snapshot);
+}
+
+#[tokio::test]
+async fn admin_configuration_failure_keeps_runtime_and_configuration_unchanged() {
+    let state = crate::state::test_support::state();
+    state.save_db().await;
+    let before = serde_json::to_value(&*state.db.read().await).unwrap();
+    let previous_configuration = serde_json::to_value(&*state.config.read().await).unwrap();
+    let blocked = state.data_dir.join("runtime_db.json.tmp");
+    std::fs::create_dir(&blocked).unwrap();
+    let mut config = state.config.read().await.clone();
+    config.rates.tu_vi_kill_multiplier = 3.0;
+    config.world.full_realm_opening = !config.world.full_realm_opening;
+    assert_eq!(
+        admin::api_admin_server_config_post(State(state.clone()), Json(config))
+            .await
+            .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(
+        serde_json::to_value(&*state.db.read().await).unwrap(),
+        before
+    );
+    assert_eq!(
+        serde_json::to_value(&*state.config.read().await).unwrap(),
+        previous_configuration
+    );
+    let restored = AppState::load(state.base_dir.clone()).unwrap();
+    assert_eq!(
+        serde_json::to_value(&*restored.config.read().await).unwrap(),
+        previous_configuration
+    );
+}
+
+#[tokio::test]
+async fn moderation_failed_commit_preserves_credentials_sessions_and_retry_is_durable() {
+    let state = crate::state::test_support::state();
+    let token = seed_account(&state, "moderation-commit", 71).await;
+    let room = state.get_or_create_room("vanKhe", 1).await;
+    let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+    room.write().await.players.insert(
+        "moderation-session".into(),
+        crate::state::test_support::player(71, tx),
+    );
+    state
+        .active_sessions
+        .insert(71, "moderation-session".into());
+    state.tickets.insert(
+        "moderation-ticket".into(),
+        crate::state::GateTicket {
+            account_id: 71,
+            token: token.clone(),
+        },
+    );
+    state.save_db().await;
+    let before = serde_json::to_value(&*state.db.read().await).unwrap();
+    let path = state.data_dir.join("runtime_db.json");
+    let saved = std::fs::read(&path).unwrap();
+    let blocked = state.data_dir.join("runtime_db.json.tmp");
+    std::fs::create_dir(&blocked).unwrap();
+    let response = admin::api_admin_moderation(
+        Path(71),
+        State(state.clone()),
+        Json(json!({"action":"ban","reason":"test"})),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        serde_json::to_value(&*state.db.read().await).unwrap(),
+        before
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    assert!(state.token_to_account.contains_key(&token));
+    assert!(state.tickets.contains_key("moderation-ticket"));
+    assert!(state.active_sessions.contains_key(&71));
+    assert!(room.read().await.players.contains_key("moderation-session"));
+    std::fs::remove_dir(&blocked).unwrap();
+    assert_eq!(
+        admin::api_admin_moderation(
+            Path(71),
+            State(state.clone()),
+            Json(json!({"action":"ban","reason":"test"}))
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let banned = state.db.read().await.accounts["moderation-commit"].clone();
+    assert!(banned.banned);
+    assert_eq!(banned.ban_reason.as_deref(), Some("test"));
+    assert_ne!(banned.token, token);
+    assert!(!state.token_to_account.contains_key(&token));
+    assert!(!state.tickets.contains_key("moderation-ticket"));
+    assert!(!state.active_sessions.contains_key(&71));
+    assert!(!room.read().await.players.contains_key("moderation-session"));
+    let persisted: crate::state::PersistentDb =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert!(persisted.accounts["moderation-commit"].banned);
+    assert_eq!(persisted.accounts["moderation-commit"].token, banned.token);
+    assert_eq!(
+        persisted
+            .admin_history
+            .iter()
+            .filter(|event| event["action"] == "ban" && event["accountId"] == 71)
+            .count(),
+        1
+    );
+    let banned_snapshot = std::fs::read(&path).unwrap();
+    std::fs::create_dir(&blocked).unwrap();
+    assert_eq!(
+        admin::api_admin_moderation(
+            Path(71),
+            State(state.clone()),
+            Json(json!({"action":"unban"}))
+        )
+        .await
+        .status(),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    assert!(state.db.read().await.accounts["moderation-commit"].banned);
+    assert_eq!(std::fs::read(&path).unwrap(), banned_snapshot);
+    std::fs::remove_dir(&blocked).unwrap();
+    assert_eq!(
+        admin::api_admin_moderation(
+            Path(71),
+            State(state.clone()),
+            Json(json!({"action":"unban"}))
+        )
+        .await
+        .status(),
+        StatusCode::OK
+    );
+    let persisted: crate::state::PersistentDb =
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert!(!persisted.accounts["moderation-commit"].banned);
+    assert!(persisted.accounts["moderation-commit"].ban_reason.is_none());
+}
+
+#[tokio::test]
 async fn rename_obeys_public_cost_cooldown_and_failed_save_rolls_back() {
     let state = crate::state::test_support::state();
     let token = seed_account(&state, "rename", 51).await;
@@ -296,7 +543,7 @@ async fn realm_opening_toggle_survives_restart_and_rejects_invalid_requests() {
     let response =
         admin::api_admin_realm_opening_post(State(state.clone()), Json(json!({"full":false})))
             .await;
-    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert!(state.config.read().await.world.full_realm_opening);
     assert!(state.db.read().await.full_realm_opening);
 }

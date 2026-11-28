@@ -15,15 +15,12 @@ use rand::Rng;
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
-    sync::{Arc, OnceLock},
+    sync::Arc,
 };
 use tokio::sync::{mpsc, RwLock};
 
 fn catalog() -> &'static Value {
-    static C: OnceLock<Value> = OnceLock::new();
-    C.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/tkl_companion_public.json")).unwrap()
-    })
+    crate::catalog::document("tkl_companion_public")
 }
 fn object(v: &mut Value) {
     if !v.is_object() {

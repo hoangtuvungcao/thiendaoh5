@@ -409,6 +409,13 @@ fn guild_transaction(
             add(m, "total", 30);
             add(&mut db.guilds[gi], "exp", 50);
             crate::ws::record_quest_event(state, db.characters.get_mut(&who).unwrap(), "guildSign");
+            crate::systems::liveops::record_progress(
+                state,
+                db.characters.get_mut(&who).unwrap(),
+                "guildSign",
+                1,
+                now,
+            );
         }
         "guildDonate" | "guildDonateNgoc" => {
             let amount = if cmd == "guildDonateNgoc" {
@@ -429,6 +436,9 @@ fn guild_transaction(
                     "ngoc"
                 };
                 charge(&mut ch["wallet"], pay, 100)?;
+                if pay == "ngoc" {
+                    crate::systems::liveops::record_spend(state, ch, 100, now);
+                }
             } else {
                 ensure!(
                     amount + m["donated"].as_i64().unwrap_or(0) <= 100000,
@@ -607,31 +617,36 @@ fn guild_transaction(
         "guildTaskClaim" => {
             let i = data["i"]
                 .as_u64()
-                .filter(|i| *i < 11)
+                .filter(|i| *i < 4)
                 .ok_or_else(|| anyhow!("Nhiệm vụ không hợp lệ."))?;
-            let keys = [
-                "kill", "boss", "daily", "enhance", "craft", "market", "tide", "treasure", "vault",
-                "arena", "war",
-            ];
-            let needs = [80, 1, 2, 3, 1, 1, 1, 2, 1, 2, 1];
-            let ch = &db.characters[&who];
-            let progress = ch["daily"][keys[i as usize]]
-                .as_i64()
-                .or_else(|| ch["daily"]["counts"][keys[i as usize]].as_i64())
-                .unwrap_or(0);
-            ensure!(progress >= needs[i as usize], "Nhiệm vụ chưa hoàn thành.");
-            let m = &mut db.guilds[gi]["members"][mi];
-            if !m["claims"].is_array() {
-                m["claims"] = json!([]);
-            }
+            let ch = db.characters.get_mut(&who).unwrap();
+            let mut task = crate::systems::liveops::guild_task(ch, &today);
+            let done = |index: usize| {
+                let key = task["keys"][index].as_str().unwrap_or("");
+                task["n"][index].as_i64().unwrap_or(0)
+                    >= crate::systems::liveops::guild_task_need(key)
+            };
             ensure!(
-                !m["claims"].as_array().unwrap().contains(&json!(i)),
-                "Đã nhận thưởng nhiệm vụ."
+                if i == 3 {
+                    (0..3).all(done)
+                } else {
+                    done(i as usize)
+                },
+                "Nhiệm vụ chưa hoàn thành."
             );
-            m["claims"].as_array_mut().unwrap().push(json!(i));
-            add(m, "contribution", 30);
-            add(m, "total", 30);
-            add(&mut db.guilds[gi], "exp", 100);
+            let got = task["got"].as_i64().unwrap_or(0);
+            ensure!(got & (1_i64 << i) == 0, "Đã nhận thưởng nhiệm vụ.");
+            task["got"] = json!(got | (1_i64 << i));
+            ch["guildTask"] = task;
+            if i == 3 {
+                insert_owned_item(state, ch, json!({"id":"daiHoanDan","qty":10}))
+                    .map_err(anyhow::Error::msg)?;
+            } else {
+                let m = &mut db.guilds[gi]["members"][mi];
+                add(m, "contribution", 30);
+                add(m, "total", 30);
+                add(&mut db.guilds[gi], "exp", 50);
+            }
         }
         "guildWar" => {
             ensure!(
@@ -1164,6 +1179,113 @@ mod social_views_tests {
             "linhThach":1_000_000,
             "mentor":{"seek":false,"master":null,"cd":0}
         })
+    }
+
+    #[tokio::test]
+    async fn public_guild_tasks_use_three_daily_server_progress_rows_and_bonus_once() {
+        let state = crate::state::test_support::state();
+        let now = 1_800_000_000_000_i64;
+        state
+            .mutate_persisted(|db| {
+                db.characters.insert(1, character("Đạo Hữu", 2, 3));
+                guild_transaction(
+                    &state,
+                    db,
+                    1,
+                    "guildCreate",
+                    &json!({"name":"TestGuild"}),
+                    now,
+                )?;
+                let ch = db.characters.get_mut(&1).unwrap();
+                // Old daily snapshot counters cannot authorize a public task claim.
+                ch["daily"] = json!({"kill":9999,"arena":9999,"enhance":9999});
+                Ok(())
+            })
+            .await
+            .unwrap();
+        assert!(state
+            .mutate_persisted(|db| guild_transaction(
+                &state,
+                db,
+                1,
+                "guildTaskClaim",
+                &json!({"i":0}),
+                now
+            ))
+            .await
+            .is_err());
+        state
+            .mutate_persisted(|db| {
+                let ch = db.characters.get_mut(&1).unwrap();
+                let task = crate::systems::liveops::guild_task(ch, &day(now));
+                for key in task["keys"].as_array().unwrap() {
+                    crate::systems::liveops::record_progress(
+                        &state,
+                        ch,
+                        key.as_str().unwrap(),
+                        999,
+                        now,
+                    );
+                }
+                Ok(())
+            })
+            .await
+            .unwrap();
+        let before = state.db.read().await.clone();
+        let tmp = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&tmp).await.unwrap();
+        assert!(state
+            .mutate_persisted(|db| guild_transaction(
+                &state,
+                db,
+                1,
+                "guildTaskClaim",
+                &json!({"i":0}),
+                now
+            ))
+            .await
+            .is_err());
+        assert_eq!(state.db.read().await.characters, before.characters);
+        assert_eq!(state.db.read().await.guilds, before.guilds);
+        tokio::fs::remove_dir(&tmp).await.unwrap();
+        for i in 0..4 {
+            state
+                .mutate_persisted(|db| {
+                    guild_transaction(&state, db, 1, "guildTaskClaim", &json!({"i":i}), now)
+                })
+                .await
+                .unwrap();
+            assert!(state
+                .mutate_persisted(|db| guild_transaction(
+                    &state,
+                    db,
+                    1,
+                    "guildTaskClaim",
+                    &json!({"i":i}),
+                    now
+                ))
+                .await
+                .is_err());
+        }
+        let restored = AppState::load(state.base_dir.clone()).unwrap();
+        let db = restored.db.read().await;
+        assert_eq!(db.characters[&1]["guildTask"]["got"], 15);
+        assert_eq!(db.guilds[0]["exp"], 150);
+        assert_eq!(db.guilds[0]["members"][0]["contribution"], 90);
+        assert_eq!(db.characters[&1]["inventory"][0]["id"], "daiHoanDan");
+        assert_eq!(db.characters[&1]["inventory"][0]["qty"], 10);
+        drop(db);
+        assert!(state
+            .mutate_persisted(|db| guild_transaction(
+                &state,
+                db,
+                1,
+                "guildTaskClaim",
+                &json!({"i":0}),
+                now + 86_400_000
+            ))
+            .await
+            .is_err());
     }
 
     #[test]

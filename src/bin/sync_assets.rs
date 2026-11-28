@@ -57,9 +57,10 @@ fn priority_for_path(p: &str) -> u8 {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let base_dir = PathBuf::from("/home/vantrong/Downloads/game2/thiendaoh5");
+    let base_dir = std::env::var_os("GAME_BASE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
     let web_dir = base_dir.join("web");
-    let data_dir = base_dir.join("data");
 
     let mut targets: HashSet<String> = HashSet::new();
 
@@ -141,10 +142,15 @@ async fn main() -> Result<()> {
         targets.insert(format!("assets/sfx/{}.mp3", sfx));
     }
 
-    // 4. All art & music assets from tkl_complete_asset_manifest.json
-    let manifest_raw: Value = serde_json::from_str(&std::fs::read_to_string(
-        data_dir.join("tkl_complete_asset_manifest.json"),
-    )?)?;
+    // 4. The asset manifest uses the same authoritative SQL catalog as the server.
+    let database_url = std::env::var("DATABASE_URL")?;
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(2)
+        .connect(&database_url)
+        .await?;
+    let sqlx::types::Json(manifest_raw): sqlx::types::Json<Value> = sqlx::query_scalar(
+        "SELECT payload FROM h5.editable_catalogs WHERE catalog_name = 'tkl_complete_asset_manifest'"
+    ).fetch_one(&pool).await?;
 
     if let Some(obj) = manifest_raw.get("resolvedArt").and_then(|v| v.as_object()) {
         for (key, url_val) in obj {

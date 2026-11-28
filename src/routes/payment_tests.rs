@@ -209,6 +209,14 @@ async fn sepay_delivery_deduplicates_races_and_survives_restart() {
         assert_eq!(db.characters[&1]["wallet"]["firstPkgs"], json!(["p60"]));
         assert_eq!(db.characters[&1]["wallet"]["vip"], 1);
         assert!(db.orders[&code].delivered);
+        let day =
+            chrono::DateTime::from_timestamp_millis(db.orders[&code].delivered_at + 25_200_000)
+                .unwrap()
+                .format("%Y-%m-%d");
+        assert_eq!(
+            db.characters[&1]["wallet"]["events"][format!("pay:{day}")],
+            20_000
+        );
         assert_eq!(db.sepay_transactions.len(), 1);
     }
     cfg().save(&state.data_dir).await.unwrap();

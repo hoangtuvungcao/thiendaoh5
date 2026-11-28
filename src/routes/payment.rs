@@ -15,10 +15,13 @@ use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::{path::Path as FsPath, sync::Arc, time::Duration};
+#[cfg(test)]
+use std::path::Path as FsPath;
+use std::{sync::Arc, time::Duration};
 use uuid::Uuid;
 
 const WEBHOOK_PATH: &str = "/api/payments/sepay/webhook";
+static SEPAY_CONFIGURATION_WRITES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const PACKS: [(&str, i64, i64); 6] = [
     ("p60", 20000, 60),
     ("p300", 100000, 300),
@@ -60,6 +63,7 @@ impl Default for SepayConfig {
     }
 }
 impl SepayConfig {
+    #[cfg(test)]
     pub fn load(data: &FsPath) -> Result<Self> {
         let path = data.join("sepay_config.json");
         if path.exists() {
@@ -98,13 +102,14 @@ impl SepayConfig {
         cfg.validate()?;
         Ok(cfg)
     }
+
     pub fn configured(&self) -> bool {
         !self.bank.is_empty() && !self.account.is_empty() && self.secret.len() >= 8
     }
     pub fn ready(&self) -> bool {
         self.enabled && self.configured()
     }
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         let identifier = |s: &str, bank: bool| {
             s.len() <= 64
                 && s.chars()
@@ -144,6 +149,7 @@ impl SepayConfig {
         }
         Ok(())
     }
+    #[cfg(test)]
     async fn save(&self, data: &FsPath) -> Result<()> {
         use tokio::io::AsyncWriteExt;
         let tmp = data.join(format!("sepay_config.{}.tmp", Uuid::new_v4().simple()));
@@ -189,8 +195,8 @@ pub async fn admin_config_post(
     State(state): State<Arc<AppState>>,
     Json(body): Json<Value>,
 ) -> Response {
-    let mut cfg = state.sepay_config.write().await;
-    let mut next = cfg.clone();
+    let _configuration_guard = SEPAY_CONFIGURATION_WRITES.lock().await;
+    let mut next = state.sepay_config.read().await.clone();
     macro_rules! string_field{($key:literal,$field:ident)=>{if let Some(v)=body.get($key){let Some(v)=v.as_str()else{return error(StatusCode::BAD_REQUEST,"Cấu hình không đúng kiểu dữ liệu.");};next.$field=v.trim().to_owned();}};}
     string_field!("bank", bank);
     string_field!("account", account);
@@ -227,25 +233,30 @@ pub async fn admin_config_post(
     if let Err(e) = next.validate() {
         return error(StatusCode::BAD_REQUEST, &e.to_string());
     }
-    if let Err(e) = next.save(&state.data_dir).await {
+    let persistence = state
+        .mutate_persisted_with_documents(
+            |db| {
+                super::admin::record_admin_history(
+                    db,
+                    json!({"action":"sepay_config","description":"Cập nhật cấu hình SePay"}),
+                );
+                Ok(())
+            },
+            None,
+            Some(&next),
+        )
+        .await;
+    if let Err(e) = persistence {
         tracing::error!(%e,"Could not persist SePay configuration");
         return error(
             StatusCode::INTERNAL_SERVER_ERROR,
             "Không lưu được cấu hình SePay.",
         );
     }
-    *cfg = next;
-    let _ = state
-        .mutate_persisted(|db| {
-            super::admin::record_admin_history(
-                db,
-                json!({"action":"sepay_config","description":"Cập nhật cấu hình SePay"}),
-            );
-            Ok(())
-        })
-        .await;
+    let public_config = next;
+    *state.sepay_config.write().await = public_config.clone();
     let db = state.db.read().await;
-    Json(cfg.public(&db)).into_response()
+    Json(public_config.public(&db)).into_response()
 }
 pub async fn api_sepay_method(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let cfg = state.sepay_config.read().await;
@@ -677,6 +688,8 @@ fn deliver(
             .push(json!(o.pkg));
     }
     ch["wallet"]["vip"] = json!(vip_level(state, vnd));
+    let delivered_at = Utc::now().timestamp_millis();
+    crate::systems::liveops::record_payment(state, ch, o.amount, delivered_at);
     let updated = db.orders.get_mut(code).unwrap();
     updated.status = "paid".into();
     updated.delivered = true;
@@ -684,7 +697,7 @@ fn deliver(
     updated.delivery_source = source.into();
     updated.transaction_id = transaction.into();
     updated.reference_code = reference.into();
-    updated.delivered_at = Utc::now().timestamp_millis();
+    updated.delivered_at = delivered_at;
     updated.first_bonus_applied = first && o.first_topup_multiplier.is_some_and(|n| n > 1.0);
     super::admin::record_admin_history(
         db,

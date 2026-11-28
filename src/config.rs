@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+#[cfg(test)]
 use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -183,6 +184,7 @@ impl ServerConfig {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn load_or_default(path: &Path) -> anyhow::Result<Self> {
         let cfg: Self = if path.exists() {
             serde_json::from_str(&std::fs::read_to_string(path)?)?
@@ -196,6 +198,7 @@ impl ServerConfig {
         Ok(cfg)
     }
 
+    #[cfg(test)]
     pub fn save(&self, path: &Path) -> anyhow::Result<()> {
         use std::io::Write;
         self.validate()?;

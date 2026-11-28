@@ -9,7 +9,6 @@ use crate::ws::{broadcast_room_packet, send_room_msg};
 use anyhow::{ensure, Context};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::sync::OnceLock;
 
 const FORMS: [&str; 4] = ["thanhLong", "huyenVu", "bachHo", "chuTuoc"];
 const LEGENDS: [(&str, &str, i64); 4] = [
@@ -81,11 +80,7 @@ fn checked(draw: &mut dyn FnMut() -> f64) -> anyhow::Result<f64> {
     Ok(v)
 }
 pub(super) fn nodes() -> &'static Value {
-    static DATA: OnceLock<Value> = OnceLock::new();
-    DATA.get_or_init(|| {
-        serde_json::from_str(include_str!("progression_tam_phap_data.json"))
-            .expect("public tam phap nodes")
-    })
+    crate::catalog::document("progression_tam_phap_data")
 }
 fn node(id: &str) -> Option<&'static Value> {
     nodes().as_array()?.iter().find(|v| v["id"] == id)

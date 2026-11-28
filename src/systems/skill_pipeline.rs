@@ -5,7 +5,6 @@
 //! definition without mutating the shared skill catalogue or transforming it twice.
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
-use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BienThucGroup {
@@ -580,11 +579,7 @@ fn apply_bien_thuc(skill: &mut Value, variant: i64) {
 }
 
 fn catalog_effect_kind(id: &str) -> EffectKind {
-    static CATALOG: OnceLock<Value> = OnceLock::new();
-    let catalog = CATALOG.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/tkl_full_mechanics.json"))
-            .unwrap_or(Value::Null)
-    });
+    let catalog = crate::catalog::document("tkl_full_mechanics");
     let definition = catalog.get("effects").and_then(|effects| {
         if let Some(effects) = effects.as_array() {
             effects

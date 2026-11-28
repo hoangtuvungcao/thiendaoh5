@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 #[cfg(test)]
 use std::collections::HashMap;
 use std::collections::{BTreeMap, HashSet};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use tokio::sync::{mpsc, RwLock};
 
 const DAY_MS: i64 = 86_400_000;
@@ -151,34 +151,47 @@ pub(crate) fn can_attack(room: &MapRoom, source: &str, target: &str, now: i64) -
     }))
 }
 
-/// Preserve the live encounter across a socket reconnect. Economic settlement
-/// still uses mutate_persisted; this shares the normal world save cadence.
-pub async fn checkpoint(state: &Arc<AppState>, room_arc: &Arc<RwLock<MapRoom>>, now: i64) {
-    let snapshot = {
-        let room = room_arc.read().await;
-        let Some(battle) = room.arena.as_ref().filter(|b| !b.settled) else {
+/// Save duel-only resources alongside the combat mutation that produced them.
+pub(crate) fn checkpoint_in_db(db: &mut PersistentDb, room: &MapRoom, now: i64) {
+    let Some(battle) = room.arena.as_ref().filter(|b| !b.settled) else {
+        return;
+    };
+    let mut live = Vec::new();
+    for (sid, ch) in [
+        (&battle.owner_sid, &battle.attacker),
+        (&battle.foe_sid, &battle.foe),
+    ] {
+        let Some(p) = room.players.get(sid) else {
             return;
         };
-        let mut live = Vec::new();
-        for (sid, ch) in [
-            (&battle.owner_sid, &battle.attacker),
-            (&battle.foe_sid, &battle.foe),
-        ] {
-            let Some(p) = room.players.get(sid) else {
-                return;
-            };
-            live.push(json!({"hp":p.hp,"mp":p.mp,"x":p.x,"y":p.y,
-                "cooldowns":p.skill_cooldowns,"effects":super::combat_effects::serialize(&p.effects,now),
-                "lastAttackAt":p.last_attack_at,"combo":p.combo_step,
-                "runtime":{"thanLuc":ch["thanLuc"],"svPhapTuong":ch["svPhapTuong"]}}));
-        }
-        (battle.owner, battle.instance.clone(), json!(live))
-    };
-    let mut db = state.db.write().await;
-    if let Some(ch) = db.characters.get_mut(&snapshot.0).filter(|ch| {
-        ch["arena"]["_battle"]["id"] == snapshot.1 && ch["arena"]["_battle"]["done"] != true
+        live.push(json!({"hp":p.hp,"mp":p.mp,"x":p.x,"y":p.y,
+            "cooldowns":p.skill_cooldowns,"effects":super::combat_effects::serialize(&p.effects,now),
+            "lastAttackAt":p.last_attack_at,"combo":p.combo_step,
+            "runtime":{"thanLuc":ch["thanLuc"],"svPhapTuong":ch["svPhapTuong"]}}));
+    }
+    if let Some(ch) = db.characters.get_mut(&battle.owner).filter(|ch| {
+        ch["arena"]["_battle"]["id"] == battle.instance && ch["arena"]["_battle"]["done"] != true
     }) {
-        ch["arena"]["_battle"]["live"] = snapshot.2;
+        ch["arena"]["_battle"]["live"] = json!(live);
+    }
+}
+
+/// Preserve the live encounter across a socket reconnect and process restart.
+pub async fn checkpoint(state: &Arc<AppState>, room_arc: &Arc<RwLock<MapRoom>>, now: i64) {
+    // Keep the room locked through the commit so a delayed checkpoint cannot
+    // overwrite a newer attack or effect tick that already committed.
+    let room = room_arc.read().await;
+    if room.arena.as_ref().is_none_or(|b| b.settled) {
+        return;
+    }
+    if let Err(error) = state
+        .mutate_persisted(|db| {
+            checkpoint_in_db(db, &room, now);
+            Ok(())
+        })
+        .await
+    {
+        tracing::error!(%error, "Could not commit arena checkpoint");
     }
 }
 
@@ -207,11 +220,7 @@ fn restore_live(state: &AppState, p: &mut crate::state::PlayerRoomEntity, live: 
 }
 
 fn catalog() -> &'static Value {
-    static CATALOG: OnceLock<Value> = OnceLock::new();
-    CATALOG.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/tkl_arena_public.json"))
-            .expect("public arena catalog")
-    })
+    crate::catalog::document("tkl_arena_public")
 }
 fn number(v: &Value, key: &str) -> f64 {
     v[key].as_f64().filter(|v| v.is_finite()).unwrap_or(0.)
@@ -867,8 +876,10 @@ fn fight_rewards(
     let xp = row["xp"].as_i64().unwrap_or(0);
     ch["tuVi"] = json!(ch["tuVi"].as_i64().unwrap_or(0).saturating_add(xp));
     record_quest_event(state, ch, "arena");
+    super::liveops::record_progress(state, ch, "arena", 1, now);
     if win {
         record_quest_event(state, ch, "arenaWin");
+        super::liveops::record_progress(state, ch, "arenaWin", 1, now);
     }
     let _ = now;
     check_auto_layer_up(state, ch);
@@ -1111,6 +1122,9 @@ fn transaction(
             let balance = ch["wallet"][pay].as_i64().unwrap_or(0);
             anyhow::ensure!(balance >= price, "Không đủ Tiên Ngọc.");
             ch["wallet"][pay] = json!(balance - price);
+            if pay == "ngoc" {
+                super::liveops::record_spend(state, &mut ch, price, now);
+            }
             if ch["uses"]["day"] != day {
                 ch["uses"] = json!({"day":day,"n":{}});
             }
@@ -1992,7 +2006,18 @@ mod tests {
             snapshot["svPhapTuong"] = json!({"form":"chuTuoc","until":now+30_000,"next":now+2_000});
             fighter_character_mut(&mut room, &battle.foe_sid).unwrap()["thanLuc"] = json!(41);
         }
+        let before = state.db.read().await.characters[&1].clone();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        tokio::fs::create_dir(&blocked).await.unwrap();
         checkpoint(&state, &room, now + 100).await;
+        assert_eq!(state.db.read().await.characters[&1], before);
+        tokio::fs::remove_dir(&blocked).await.unwrap();
+        checkpoint(&state, &room, now + 100).await;
+        let reopened = AppState::load(state.base_dir.clone()).unwrap();
+        assert_eq!(
+            reopened.db.read().await.characters[&1]["arena"]["_battle"]["live"][0]["hp"],
+            137
+        );
         {
             let mut room = room.write().await;
             room.arena = None;

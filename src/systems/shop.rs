@@ -18,6 +18,10 @@ pub(crate) fn event_window(event: &Value, now: i64) -> Option<(i64, i64)> {
     extras::event_window(event, now)
 }
 
+pub(crate) fn server_day(now: i64) -> i64 {
+    extras::server_day(now)
+}
+
 fn number(value: &Value) -> Result<i64> {
     value
         .as_i64()
@@ -524,6 +528,9 @@ fn purchase(state: &AppState, ch: &mut Value, data: &Value, now: i64) -> Result<
     }
     extras::grant(state, &mut next, entry, qty, cost, now)?;
     next["wallet"][pay] = json!(balance - cost);
+    if pay == "ngoc" {
+        super::liveops::record_spend(state, &mut next, cost, now);
+    }
     next["shop"]["purchases"][entry_id] = json!({"period":period(entry, now)?,"count":next_used});
     let receipt =
         json!({"requestId":request_id,"entry":entry_id,"qty":qty,"pay":pay,"total":cost,"at":now});

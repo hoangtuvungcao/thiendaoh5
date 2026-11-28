@@ -1,5 +1,6 @@
 use super::combat_effects::{self as effects, DotSource};
-use crate::state::{AppState, MapRoom};
+use crate::config::ServerConfig;
+use crate::state::{AppState, MapRoom, PersistentDb};
 use crate::ws::{
     add_item_to_inventory, broadcast_room_packet, check_auto_layer_up,
     record_monster_kill_for_quests, record_quest_event, reject_action, send_room_msg,
@@ -70,10 +71,27 @@ pub(crate) fn monster_respawn_at(
 /// quest, boss-record, and breakthrough path as direct skill kills.
 pub async fn grant_dot_kill(state: &Arc<AppState>, kill: DotKill) -> Option<DotKillReward> {
     let cfg = state.config.read().await.clone();
-    let sect = state
-        .db
-        .read()
+    let account_id = kill.killer_account_id;
+    let monster_id = kill.monster_id.clone();
+    match state
+        .mutate_persisted(|db| Ok(grant_dot_kill_in_db(state, db, kill, &cfg)))
         .await
+    {
+        Ok(reward) => reward,
+        Err(error) => {
+            tracing::error!(%error, account_id, %monster_id, "Could not commit DOT kill reward");
+            None
+        }
+    }
+}
+
+pub(crate) fn grant_dot_kill_in_db(
+    state: &AppState,
+    db: &mut PersistentDb,
+    kill: DotKill,
+    cfg: &ServerConfig,
+) -> Option<DotKillReward> {
+    let sect = db
         .characters
         .get(&kill.killer_account_id)
         .and_then(|ch| ch["sect"].as_str())
@@ -127,15 +145,19 @@ pub async fn grant_dot_kill(state: &Arc<AppState>, kill: DotKill) -> Option<DotK
         (lt, drops)
     };
 
+    let extra_rate = db.tu_vi_rate.max(1.0);
     let character = {
-        let mut db = state.db.write().await;
-        let extra_rate = db.tu_vi_rate.max(1.0);
         let ch = db.characters.get_mut(&kill.killer_account_id)?;
-        ch["tuVi"] = json!(
-            ch.get("tuVi").and_then(Value::as_i64).unwrap_or(0)
-                + ((tv as f64 * extra_rate).round() as i64)
-        );
-        ch["linhThach"] = json!(ch.get("linhThach").and_then(Value::as_i64).unwrap_or(0) + lt);
+        ch["tuVi"] = json!(ch
+            .get("tuVi")
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            .saturating_add((tv as f64 * extra_rate).round() as i64));
+        ch["linhThach"] = json!(ch
+            .get("linhThach")
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            .saturating_add(lt));
         for (item_id, qty) in &drops {
             add_item_to_inventory(state, ch, item_id, *qty, false);
         }
@@ -144,14 +166,18 @@ pub async fn grant_dot_kill(state: &Arc<AppState>, kill: DotKill) -> Option<DotK
             if !ch.get("record").is_some_and(Value::is_object) {
                 ch["record"] = json!({"bosses":0,"bossKills":{}});
             }
-            ch["record"]["bosses"] = json!(ch["record"]["bosses"].as_i64().unwrap_or(0) + 1);
-            ch["record"]["bossKills"][&kill.kind] =
-                json!(ch["record"]["bossKills"][&kill.kind].as_i64().unwrap_or(0) + 1);
+            ch["record"]["bosses"] = json!(ch["record"]["bosses"]
+                .as_i64()
+                .unwrap_or(0)
+                .saturating_add(1));
+            ch["record"]["bossKills"][&kill.kind] = json!(ch["record"]["bossKills"][&kill.kind]
+                .as_i64()
+                .unwrap_or(0)
+                .saturating_add(1));
         }
         check_auto_layer_up(state, ch);
         ch.clone()
     };
-    state.save_db().await;
     Some(DotKillReward {
         account_id: kill.killer_account_id,
         character,
@@ -521,6 +547,126 @@ mod skill_tests {
     }
 
     #[tokio::test]
+    async fn dot_kill_failed_commit_withholds_reward_and_retry_grants_once() {
+        let (state, _room, _tx, mut rx) = fixture("viemHoang", "vh_hoaLong").await;
+        state.save_db().await.unwrap();
+        let before = state.db.read().await.characters[&1].clone();
+        let path = state.data_dir.join("runtime_db.json");
+        let expected_linh_thach = (2.0 * state.config.read().await.rates.linh_thach_drop_multiplier)
+            .round()
+            .max(1.0) as i64;
+        let saved = std::fs::read(&path).unwrap();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        let kill = DotKill {
+            monster_id: "failed-dot-reward".into(),
+            kind: "commitTestBoss".into(),
+            is_boss: true,
+            tu_vi: 50,
+            linh_thach: (2, 2),
+            drops: Vec::new(),
+            gear_drop: None,
+            killer_account_id: 1,
+            killer_name: "Test".into(),
+        };
+        assert!(grant_dot_kill(&state, kill.clone()).await.is_none());
+        assert_eq!(state.db.read().await.characters[&1], before);
+        assert_eq!(std::fs::read(&path).unwrap(), saved);
+        assert!(
+            rx.try_recv().is_err(),
+            "Failed reward must not emit a player update"
+        );
+        std::fs::remove_dir(&blocked).unwrap();
+        let reward = grant_dot_kill(&state, kill).await.unwrap();
+        assert_eq!(reward.character["record"]["bossKills"]["commitTestBoss"], 1);
+        assert_eq!(
+            reward.character["linhThach"],
+            before["linhThach"].as_i64().unwrap() + expected_linh_thach
+        );
+        let persisted: crate::state::PersistentDb =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        assert_eq!(persisted.characters[&1], reward.character);
+    }
+
+    #[tokio::test]
+    async fn failed_cast_commit_preserves_monster_and_player_until_successful_retry() {
+        let (state, room, tx, mut rx) = fixture("viemHoang", "vh_hoaLong").await;
+        let mid = {
+            let mut current = room.write().await;
+            let (mid, monster) = current.monsters.iter_mut().next().unwrap();
+            monster.x = 12.0;
+            monster.y = 16.5;
+            monster.hp = 1;
+            monster.drops.clear();
+            monster.gear_drop = None;
+            mid.clone()
+        };
+        state.save_db().await.unwrap();
+        let before = state.db.read().await.characters[&1].clone();
+        let before_player = room.read().await.players["test"].clone();
+        let runtime = state.data_dir.join("runtime_db.json");
+        let saved = std::fs::read(&runtime).unwrap();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+
+        execute_skill_cast(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "vh_hoaLong",
+            Some(mid.clone()),
+        )
+        .await;
+
+        assert_eq!(state.db.read().await.characters[&1], before);
+        assert_eq!(std::fs::read(&runtime).unwrap(), saved);
+        {
+            let current = room.read().await;
+            assert_eq!(current.monsters[&mid].hp, 1);
+            assert_eq!(current.players["test"].mp, before_player.mp);
+            assert_eq!(
+                current.players["test"].last_attack_at,
+                before_player.last_attack_at
+            );
+            assert_eq!(
+                current.players["test"].skill_cooldowns,
+                before_player.skill_cooldowns
+            );
+            assert!(current.skill_pulses.is_empty());
+        }
+        while let Ok(packet) = rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            assert_ne!(packet["_op"], "patch");
+            assert_ne!(packet["type"], "me");
+            assert_ne!(packet["type"], "fx");
+        }
+
+        std::fs::remove_dir(&blocked).unwrap();
+        execute_skill_cast(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "vh_hoaLong",
+            Some(mid.clone()),
+        )
+        .await;
+        assert_eq!(room.read().await.monsters[&mid].hp, 0);
+        let committed = state.db.read().await.characters[&1].clone();
+        assert!(committed["tuVi"].as_i64().unwrap() > before["tuVi"].as_i64().unwrap());
+        assert!(committed["mp"].as_i64().unwrap() < before_player.mp);
+        let restarted = AppState::load_with_catalog_overrides(
+            state.base_dir.clone(),
+            crate::catalog::test_documents(),
+        )
+        .unwrap();
+        assert_eq!(restarted.db.read().await.characters[&1], committed);
+    }
+
+    #[tokio::test]
     async fn self_shield_casts_without_enemies_and_charges_once() {
         let (state, room, tx, _rx) = fixture("tinhLien", "tl_batNha").await;
         room.write().await.monsters.clear();
@@ -543,6 +689,86 @@ mod skill_tests {
             state.db.read().await.characters[&1]["effects"][0]["id"],
             "shield"
         );
+    }
+
+    #[tokio::test]
+    async fn arena_skill_checkpoint_rolls_back_with_cost_and_survives_restart() {
+        let (state, room, tx, mut rx) = fixture("tinhLien", "tl_phatQuang").await;
+        let now = Utc::now().timestamp_millis();
+        let original = state.db.read().await.characters[&1].clone();
+        {
+            let mut current = room.write().await;
+            current.map_id = super::super::arena::MAP.into();
+            current.room_id = "room_luanKiemDai_a-skill_1".into();
+            current.monsters.clear();
+            let mut foe = current.players["test"].clone();
+            foe.account_id = 0;
+            foe.session_id = "arena-skill-foe".into();
+            foe.x += 1.0;
+            current.players.insert(foe.session_id.clone(), foe);
+            current.arena = Some(super::super::arena::ArenaBattle {
+                owner: 1,
+                owner_sid: "test".into(),
+                foe_sid: "arena-skill-foe".into(),
+                instance: "a-skill".into(),
+                attacker: original.clone(),
+                foe: original.clone(),
+                starts_at: now - 1000,
+                ends_at: now + 100_000,
+                settled: false,
+                return_at: 0,
+                announced: true,
+                last_ai_at: now,
+                ai_step: 0,
+            });
+        }
+        state.db.write().await.characters.get_mut(&1).unwrap()["arena"]["_battle"] =
+            json!({"id":"a-skill","done":false});
+        state.save_db().await.unwrap();
+        let before = state.db.read().await.characters[&1].clone();
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+
+        execute_skill_cast(&state, &room, "test", 1, &tx, "tl_phatQuang", None).await;
+
+        assert_eq!(state.db.read().await.characters[&1], before);
+        {
+            let current = room.read().await;
+            assert_eq!(current.players["test"].hp, 100);
+            assert_eq!(current.players["test"].mp, 100);
+            assert!(current.players["test"].skill_cooldowns.is_empty());
+            assert!(current.players["test"].effects.is_empty());
+        }
+        while let Ok(packet) = rx.try_recv() {
+            let packet: Value = serde_json::from_str(&packet).unwrap();
+            assert_ne!(packet["type"], "fx");
+            assert_ne!(packet["_op"], "patch");
+        }
+        std::fs::remove_dir(&blocked).unwrap();
+
+        execute_skill_cast(&state, &room, "test", 1, &tx, "tl_phatQuang", None).await;
+
+        let committed = state.db.read().await.characters[&1].clone();
+        let current = room.read().await;
+        let live = &committed["arena"]["_battle"]["live"][0];
+        assert_eq!(live["hp"], current.players["test"].hp);
+        assert_eq!(live["mp"], current.players["test"].mp);
+        assert_eq!(
+            live["cooldowns"]["tl_phatQuang"],
+            current.players["test"].skill_cooldowns["tl_phatQuang"]
+        );
+        assert!(live["hp"].as_i64().unwrap() > 100);
+        assert!(live["mp"].as_i64().unwrap() < 100);
+        assert_eq!(committed["hp"], original["hp"]);
+        assert_eq!(committed["mp"], original["mp"]);
+        assert!(!state.db.read().await.characters.contains_key(&0));
+        drop(current);
+        let reopened = AppState::load_with_catalog_overrides(
+            state.base_dir.clone(),
+            crate::catalog::test_documents(),
+        )
+        .unwrap();
+        assert_eq!(reopened.db.read().await.characters[&1], committed);
     }
 
     #[tokio::test]
@@ -1109,37 +1335,103 @@ pub async fn execute_pending_pulses(
     room_arc: &Arc<RwLock<MapRoom>>,
     now: i64,
 ) {
-    let ready = zones::take_ready(state, room_arc, now).await;
+    let cfg = state.config.read().await.clone();
+    let mut room = room_arc.write().await;
+    if !room
+        .skill_pulses
+        .iter()
+        .any(|pulse| pulse.execute_at <= now)
+        && room.zones.is_empty()
+    {
+        return;
+    }
+    if let Err(error) = crate::ws::commit_room_change(state, &mut room, |db, pending| {
+        execute_pending_pulses_in_db(state, pending, db, &cfg, now);
+        super::arena::checkpoint_in_db(db, pending, now);
+        Ok(())
+    })
+    .await
+    {
+        tracing::error!(%error, "Could not commit queued skill impacts");
+    }
+}
+
+fn execute_pending_pulses_in_db(
+    state: &AppState,
+    room: &mut MapRoom,
+    db: &mut PersistentDb,
+    cfg: &ServerConfig,
+    now: i64,
+) {
+    let ready = zones::take_ready_in_db(state, db, room, now);
     for pulse in ready {
-        if super::pvp::execute_pvp_pulse(state, room_arc, &pulse).await {
+        if super::pvp::execute_pvp_pulse_in_db(state, room, db, &pulse, cfg.combat.pvp_enabled) {
             continue;
         }
-        let tx = {
-            let room = room_arc.read().await;
-            room.players.get(&pulse.session_id).map(|p| p.tx.clone())
-        };
-        let Some(tx) = tx else {
+        let Some(tx) = room.players.get(&pulse.session_id).map(|p| p.tx.clone()) else {
             continue;
         };
         let sid = pulse.session_id.clone();
         let skill = pulse.skill_id.clone();
-        resolve_skill_cast(
+        resolve_skill_cast_in_db(
             state,
-            room_arc,
+            room,
+            db,
+            cfg,
             &sid,
             pulse.account_id,
             &tx,
             &skill,
             pulse.target.clone(),
             Some(pulse),
-        )
-        .await;
+        );
     }
 }
 
 async fn resolve_skill_cast(
     state: &Arc<AppState>,
     room_arc: &Arc<RwLock<MapRoom>>,
+    session_id: &str,
+    account_id: u64,
+    tx: &mpsc::UnboundedSender<String>,
+    skill_id: &str,
+    target_arg: Option<String>,
+    pulse: Option<SkillPulse>,
+) {
+    let cfg = state.config.read().await.clone();
+    let mut room = room_arc.write().await;
+    let committed = crate::ws::commit_room_change(state, &mut room, |db, pending| {
+        let Some(pending_tx) = pending.players.get(session_id).map(|p| p.tx.clone()) else {
+            return Ok(());
+        };
+        resolve_skill_cast_in_db(
+            state,
+            pending,
+            db,
+            &cfg,
+            session_id,
+            account_id,
+            &pending_tx,
+            skill_id,
+            target_arg,
+            pulse,
+        );
+        super::arena::checkpoint_in_db(db, pending, Utc::now().timestamp_millis());
+        Ok(())
+    })
+    .await;
+    if let Err(error) = committed {
+        tracing::error!(%error, account_id, skill_id, "Could not commit skill cast");
+        reject_action(tx, "Không thể lưu chiến đấu. Vui lòng thử lại.");
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_skill_cast_in_db(
+    state: &AppState,
+    mut room: &mut MapRoom,
+    db: &mut PersistentDb,
+    cfg: &ServerConfig,
     session_id: &str,
     account_id: u64,
     tx: &mpsc::UnboundedSender<String>,
@@ -1155,9 +1447,6 @@ async fn resolve_skill_cast(
                 .as_ref()
                 .is_some_and(|d| d["_fixedImpact"] == true || d["_summonPulse"].is_string())
     });
-    let cfg = state.config.read().await.clone();
-
-    let mut room = room_arc.write().await;
     let in_arena = room.map_id == super::arena::MAP;
     if in_arena
         && room.arena.as_ref().is_none_or(|battle| {
@@ -1198,7 +1487,6 @@ async fn resolve_skill_cast(
     let source_character = match super::arena::fighter_character(&room, session_id) {
         Some(character) => character,
         None => {
-            let db = state.db.read().await;
             let Some(character) = db.characters.get(&account_id) else {
                 return;
             };
@@ -1291,7 +1579,6 @@ async fn resolve_skill_cast(
     if pulse.is_none() && needs_target && (primary_x - px).hypot(primary_y - py) > range + 0.35 {
         return;
     }
-    let mut db = state.db.write().await;
     let mut arena_character = super::arena::fighter_character(&room, session_id);
     let Some(ch) = arena_character
         .as_mut()
@@ -1396,7 +1683,6 @@ async fn resolve_skill_cast(
             )
         })
         .collect::<std::collections::HashMap<_, _>>();
-    drop(db);
     if pulse.is_none() {
         send_room_msg(
             tx,
@@ -1543,7 +1829,6 @@ async fn resolve_skill_cast(
         skill_lv,
         root_bonus,
     ) = {
-        let db = state.db.read().await;
         let arena_character = super::arena::fighter_character(&room, session_id);
         if let Some(ch) = arena_character
             .as_ref()
@@ -1667,12 +1952,11 @@ async fn resolve_skill_cast(
         patk.max(matk * 0.85)
     };
 
-    if affects_enemies {
-        super::pvp::apply_pvp_hits(
-            state, &mut room, session_id, account_id, skill_id, def, skill_lv, primary_x,
+    if affects_enemies && (in_arena || cfg.combat.pvp_enabled) {
+        super::pvp::apply_pvp_hits_in_transaction(
+            state, &mut room, db, session_id, account_id, skill_id, def, skill_lv, primary_x,
             primary_y, dir, combo_step, None, now_ms,
-        )
-        .await;
+        );
     }
 
     let is_finisher = combo_step % def["basic"]["combo"].as_u64().unwrap_or(3).max(1) as u32 == 0;
@@ -1786,7 +2070,7 @@ async fn resolve_skill_cast(
 
         let residual = effects::absorb(state, &mut m.effects, dmg, now_ms);
         let absorbed = dmg.saturating_sub(residual).max(0);
-        total_dealt += residual.min(m.hp);
+        total_dealt = total_dealt.saturating_add(residual.min(m.hp));
         m.hp = (m.hp - residual).max(0);
         m.target_session = Some(session_id.to_string());
         if !is_basic || is_finisher {
@@ -1898,7 +2182,7 @@ async fn resolve_skill_cast(
         let heal = ((total_dealt as f64) * (lifesteal + drain) * heal_mod.max(0.0)).round() as i64;
         if heal > 0 {
             if let Some(p) = room.players.get_mut(session_id) {
-                p.hp = (p.hp + heal).min(p.max_hp);
+                p.hp = p.hp.saturating_add(heal).min(p.max_hp);
             }
         }
     }
@@ -1912,7 +2196,6 @@ async fn resolve_skill_cast(
         }
     }
     if !in_arena {
-        let mut db = state.db.write().await;
         if total_dealt > 0 {
             if let Some(ch) = db.characters.get_mut(&account_id) {
                 super::cultivation::gain_combat_energy(ch, now_ms);
@@ -1970,7 +2253,6 @@ async fn resolve_skill_cast(
             }),
         );
     }
-    drop(room);
 
     // Process monster kill rewards, drops, and quest progress
     if !kills_info.is_empty() {
@@ -1984,11 +2266,11 @@ async fn resolve_skill_cast(
             for (kind, is_boss, is_world_boss, mon_tv, mon_lt, drops, gear_drop) in kills_info {
                 killed_kinds.push((kind, is_boss, is_world_boss));
                 let tv = ((mon_tv as f64) * cfg.rates.tu_vi_kill_multiplier).round() as i64;
-                total_tv_gain += tv.max(1);
+                total_tv_gain = total_tv_gain.saturating_add(tv.max(1));
 
                 let raw_lt = rng.gen_range(mon_lt.0..=mon_lt.1.max(mon_lt.0));
                 let lt = ((raw_lt as f64) * cfg.rates.linh_thach_drop_multiplier).round() as i64;
-                total_lt_gain += lt.max(1);
+                total_lt_gain = total_lt_gain.saturating_add(lt.max(1));
 
                 for d in &drops {
                     let base_chance = d.get("chance").and_then(|v| v.as_f64()).unwrap_or(0.25);
@@ -2028,14 +2310,13 @@ async fn resolve_skill_cast(
             }
         }
 
-        let mut db = state.db.write().await;
         let extra_rate = db.tu_vi_rate.max(1.0);
         if let Some(ch) = db.characters.get_mut(&account_id) {
             let cur_tv = ch.get("tuVi").and_then(|v| v.as_i64()).unwrap_or(0);
             let cur_lt = ch.get("linhThach").and_then(|v| v.as_i64()).unwrap_or(0);
             let final_tv = ((total_tv_gain as f64) * extra_rate).round() as i64;
-            ch["tuVi"] = json!(cur_tv + final_tv);
-            ch["linhThach"] = json!(cur_lt + total_lt_gain);
+            ch["tuVi"] = json!(cur_tv.saturating_add(final_tv));
+            ch["linhThach"] = json!(cur_lt.saturating_add(total_lt_gain));
 
             for (item_id, qty) in &all_dropped_items {
                 add_item_to_inventory(state, ch, item_id, *qty, false);
@@ -2050,12 +2331,12 @@ async fn resolve_skill_cast(
                         .get("bosses")
                         .and_then(|v| v.as_i64())
                         .unwrap_or(0);
-                    ch["record"]["bosses"] = json!(cur_b + 1);
+                    ch["record"]["bosses"] = json!(cur_b.saturating_add(1));
                     let cur_k = ch["record"]["bossKills"]
                         .get(kind)
                         .and_then(|v| v.as_i64())
                         .unwrap_or(0);
-                    ch["record"]["bossKills"][kind] = json!(cur_k + 1);
+                    ch["record"]["bossKills"][kind] = json!(cur_k.saturating_add(1));
                 }
             }
             check_auto_layer_up(state, ch);
@@ -2065,9 +2346,6 @@ async fn resolve_skill_cast(
             let new_realm = ch.get("realm").and_then(|v| v.as_i64()).unwrap_or(0);
             let new_max_hp = ch["stats"]["maxHp"].as_i64().unwrap_or(249);
             let new_max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(90);
-            drop(db);
-
-            let mut room = room_arc.write().await;
             if let Some(p) = room.players.get_mut(session_id) {
                 p.realm = new_realm;
                 p.layer = new_layer;
@@ -2079,8 +2357,6 @@ async fn resolve_skill_cast(
                     &json!({"_op": "patch", "players": { session_id: pv }}),
                 );
             }
-            drop(room);
-
             send_room_msg(tx, "me", me_val);
             for (item_id, qty) in all_dropped_items {
                 send_room_msg(

@@ -25,7 +25,7 @@ fi
 
 ready=0
 for _ in $(seq 1 40); do
-  if docker exec "$container_id" pg_isready -U th5_test -d thiendaoh5_test >/dev/null 2>&1; then
+  if docker exec "$container_id" pg_isready -h 127.0.0.1 -U th5_test -d thiendaoh5_test >/dev/null 2>&1; then
     ready=1
     break
   fi

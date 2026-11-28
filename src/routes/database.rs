@@ -8,42 +8,89 @@ use axum::{
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
-use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
-use uuid::Uuid;
 
 static CATALOG_WRITES: Mutex<()> = Mutex::const_new(());
 
+const ADMIN_CATALOGS: &[(&str, &str)] = &[
+    ("items", "Vật phẩm & trang bị"),
+    ("monsters", "Yêu thú & Boss"),
+    ("skills", "Kỹ năng môn phái"),
+    ("quests", "Nhiệm vụ"),
+    ("npcs", "NPC"),
+    ("maps", "Bản đồ"),
+    ("sects", "Tông môn"),
+    ("realms", "Cảnh giới"),
+    ("flying_swords", "Phi kiếm"),
+    ("dungeons", "Bí cảnh & phụ bản"),
+    ("effects", "Hiệu ứng"),
+    ("elements", "Ngũ hành"),
+    ("skill_traits", "Đặc tính kỹ năng"),
+    ("cong_phap", "Công pháp"),
+    ("mat_tich", "Mật tịch"),
+    ("kinh_mach", "Kinh mạch"),
+    ("nguyen_than", "Nguyên thần"),
+    ("gia_vien", "Gia viên"),
+    ("vip_topup_shop", "VIP & cửa hàng nạp"),
+];
+
 fn editable_catalog(name: &str) -> bool {
-    matches!(
-        name,
-        "items"
-            | "monsters"
-            | "skills"
-            | "quests"
-            | "npcs"
-            | "maps"
-            | "sects"
-            | "realms"
-            | "flying_swords"
-            | "dungeons"
-            | "effects"
-            | "elements"
-            | "skill_traits"
-            | "cong_phap"
-            | "mat_tich"
-            | "kinh_mach"
-            | "nguyen_than"
-            | "gia_vien"
-            | "vip_topup_shop"
-    )
+    ADMIN_CATALOGS.iter().any(|(catalog, _)| *catalog == name)
 }
 
-pub async fn api_admin_db_tables(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    let runtime_storage = if state.storage.read().await.is_some() {
-        "postgresql"
+fn catalog_rows(value: Value) -> Vec<Value> {
+    if let Some(rows) = value.as_array() {
+        rows.clone()
+    } else if let Some(object) = value.as_object() {
+        object
+            .iter()
+            .map(|(key, value)| {
+                if value.get("id").and_then(Value::as_str).is_some() {
+                    value.clone()
+                } else {
+                    json!({"key":key,"data":value})
+                }
+            })
+            .collect()
     } else {
-        "json"
+        vec![value]
+    }
+}
+
+#[cfg(test)]
+fn replace_catalog_row(payload: &mut Value, key: &str, value: Value) -> bool {
+    if let Some(rows) = payload.as_array_mut() {
+        if let Some(existing) = rows
+            .iter_mut()
+            .find(|row| row.get("id").and_then(Value::as_str) == Some(key))
+        {
+            *existing = value;
+            return true;
+        }
+    } else if let Some(entries) = payload.as_object_mut() {
+        if entries.contains_key(key) {
+            entries.insert(key.to_owned(), value);
+            return true;
+        }
+    }
+    false
+}
+
+pub async fn api_admin_db_tables(State(state): State<Arc<AppState>>) -> Response {
+    let Some(repository) = state.storage.read().await.clone() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let runtime_storage = "postgresql";
+    let catalog_storage = runtime_storage;
+    let sql_catalogs = {
+        let names: Vec<&str> = ADMIN_CATALOGS.iter().map(|(name, _)| *name).collect();
+        match repository.load_catalogs(&names).await {
+            Ok(catalogs) => catalogs,
+            Err(error) => {
+                tracing::error!(%error, "Could not load editable catalogs from PostgreSQL");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        }
     };
     let db = state.db.read().await;
     let mut tables = vec![
@@ -52,56 +99,32 @@ pub async fn api_admin_db_tables(State(state): State<Arc<AppState>>) -> impl Int
         json!({"id":"giftcodes", "label":"Mã quà tặng", "count":db.giftcodes.len(), "source":runtime_storage, "editable":false}),
     ];
     drop(db);
-    for (id, label) in [
-        ("items", "Vật phẩm & trang bị"),
-        ("monsters", "Yêu thú & Boss"),
-        ("skills", "Kỹ năng môn phái"),
-        ("quests", "Nhiệm vụ"),
-        ("npcs", "NPC"),
-        ("maps", "Bản đồ"),
-        ("sects", "Tông môn"),
-        ("realms", "Cảnh giới"),
-        ("flying_swords", "Phi kiếm"),
-        ("dungeons", "Bí cảnh & phụ bản"),
-        ("effects", "Hiệu ứng"),
-        ("elements", "Ngũ hành"),
-        ("skill_traits", "Đặc tính kỹ năng"),
-        ("cong_phap", "Công pháp"),
-        ("mat_tich", "Mật tịch"),
-        ("kinh_mach", "Kinh mạch"),
-        ("nguyen_than", "Nguyên thần"),
-        ("gia_vien", "Gia viên"),
-        ("vip_topup_shop", "VIP & cửa hàng nạp"),
-    ] {
-        let path = state
-            .base_dir
-            .join("database/tables")
-            .join(format!("{id}.json"));
-        if let Some(value) = tokio::fs::read_to_string(path)
-            .await
-            .ok()
-            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        {
+    for (id, label) in ADMIN_CATALOGS {
+        let value = sql_catalogs.get(*id).cloned();
+        if let Some(value) = value {
             let count = value
                 .as_array()
                 .map(Vec::len)
                 .or_else(|| value.as_object().map(|object| object.len()))
                 .unwrap_or(1);
-            tables.push(json!({"id":id,"label":label,"count":count,"source":format!("database/tables/{id}.json"),"editable":true}));
+            let source = "postgresql";
+            tables
+                .push(json!({"id":id,"label":label,"count":count,"source":source,"editable":true}));
         }
     }
-    Json(json!({
+    let response = json!({
         "runtime_storage": runtime_storage,
-        "tables_dir": "database/tables/",
+        "catalog_storage": catalog_storage,
         "tables": tables
-    }))
+    });
+    Json(response).into_response()
 }
 
 pub async fn api_admin_db_table_rows(
     Path(name): Path<String>,
     Query(params): Query<HashMap<String, String>>,
     State(state): State<Arc<AppState>>,
-) -> impl IntoResponse {
+) -> Response {
     let q = params
         .get("q")
         .map(|s| s.to_lowercase())
@@ -116,6 +139,7 @@ pub async fn api_admin_db_table_rows(
         .and_then(|value| value.parse::<usize>().ok())
         .unwrap_or(0);
 
+    let repository = state.storage.read().await.clone();
     let db = state.db.read().await;
     let mut all_rows: Vec<Value> = match name.as_str() {
         "accounts" => db
@@ -171,63 +195,30 @@ pub async fn api_admin_db_table_rows(
         "maps" => state.maps.values().cloned().collect(),
         "sects" => state.sects_catalog.values().cloned().collect(),
         "realms" => state.realms_catalog.clone(),
-        other => {
-            let safe_name: String = other
-                .chars()
-                .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
-                .collect();
-            let table_path = state
-                .base_dir
-                .join("database")
-                .join("tables")
-                .join(format!("{}.json", safe_name));
-            if let Ok(raw) = tokio::fs::read_to_string(&table_path).await {
-                if let Ok(val) = serde_json::from_str::<Value>(&raw) {
-                    if let Some(arr) = val.as_array() {
-                        arr.clone()
-                    } else if let Some(obj) = val.as_object() {
-                        obj.iter()
-                            .map(|(k, v)| json!({"key": k, "data": v}))
-                            .collect()
-                    } else {
-                        vec![val]
-                    }
-                } else {
-                    vec![]
-                }
-            } else {
-                vec![]
-            }
-        }
+        other if editable_catalog(other) => vec![],
+        _ => return StatusCode::NOT_FOUND.into_response(),
     };
+    drop(db);
 
     // Show the persisted catalog, including changes pending a restart.
     if editable_catalog(&name) {
-        let path = state
-            .base_dir
-            .join("database/tables")
-            .join(format!("{name}.json"));
-        if let Some(value) = tokio::fs::read_to_string(path)
-            .await
-            .ok()
-            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        {
-            all_rows = if let Some(rows) = value.as_array() {
-                rows.clone()
-            } else if let Some(object) = value.as_object() {
-                object
-                    .iter()
-                    .map(|(key, value)| {
-                        if value.get("id").and_then(Value::as_str).is_some() {
-                            value.clone()
-                        } else {
-                            json!({"key":key,"data":value})
-                        }
-                    })
-                    .collect()
-            } else {
-                vec![value]
-            };
+        let value = if let Some(repository) = repository.as_ref() {
+            match repository.load_catalog(&name).await {
+                Ok(value) => value,
+                Err(error) => {
+                    tracing::error!(%error, catalog = %name, "Could not load editable catalog from PostgreSQL");
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                }
+            }
+        } else {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        };
+        if let Some(value) = value {
+            all_rows = catalog_rows(value);
+        } else if repository.is_some() {
+            // In PostgreSQL mode a missing SQL document must not be masked by
+            // the stale file or in-memory catalog copy.
+            all_rows.clear();
         }
     }
     all_rows.sort_by_key(|row| {
@@ -261,6 +252,7 @@ pub async fn api_admin_db_table_rows(
         "editable": editable_catalog(&name),
         "rows": rows
     }))
+    .into_response()
 }
 
 pub async fn api_admin_db_table_save(
@@ -277,18 +269,6 @@ pub async fn api_admin_db_table_save(
         return StatusCode::BAD_REQUEST.into_response();
     }
     let safe_name = name;
-    let table_path = state
-        .base_dir
-        .join("database")
-        .join("tables")
-        .join(format!("{}.json", safe_name));
-
-    let Ok(raw) = tokio::fs::read_to_string(&table_path).await else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Ok(mut table_val) = serde_json::from_str::<Value>(&raw) else {
-        return StatusCode::CONFLICT.into_response();
-    };
     let key = row
         .get("id")
         .or_else(|| row.get("key"))
@@ -299,67 +279,70 @@ pub async fn api_admin_db_table_save(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let value = row.get("data").cloned().unwrap_or_else(|| row.clone());
-    if let Some(arr) = table_val.as_array_mut() {
-        if let Some(existing) = arr
-            .iter_mut()
-            .find(|x| x.get("id").and_then(|v| v.as_str()) == Some(key.as_str()))
-        {
-            *existing = value;
-        } else {
-            return (
-                StatusCode::NOT_FOUND,
-                Json(json!({"error": "Không tìm thấy ID của bản ghi."})),
-            )
-                .into_response();
-        }
-    } else if let Some(obj) = table_val.as_object_mut() {
-        if !obj.contains_key(&key) {
-            return StatusCode::NOT_FOUND.into_response();
-        }
-        obj.insert(key, value);
-    } else {
-        return StatusCode::BAD_REQUEST.into_response();
+    if state.storage.read().await.is_none() {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
-    let tmp_path = table_path.with_extension(format!("{}.tmp", Uuid::new_v4().simple()));
-    let result: anyhow::Result<()> = async {
-        let mut file = tokio::fs::File::create(&tmp_path).await?;
-        file.write_all(&serde_json::to_vec_pretty(&table_val)?)
-            .await?;
-        file.sync_all().await?;
-        drop(file);
-        tokio::fs::rename(&tmp_path, &table_path).await?;
-        Ok(())
+    let committed = state
+        .mutate_persisted_with_catalog_row(
+            |db| {
+                super::admin::record_admin_history(
+                    db,
+                    json!({"action":"catalog_save", "table":safe_name, "key":key}),
+                );
+                Ok(())
+            },
+            &safe_name,
+            &key,
+            &value,
+        )
+        .await;
+    if let Err(error) = committed {
+        tracing::error!(%error, catalog = %safe_name, "Could not commit editable catalog row and audit");
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
-    .await;
-    if result.is_err() {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
-    super::admin::record_admin_history(
-        &mut *state.db.write().await,
-        json!({"action":"catalog_save", "table":safe_name, "key":row.get("id").or_else(||row.get("key")).or_else(||row.get("code"))}),
-    );
-    state.save_db().await;
-    Json(json!({"ok": true, "saved_to": format!("database/tables/{}.json", safe_name), "restart_required": true})).into_response()
+    Json(json!({"ok": true, "saved_to": "postgresql", "restart_required": true})).into_response()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::api_admin_db_tables;
-    use axum::{body::to_bytes, extract::State, response::IntoResponse};
-    use serde_json::Value;
+    use super::{api_admin_db_tables, catalog_rows, replace_catalog_row};
+    use axum::{extract::State, response::IntoResponse};
 
     #[tokio::test]
-    async fn database_catalog_reports_runtime_backend_without_legacy_sqlite_paths() {
+    async fn database_catalog_requires_initialized_sql_storage() {
         let state = crate::state::test_support::state();
         let response = api_admin_db_tables(State(state)).await.into_response();
-        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-        let payload: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(
+            response.status(),
+            axum::http::StatusCode::SERVICE_UNAVAILABLE
+        );
+    }
 
-        assert_eq!(payload["runtime_storage"], "json");
-        assert_eq!(payload["tables_dir"], "database/tables/");
-        assert!(payload.get("sqlite_path").is_none());
-        assert!(payload.get("schema_path").is_none());
-        assert!(payload.get("seed_path").is_none());
-        assert_eq!(payload["tables"][0]["source"], "json");
+    #[test]
+    fn catalog_row_replacement_preserves_array_and_object_shapes() {
+        let mut array = serde_json::json!([
+            {"id":"sword","name":"Old"},
+            {"id":"potion","name":"Potion"}
+        ]);
+        assert!(replace_catalog_row(
+            &mut array,
+            "sword",
+            serde_json::json!({"id":"sword","name":"New"})
+        ));
+        assert_eq!(array[0]["name"], "New");
+        assert!(!replace_catalog_row(
+            &mut array,
+            "missing",
+            serde_json::json!({"id":"missing"})
+        ));
+
+        let mut object = serde_json::json!({"sword":{"name":"Old"}});
+        assert!(replace_catalog_row(
+            &mut object,
+            "sword",
+            serde_json::json!({"name":"New"})
+        ));
+        assert_eq!(catalog_rows(object.clone())[0]["data"]["name"], "New");
+        assert_eq!(object["sword"]["name"], "New");
     }
 }

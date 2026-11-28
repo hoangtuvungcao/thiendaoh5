@@ -45,6 +45,18 @@ fn bearer_headers(token: &str) -> HeaderMap {
 }
 
 #[tokio::test]
+async fn readiness_requires_initialized_reachable_postgresql() {
+    let state = test_support::state();
+    let (status, body) = response_json(readyz_handler(State(state)).await).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body, json!({"ok":false,"storage":"unavailable"}));
+    assert_eq!(
+        health_handler().await.into_response().status(),
+        StatusCode::OK
+    );
+}
+
+#[tokio::test]
 async fn registration_storage_failure_rolls_back_and_retry_persists() {
     let state = test_support::state();
     state.save_db().await;

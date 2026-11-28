@@ -114,13 +114,24 @@ pub(crate) fn schedule_skill_zone(
     );
 }
 
+#[cfg(test)]
 pub(super) async fn take_ready(
     state: &Arc<AppState>,
     room_arc: &Arc<RwLock<MapRoom>>,
     now: i64,
 ) -> Vec<SkillPulse> {
     let mut room = room_arc.write().await;
-    super::payloads::advance(&mut room, now);
+    let db = state.db.read().await;
+    take_ready_in_db(state, &db, &mut room, now)
+}
+
+pub(super) fn take_ready_in_db(
+    state: &AppState,
+    db: &crate::state::PersistentDb,
+    room: &mut MapRoom,
+    now: i64,
+) -> Vec<SkillPulse> {
+    super::payloads::advance(room, now);
     let owners = room
         .zones
         .iter()
@@ -130,7 +141,6 @@ pub(super) async fn take_ready(
     let valid_owners = if owners.is_empty() {
         HashSet::new()
     } else {
-        let db = state.db.read().await;
         room.players
             .iter()
             .filter(|(sid, _)| owners.contains(*sid))
@@ -561,6 +571,39 @@ mod tests {
             .filter(|e| e["k"] == "hit" && e["to"] == "inside")
             .count();
         assert_eq!(hits, 1, "a late tick cannot create catch-up burst damage");
+    }
+
+    #[tokio::test]
+    async fn failed_impact_keeps_paid_zone_pulse_for_retry_without_duplicate_damage() {
+        let (state, room, tx, mut rx) = fixture("viemHoang", "vh_hoaLien").await;
+        cast(&state, &room, &tx, "vh_hoaLien").await;
+        let (now, before_hp, paid_mp) = {
+            let current = room.read().await;
+            (
+                current.skill_pulses[0].execute_at,
+                current.monsters["inside"].hp,
+                current.players["caster"].mp,
+            )
+        };
+        while rx.try_recv().is_ok() {}
+        let blocked = state.data_dir.join("runtime_db.json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        super::super::execute_pending_pulses(&state, &room, now + 1).await;
+        {
+            let current = room.read().await;
+            assert_eq!(current.monsters["inside"].hp, before_hp);
+            assert_eq!(current.players["caster"].mp, paid_mp);
+            assert_eq!(current.skill_pulses[0].execute_at, now);
+        }
+        assert!(rx.try_recv().is_err());
+        std::fs::remove_dir(&blocked).unwrap();
+        super::super::execute_pending_pulses(&state, &room, now + 1).await;
+        let committed_hp = room.read().await.monsters["inside"].hp;
+        assert!(committed_hp < before_hp);
+        assert_eq!(room.read().await.players["caster"].mp, paid_mp);
+        assert_eq!(room.read().await.skill_pulses[0].execute_at, now + 500);
+        super::super::execute_pending_pulses(&state, &room, now + 1).await;
+        assert_eq!(room.read().await.monsters["inside"].hp, committed_hp);
     }
 
     #[tokio::test]

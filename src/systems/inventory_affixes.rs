@@ -3,21 +3,12 @@ use crate::state::AppState;
 use anyhow::{ensure, Context};
 use serde_json::{json, Value};
 use std::collections::HashSet;
-use std::sync::OnceLock;
 
 fn tables() -> &'static Value {
-    static DATA: OnceLock<Value> = OnceLock::new();
-    DATA.get_or_init(|| {
-        serde_json::from_str(include_str!("inventory_affix_data.json"))
-            .expect("validated embedded public affix data")
-    })
+    crate::catalog::document("inventory_affix_data")
 }
 fn reforge_data() -> &'static Value {
-    static DATA: OnceLock<Value> = OnceLock::new();
-    DATA.get_or_init(|| {
-        serde_json::from_str(include_str!("inventory_reforge_data.json"))
-            .expect("validated embedded public reforge data")
-    })
+    crate::catalog::document("inventory_reforge_data")
 }
 
 /// Public maps.js Cu pools also serve set, unique, artifact and legacy gear.
