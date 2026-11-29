@@ -712,6 +712,8 @@ mod tests {
                         banned: false,
                         ban_reason: None,
                         created_at: 0,
+                        gamota_user_id: None,
+                        gamota_real: false,
                     },
                 );
                 state.token_to_account.insert(token, aid);

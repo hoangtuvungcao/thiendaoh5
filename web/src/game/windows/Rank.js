@@ -49,10 +49,47 @@ function zt(e2, t2) {
   if (d.short || !s(`art/win-rank`)) return null;
   if (!t2) return { row: { rh: 43.3, av: 40.5, box: 40.5, rk: [36, 39, 31.5], ink: Lt, flat: true, name: Q(e2, 12.5), col: Q(e2, 12.5), sub: Q(e2, 11.5), cols: [136, 110, 148], sectName: true, val: Q(e2, 13.5), vbadge: 22, one: true }, gap: 0, head: { px: Q(e2, 12.5), nameAt: 1, inset: [9, 7, 27] }, card: Q(e2, 13.2), cardName: Q(e2, 17), mine: { h: 37.5, name: Q(e2, 14), sub: Q(e2, 12.5), av: 41 }, pager: Q(e2, 16), pagerSize: 37, A: { n1: Q(e2, 33), s1: Q(e2, 17.5), v1: Q(e2, 17), n2: Q(e2, 20), v2: Q(e2, 12.5), m1: 72, m2: 59, b1: 26, b2: 20 }, topH: [324, 7.5, 150, 10] };
   if (!wt()) return null;
-  let n2 = (t3) => Z(e2, t3);
-  return { row: { rh: n2(40), av: n2(30.7), box: n2(36), rk: [n2(30), n2(24), n2(18)], ink: Lt, flat: true, name: Q(e2, 11.5), sub: Q(e2, 7.8), dot: true, val: Q(e2, 10), vbadge: n2(16), two: true }, gap: 0, head: { px: Q(e2, 8.6), nameAt: 0.5 }, card: Q(e2, 9), cardName: Q(e2, 8.9), mine: { h: n2(40), name: Q(e2, 11.5), sub: Q(e2, 7.8), col: n2(30), av: n2(30.7) }, pager: Q(e2, 11.5), pagerSize: n2(20), chip: Q(e2, 9.8), A: { n1: Q(e2, 15.3), s1: Q(e2, 10), v1: Q(e2, 13), n2: Q(e2, 12.5), v2: Q(e2, 8.4), m1: n2(40), m2: n2(29), b1: n2(14), b2: n2(12) }, topH: [n2(122), n2(5.8), n2(61), n2(5.8)] };
+  let n2 = (t3) => Z(e2, t3), r2 = Q(e2, 10);
+  // The virtual pitch must contain the two realm lines and the tie label.
+  let i2 = Math.ceil(Math.max(n2(40), (r2 * 2.3 + e2.fs(`xs`) * 1.25) / e2.k + n2(6), 56 * ee / e2.k));
+  return { row: { rh: i2, av: n2(30.7), box: n2(36), rk: [n2(30), n2(24), n2(18)], ink: Lt, flat: true, name: Q(e2, 11.5), sub: Q(e2, 7.8), dot: true, val: r2, vbadge: n2(16), two: true }, gap: 0, head: { px: Q(e2, 8.6), nameAt: 0.5 }, card: Q(e2, 9), cardName: Q(e2, 8.9), mine: { h: n2(40), name: Q(e2, 11.5), sub: Q(e2, 7.8), col: n2(30), av: n2(30.7) }, pager: Q(e2, 11.5), pagerSize: n2(20), chip: Q(e2, 9.8), A: { n1: Q(e2, 15.3), s1: Q(e2, 10), v1: Q(e2, 13), n2: Q(e2, 12.5), v2: Q(e2, 8.4), m1: n2(40), m2: n2(29), b1: n2(14), b2: n2(12) }, topH: [n2(122), n2(5.8), n2(61), n2(5.8)] };
 }
 var Bt = (e2, t2) => t2 !== `guild` && (t2 === `xwar` || !At(e2, t2));
+function rankSubtabStrip(e2) {
+  let t2 = new Ue(e2, { grow: 1, shrink: 1, w: 0 }, { fade: ie(N.sky150, 50, N.sky200), chev: true });
+  // The camera must contain the enlarged touch hit area, including pixel rounding.
+  d.touch && d.short && (t2.kids[0].lay.minH = Math.ceil(46 * ee / e2.k));
+  return t2;
+}
+function rankGroupStrip(e2, t2, n2, r2) {
+  if (!t2 || !d.touch) return new B(e2, { ...n2, dir: `row`, align: t2 ? `start` : `stretch`, gap: r2 });
+  let i2 = new Ue(e2, n2, { fade: ie(N.sky150, 50, N.sky200), chev: true });
+  Object.assign(i2.row.lay, { gap: r2, align: `start` });
+  return i2;
+}
+function rankListRowHeight(e2, t2) {
+  return t2?.row.rh ?? (d.touch && d.short ? Math.ceil(Math.max(56 * ee / e2.k, (e2.fs(`md`) * 2.3 + e2.fs(`xs`) * 1.25 + 8 * ee) / e2.k)) : Ge.bigRh());
+}
+function rankBindRow(e2, t2, n2, r2, i2) {
+  e2.bind(t2, n2, r2);
+  if (d.touch && d.short && !r2.mau) {
+    e2.plate.lay.minH = i2;
+    e2.line && (e2.line.lay.minH = i2, e2.line.tie.parent.lay.gap = 4 * ee / e2.root.k);
+  }
+}
+function rankPodiumHost(e2, t2, n2, r2) {
+  let i2 = !n2 && d.touch && d.short ? e2.add(new he(t2, { grow: 1, shrink: 1, h: 0 }, { gutter: false, content: { dir: `col`, align: `stretch` } })).content : e2;
+  return i2.add(new qt(t2, n2, r2));
+}
+function rankFitMine(e2, t2) {
+  let n2 = d.touch && d.short && t2 * e2.root.k < 420 * ee;
+  Object.assign(e2.who.lay, { dir: n2 ? `col` : `row`, align: n2 ? `stretch` : `center`, gap: n2 ? 1 : d.narrow ? 8 : 16 });
+  e2.title.lay.shrink = +n2, e2.sub.lay.grow = +!n2, e2.sub.lay.shrink = n2 ? 1 : 3, e2.sub.style({ align: n2 ? `left` : `center` });
+  e2.lay.w = t2;
+  for (let r2 = 0; r2 < 2; r2++) e2.measure(), e2.arrange(0, 0, t2, e2.mh);
+  e2.measure();
+  return e2.mh;
+}
 function Vt(e2) {
   let r2 = e2.root, c2 = e2.scene.data.get(`rankUi`) ?? Ot(), _2 = (t2) => e2.crash(t2);
   e2.scene.data.set(`rankUi`, c2);
@@ -101,8 +138,10 @@ function Vt(e2) {
   };
   M2.seals.tablist = true;
   for (let [e3, t2] of pt()) {
-    let n2 = M2.seals.add(x2 ? new sn(r2, e3, t2, e3 === c2.group, () => ae2(e3)) : new Wt(r2, e3, t2, e3 === c2.group, () => ae2(e3), !!A2));
-    G(n2, () => n2.select(e3 === c2.group), _2);
+    let n2 = (M2.seals.row ?? M2.seals).add(x2 ? new sn(r2, e3, t2, e3 === c2.group, () => ae2(e3)) : new Wt(r2, e3, t2, e3 === c2.group, () => ae2(e3), !!A2));
+    G(n2, () => {
+      n2.select(e3 === c2.group), M2.seals.row && e3 === c2.group && Ee(n2, () => pe(n2, true));
+    }, _2);
   }
   Ae(M2.subs, () => `${c2.group}|${c2.tab === `sect`}`, () => {
     if (c2.tab === `sect`) {
@@ -119,7 +158,7 @@ function Vt(e2) {
       x2 && M2.ban || M2.subs.add(new U(r2, {}, { px: A2?.chip ?? r2.fs(`md`), weight: 800, color: F.title }, 1.2, 0, st(c2.tab)));
       return;
     }
-    let t2 = M2.subs.add(new Ue(r2, { grow: 1, shrink: 1, w: 0 }, { fade: ie(N.sky150, 50, N.sky200), chev: true })).row.add(new De(r2, {}, e3.map(([e4, , t3]) => [e4, st(e4), t3.icon]), c2.tab, (e4) => {
+    let t2 = M2.subs.add(rankSubtabStrip(r2)).row.add(new De(r2, {}, e3.map(([e4, , t3]) => [e4, st(e4), t3.icon]), c2.tab, (e4) => {
       c2.tab = e4;
     }, { size: d.touch ? `md` : `sm`, ...A2?.chip ? { px: A2.chip } : {} }));
     t2.tablist = true, G(t2, () => {
@@ -166,7 +205,7 @@ function Vt(e2) {
   Te(M2.list, () => c2.tab, (e3, n2) => {
     let i2 = 0, a2 = { tab: n2, sel: -1, mine: -1, tie: (e4) => it(P2(n2), e4, n2), guild: true, big: true, onTap: (e4, t2, r3) => W2(n2, e4, r3), ...A2 ? { mau: { ...A2.row } } : {} }, o2 = e3.add(new be(r2, { grow: 1 }, { rows: 7, avatar: true, retry: C2 })), s2 = e3.add(new B(r2, { dir: `col`, align: `stretch`, grow: 1 })), u2 = s2.add(new Se(r2, {}, { icon: `trophy`, title: l(n2 === `xwar` ? `ui.rank.xwarEmpty` : `ui.rank.none`), hint: n2 === `xwar` ? l(`ui.rank.xwarEmptyHint`, { battle: l(`ui.xwar.title`) }) : void 0 })), f2 = Je[n2];
     f2 && u2.act.add(new Ce(r2, {}, { size: d.ctl, variant: `primary`, icon: `compass`, text: l(`ui.rank.goEarn`) }, f2));
-    let p2 = e3.add(new he(r2, { grow: 1, shrink: 1, h: 0 }, { content: { dir: `col`, align: `stretch`, pad: [Nt, 4, 4, 0] } })), m2 = p2.content.add(new me(r2, {}, { size: A2?.row.rh ?? Ge.bigRh(), gap: A2?.gap ?? Ge.bigGap(), make: (e4) => new ut(e4), bind: (e4, t2, n3) => e4.bind(t2, i2 + n3, a2) }));
+    let p2 = e3.add(new he(r2, { grow: 1, shrink: 1, h: 0 }, { content: { dir: `col`, align: `stretch`, pad: [Nt, 4, 4, 0] } })), h2 = rankListRowHeight(r2, A2), m2 = p2.content.add(new me(r2, {}, { size: h2, gap: A2?.gap ?? Ge.bigGap(), make: (e4) => new ut(e4), bind: (e4, t2, n3) => rankBindRow(e4, t2, i2 + n3, a2, h2) }));
     G(e3, () => {
       let e4 = Mt(c2, n2), l2 = v.rank[e4], u3 = Qe(n2, c2.sect, At(c2, n2), l2 ?? []), d2 = R2(e4), [f3, h2] = re2(d2);
       o2.shown = !l2, s2.shown = !!l2 && !l2.length, p2.shown = !!l2?.length, a2.mine = u3.mine, a2.col = de2(n2, l2 ?? []), a2.scol = ve2(n2), a2.gcols = we2(n2), i2 = f3;
@@ -195,7 +234,7 @@ function Vt(e2) {
           K2 = [1, 2, 3].map((t3) => n4.add(new on(r2, null, t3, e3, x2, A2.A, void 0, true)));
           return;
         }
-        let n3 = t2.add(new qt(r2, x2, !!A2));
+        let n3 = rankPodiumHost(t2, r2, x2, !!A2);
         K2 = [1, 2, 3].map((t3) => n3.add(new en(r2, null, t3, e3, x2, void 0, true, A2)));
       }, _2));
       return;
@@ -212,7 +251,7 @@ function Vt(e2) {
             return i4.add(new on(r2, a3, t3 + 1, e3, x2, A2.A, a3 && n3 ? (t4) => W2(e3, a3, t4) : void 0));
           }), Promise.all(K2.map((e4) => e4.ready));
         }
-        let i3 = t2.add(new qt(r2, x2, !!A2));
+        let i3 = rankPodiumHost(t2, r2, x2, !!A2);
         return K2 = (x2 ? [1, 0, 2] : [0, 1, 2]).map((t3) => {
           let a3 = o2[t3] ?? null;
           return i3.add(new en(r2, a3, t3 + 1, e3, x2, a3 && n3 ? (t4) => W2(e3, a3, t4) : void 0, false, A2));
@@ -247,7 +286,7 @@ function Vt(e2) {
     let t2 = Qe(c2.tab, c2.sect, jt(c2), e3), n2 = rt(c2.tab, c2.sect, e3, t2), a2 = !!A2?.A && x2 && c2.tab === `guild` && !v.guild?.name;
     q2.set({ title: a2 ? `` : t2.self ?? n2.title, sub: n2.sub, ok: n2.ok, pos: t2.pos?.pos });
     let o2 = t2.pos?.value ?? (c2.tab === `realm` && p.realm !== void 0 ? i(p.realm, p.layer ?? 1) : void 0);
-    q2.value.shown = o2 !== void 0, o2 !== void 0 && Pe2.set(c2.tab, o2, p.dq?.vi ?? 0, c2.tab === `realm` ? `p1` : `big`, A2?.A ? { px: A2.row.val, badge: A2.row.vbadge, one: A2.row.one, two: A2.row.two } : S2 ? { px: r2.fs(`sm`), badge: 14, two: true } : {});
+    q2.value.shown = o2 !== void 0, o2 !== void 0 && Pe2.set(c2.tab, o2, p.dq?.vi ?? 0, c2.tab === `realm` ? `p1` : `big`, A2?.A ? { px: A2.row.val, badge: A2.row.vbadge, one: A2.row.one, two: A2.row.two } : S2 || d.touch && d.short && f.w <= 820 ? { px: r2.fs(`sm`), badge: 14, two: true } : {});
   }, _2), Ae(q2.act, () => `${c2.tab === `guild` && !v.guild?.name}`, () => {
     let e3 = !!A2?.A && x2;
     if (c2.tab === `guild` && !v.guild?.name) {
@@ -288,7 +327,7 @@ var Ut = class extends B {
   constructor(e2, t2, n2, r2) {
     super(e2, { grow: 1 }), this.tall = t2, this.onFit = r2, this.M = n2;
     let i2 = d.narrow, a2 = { abs: { x: 0, y: 0 } };
-    this.top = this.add(new q(e2, { ...a2, dir: `col`, align: `stretch` })), this.head = this.add(new vt(e2, { ...a2 }, n2 ? { row: n2.row, px: n2.head.px, ink: Rt, pip: n2.head.pip, nameAt: n2.head.nameAt, inset: n2.head.inset } : void 0)), this.list = this.add(new B(e2, { ...a2, dir: `col`, align: `stretch` })), this.mine = this.add(new B(e2, { ...a2, dir: `col`, align: `stretch` })), this.mb = this.mine.add(new _t(e2, {}, { mau: true, ...n2 ? { h: n2.mine.h, name: n2.mine.name, sub: n2.mine.sub, col: n2.mine.col } : {} })), this.seals = this.add(new B(e2, { ...a2, dir: `row`, align: t2 ? `start` : `stretch`, gap: t2 ? i2 ? 8 : 14 : d.short ? 8 : 12 })), this.subs = this.add(new B(e2, { ...a2, dir: `row`, align: `center` })), this.tail = this.add(t2 && i2 ? new Pe(e2, { ...a2 }, 6, 4) : new B(e2, { ...a2, dir: `row`, align: `center`, gap: 6 })), this.ago = this.add(new B(e2, { ...a2, dir: `row`, align: `center` })), this.pager = this.add(new B(e2, { ...a2, dir: `row`, align: `center`, gap: i2 ? 10 : 14 }));
+    this.top = this.add(new q(e2, { ...a2, dir: `col`, align: `stretch` })), this.head = this.add(new vt(e2, { ...a2 }, n2 ? { row: n2.row, px: n2.head.px, ink: Rt, pip: n2.head.pip, nameAt: n2.head.nameAt, inset: n2.head.inset } : void 0)), this.list = this.add(new B(e2, { ...a2, dir: `col`, align: `stretch` })), this.mine = this.add(new B(e2, { ...a2, dir: `col`, align: `stretch` })), this.mb = this.mine.add(new _t(e2, {}, { mau: true, ...n2 ? { h: n2.mine.h, name: n2.mine.name, sub: n2.mine.sub, col: n2.mine.col } : {} })), this.seals = this.add(rankGroupStrip(e2, t2, { ...a2 }, t2 ? i2 ? 8 : 14 : d.short ? 8 : 12)), this.subs = this.add(new B(e2, { ...a2, dir: `row`, align: `center` })), this.tail = this.add(t2 && i2 ? new Pe(e2, { ...a2 }, 6, 4) : new B(e2, { ...a2, dir: `row`, align: `center`, gap: 6 })), this.ago = this.add(new B(e2, { ...a2, dir: `row`, align: `center` })), this.pager = this.add(new B(e2, { ...a2, dir: `row`, align: `center`, gap: i2 ? 10 : 14 }));
   }
   mauLayout(e2, t2) {
     let n2 = this.M, r2 = this.banNode, i2 = this.tall, a2 = (e3) => Z(this.root, e3), [o2, s2, c2] = n2.topH, l2 = i2 ? 10 : 14, u2 = l2, d2 = e2 - l2, f2 = (e3, t3, n3, r3, i3) => {
@@ -309,7 +348,7 @@ var Ut = class extends B {
       return;
     }
     let g2 = l2 - 2;
-    this.seals.measure(), f2(this.seals, (e2 - this.seals.mw) / 2, g2), g2 += this.seals.mh + a2(4), f2(this.subs, u2, g2, d2 - u2), g2 += this.subs.mh;
+    this.seals.row ? f2(this.seals, u2, g2, d2 - u2) : (this.seals.measure(), f2(this.seals, (e2 - this.seals.mw) / 2, g2)), g2 += this.seals.mh + a2(4), f2(this.subs, u2, g2, d2 - u2), g2 += this.subs.mh;
     let _2 = this.tail.kids.some((e3) => e3.shown);
     this.tail.shown = _2, _2 && (this.tail.lay.w = d2 - u2, this.tail.measure(), f2(this.tail, u2, g2 + a2(4), d2 - u2), g2 += a2(4) + this.tail.mh), g2 += a2(5);
     let v2 = this.pager.shown, y2 = t2 - a2(v2 ? 6 : 8), b2 = y2 - h2, x2 = (v2 ? b2 - a2(8) : y2) - (m2 ? n2.mine.h : 0), S2 = this.cardsOn ? o2 + s2 + c2 : 0, C2 = r2 ? this.banH : 0, w2 = Math.min(C2, a2(40)), T2 = x2 - a2(5) - g2 - C2 - a2(6.5) - S2 - a2(24.5), E2 = Math.max(1, Math.min(Math.max(5, Math.floor(T2 / p2)), Math.floor((T2 + C2 - w2 + S2 * 0.12) / p2))), D2 = Math.max(w2, C2 + T2 - E2 * p2), O2 = S2 - Math.max(0, E2 * p2 - T2 - (C2 - D2));
@@ -322,7 +361,7 @@ var Ut = class extends B {
   }
   arrange(e2, t2, n2, r2) {
     super.arrange(e2, t2, n2, r2);
-    let i2 = d.short, a2 = d.narrow, o2 = this.tall, s2 = i2 ? 8 : a2 ? 10 : 14, c2 = s2, l2 = n2 - s2, u2 = r2 - s2, f2 = Ge.bigRh(), p2 = (e3, t3, n3, r3, i3) => {
+    let i2 = d.short, a2 = d.narrow, o2 = this.tall, s2 = i2 ? 8 : a2 ? 10 : 14, c2 = s2, l2 = n2 - s2, u2 = r2 - s2, f2 = rankListRowHeight(this.root, this.M), p2 = (e3, t3, n3, r3, i3) => {
       e3.lay.w = r3, e3.lay.h = i3, e3.measure(), e3.arrange(t3, n3, r3 ?? e3.mw, i3 ?? e3.mh);
     }, m2 = Ge.bigGap(), h2 = (e3) => Math.max(1, Math.floor((e3 - this.head.mh - 2 - Nt - 4 + m2) / (f2 + m2))), g2 = (e3) => this.head.mh + 2 + Nt + 4 + e3 * (f2 + m2) - m2, _2 = (a2 ? Ge.rh() : Ge.bigRh() + 6) + (o2 && a2 ? 12 : 0);
     this.tail.measure(), this.ago.measure(), this.pager.measure(), this.head.measure();
@@ -341,7 +380,7 @@ var Ut = class extends B {
       this.cardsOn && i2 && p2(this.top, l2 - n3, y2, n3, u2 - y2);
       let a3 = (this.cardsOn ? l2 - n3 - r3 : l2) - c2, o3 = u2;
       if (i2) {
-        let e4 = this.pager.shown, t4 = e4 ? this.pager.mw : 0, n4 = e4 ? this.pager.mh : 0, r4 = a3 - t4 - (e4 ? 8 : 0), i3 = Math.max(this.mine.shown ? _2 : 0, n4);
+        let e4 = this.pager.shown, t4 = e4 ? this.pager.mw : 0, n4 = e4 ? this.pager.mh : 0, r4 = a3 - t4 - (e4 ? 8 : 0), s4 = this.mine.shown && d.touch ? rankFitMine(this.mb, r4) : 0, i3 = Math.max(this.mine.shown ? Math.max(_2, s4) : 0, n4);
         e4 && p2(this.pager, c2 + a3 - t4, u2 - i3 + (i3 - n4) / 2), this.mine.shown && (this.mine.lay.w = r4, this.mine.measure(), p2(this.mine, c2, u2 - i3 + (i3 - this.mine.mh) / 2, r4)), o3 = u2 - i3 - 4;
       } else {
         o3 = u2 - this.pager.mh - 6 - (this.mine.shown ? _2 + 6 : 0);
@@ -356,7 +395,7 @@ var Ut = class extends B {
       this.onFit(s3, s3, a3 >= 680);
       return;
     }
-    this.seals.measure(), p2(this.seals, (n2 - this.seals.mw) / 2, y2), y2 += this.seals.mh + 4, p2(this.subs, c2, y2, l2 - c2), y2 += this.subs.mh + 2;
+    this.seals.row ? p2(this.seals, c2, y2, l2 - c2) : (this.seals.measure(), p2(this.seals, (n2 - this.seals.mw) / 2, y2)), y2 += this.seals.mh + 4, p2(this.subs, c2, y2, l2 - c2), y2 += this.subs.mh + 2;
     let b2 = Math.max(80, l2 - c2 - this.ago.mw - 6);
     this.tail.lay.w = b2, this.tail.measure();
     let x2 = Math.max(this.tail.mh, this.ago.mh);
@@ -396,10 +435,25 @@ var Ut = class extends B {
   constructor(e2, t2, n2 = false) {
     super(e2, { grow: 1 }), this.tall = t2, this.mau = n2;
   }
+  intrinsic() {
+    if (!this.tall && d.touch && d.short) {
+      let e2 = this.lay.w ?? this.parent?.lay.w ?? this.w ?? 0, t2 = this.kids.filter((e3) => e3.shown);
+      return [e2, 10 + t2.reduce((t3, n2) => t3 + n2.compactHeight(Math.max(1, e2 - 10)), 0) + Math.max(0, t2.length - 1) * 10];
+    }
+    return super.intrinsic();
+  }
   arrange(e2, t2, n2, r2) {
     super.arrange(e2, t2, n2, r2);
     let i2 = this.kids;
     if (!this.tall) {
+      if (d.touch && d.short) {
+        let e3 = 10;
+        for (let t3 of i2) {
+          let r3 = t3.compactHeight(n2 - 10);
+          t3.lay.w = n2 - 10, t3.lay.h = r3, t3.measure(), t3.arrange(10, e3, n2 - 10, r3), e3 += r3 + 10;
+        }
+        return;
+      }
       let e3 = this.mau ? 8 : 10, t3 = Math.max(40, (r2 - 10 - e3 * 2) / 3.15), a3 = 10;
       i2.forEach((r3, i3) => {
         let o3 = i3 === 0 ? t3 * Gt : t3;
@@ -443,6 +497,7 @@ var Ut = class extends B {
   foot = [0, 0, 0];
   rule = null;
   fitK = ``;
+  cellFitWidth = -1;
   M;
   constructor(e2, t2, n2, r2, i2, a2, l2 = false, u2 = null) {
     super(e2, {}), this.rank = n2, this.row = t2, this.tab = r2, this.tall = i2, this.M = u2, this.ready = new Promise((e3) => {
@@ -507,6 +562,34 @@ var Ut = class extends B {
     }
     this.cell.set(n2, e2.value, e2.dq ?? 0, o2 ? `row` : `big`), this.root.dirty();
   }
+  fitCell(e2) {
+    let t2 = Math.round(e2);
+    if (t2 !== this.cellFitWidth) {
+      this.cellFitWidth = t2;
+      // A provisional narrow measure must not pin the native realm wrap.
+      for (let e3 of this.cell.kids) e3.split && e3.tx instanceof U && (e3.tx.setWrap(0), e3.fk = ``);
+    }
+    this.cell.fitTo(e2), this.cell.measure();
+  }
+  compactText(e2) {
+    let t2 = Math.round(e2 * 0.28), n2 = Math.max(1, e2 - t2 - 6 * ee / this.root.k);
+    this.name.max !== 0 && (this.name.max = 0, this.name.setWrap(0)), this.name.setWrap(n2);
+    for (let e3 of this.sub.kids) {
+      if (e3 instanceof U) e3.setWrap(n2);
+      else {
+        let t3 = e3.kids.slice(0, -1).reduce((t4, n3) => t4 + (n3.lay.w ?? n3.mw) + (e3.lay.gap ?? 4), 0), r2 = e3.kids.at(-1);
+        r2 instanceof U && r2.setWrap(Math.max(30, n2 - t3));
+      }
+    }
+    this.text.lay.w = n2, this.text.measure(), this.fitCell(n2);
+    let r2 = Math.max(0.75, Math.min(1, n2 / Math.max(1, this.cell.mw))), i2 = Math.min(this.cell.mw, n2 / r2);
+    return { x: t2, w: n2, scale: r2, cellW: i2, cellH: this.cell.mh * r2 };
+  }
+  compactHeight(e2) {
+    if (!this.text) return 56 * ee / this.root.k;
+    let t2 = this.compactText(e2);
+    return Math.ceil(this.text.mh + t2.cellH + 17 * ee / this.root.k);
+  }
   arrange(e2, t2, n2, r2) {
     if (n2 <= 0 || r2 <= 0) return;
     super.arrange(e2, t2, n2, r2);
@@ -522,7 +605,7 @@ var Ut = class extends B {
       }
       return;
     }
-    let s2 = r2 - this.lip, c2 = !i2 && d.short, l2 = c2 && n2 * this.root.k < 175 * ee, u2 = l2 ? 0.32 : 0.48;
+    let s2 = r2 - this.lip, c2 = !i2 && d.short, l2 = c2 && n2 * this.root.k < (d.touch ? 230 : 175) * ee, u2 = l2 ? d.touch ? 0.28 : 0.32 : 0.48;
     for (let e3 of this.kids) e3 instanceof I && (e3.lay.w = n2, e3.lay.h = r2, e3.measure(), e3.arrange(0, 0, n2, r2));
     let f2 = i2 ? n2 : Math.round(n2 * u2), m2 = i2 ? Math.round(r2 * 0.6) : s2;
     this.art && (this.art.lay.w = f2, this.art.lay.h = m2, this.art.measure(), this.art.arrange(0, 0, f2, m2));
@@ -546,7 +629,14 @@ var Ut = class extends B {
       let r3 = this.tab === `xwar` ? [0, 0, 0] : [h2, y2 || b2 ? t3 + E2.mh * 0.96 : g2, Math.max(E2.mw * 0.5, 24)];
       this.veil && (this.veil.lay.w = n2, this.veil.lay.h = s2, this.veil.measure(), this.veil.arrange(0, 0, n2, s2), r3.some((e4, t4) => Math.abs(e4 - this.foot[t4]) > 0.5) && (this.foot = r3, this.veil.update(r3.map(Math.round).join(`|`))));
     }
+    if (!i2 && d.touch && d.short) {
+      let e3 = this.compactText(n2), t3 = 6 * ee / this.root.k;
+      this.text.arrange(e3.x, t3, e3.w, this.text.mh), this.cell.c.setScale(e3.scale), this.cell.arrange(e3.x + (e3.w - e3.cellW * e3.scale) / 2, t3 + this.text.mh + 5 * ee / this.root.k, e3.cellW, this.cell.mh);
+      this.medal && (this.medal.measure(), this.medal.arrange(-8, -8, this.medal.mw, this.medal.mh));
+      return;
+    }
     let D2 = this.text, O2 = this.cell, ne2 = i2 ? this.M ? Z(this.root, 3) : 8 : c2 ? 8 : 14, A2 = i2 ? ne2 : l2 ? f2 : Math.round(n2 * (c2 ? 0.44 : 0.5)), j2 = n2 - A2 - ne2;
+    this.name.max !== (i2 ? 1 : 2) && (this.name.max = i2 ? 1 : 2, this.name.setWrap(0));
     this.name.setWrap(i2 ? 0 : j2);
     let M2 = `${this.name.text}|${Math.round(j2)}`;
     i2 && this.M && M2 !== this.fitK && (this.fitK = M2, this.name.style({ px: this.M.cardName }), W(this.name, this.M.cardName, j2, 0.85));
@@ -558,7 +648,7 @@ var Ut = class extends B {
       let t3 = e3.kids.slice(0, -1).reduce((t4, n4) => t4 + (n4.lay.w ?? n4.mw) + (e3.lay.gap ?? 4), 0), n3 = e3.kids.at(-1);
       n3 instanceof U && n3.setWrap(Math.max(30, j2 - t3));
     }
-    D2.lay.w = j2, D2.measure(), O2.fitTo(j2), O2.measure();
+    D2.lay.w = j2, D2.measure(), this.fitCell(j2);
     let N2 = Math.max(0.75, Math.min(1, j2 / Math.max(1, O2.mw))), P2 = Math.min(O2.mw, j2 / N2), re2 = P2 * N2, F2 = O2.mh * N2;
     if (O2.c.setScale(N2), i2) {
       let e3 = s2 - 8 - F2;

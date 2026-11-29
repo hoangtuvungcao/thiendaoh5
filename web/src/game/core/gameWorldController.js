@@ -1,10 +1,15 @@
 // Thiên Kiếp Lục — src/game/core/gameWorldController.js
+import { startupDiagnostics } from "./startupDiagnostics.js";
 const __vite__mapDeps = () => [];
 import { r as e } from "./rolldownRuntime.js";
 import { G as t, U as n, q as r } from "./client.js";
 import { f as i, m as a, o, p as s, s as c, u as l } from "./toastNoticeStore.js";
 import { W as u, Wt as d, mn as f, wt as p } from "../data/nguyenThan.js";
 import { n as m } from "../engine/geometry.js";
+import { ActorBodyIndex, PLAYER_BODY_RADIUS, actorBodyRadius, resolveActorMovement } from "../engine/actorMovement.js";
+import { MovementPrediction } from "../engine/movementPrediction.js";
+import { WorldAmbience } from "../engine/worldAmbience.js";
+import { dt as terrainBodyBlocked } from "../data/maps.js";
 import { $c as h, $r as g, Br as _, Cm as v, Fr as y, Hr as b, Ia as x, Kr as S, Pn as C, Ri as w, Rr as ee, Th as te, Ui as T, Vi as E, Wr as ne, Xn as re, Zi as D, Zr as O, ai as k, at as ie, bt as ae, c_ as oe, cp as se, df as ce, fm as le, ft as ue, gp as de, gt as fe, ht as pe, it as A, km as me, l_ as he, lf as ge, ll as _e, lt as ve, m as j, mt as ye, or as be, ot as xe, ph as Se, pt as Ce, qr as we, ri as Te, sp as Ee, t as De, tf as Oe, uf as ke, ut as Ae, wr as je, xm as Me, xt as Ne, zr as Pe } from "../data/maps.js";
 import { N as Fe, O as Ie, bt as Le, g as Re, h as ze, k as Be, o as Ve, t as He } from "../data/tongVan.js";
 import { O as Ue, R as We, b as Ge, st as Ke } from "../data/contentRef.js";
@@ -22,7 +27,7 @@ import { n as Ct, o as wt } from "../data/artIndex.js";
 import { d as Tt, i as Et, m as Dt, p as Ot, s as N, u as kt } from "./settings.js";
 import { t as P } from "./preloadHelper.v3.js";
 import { S as F, _ as I, n as At, v as jt, w as Mt, y as Nt } from "./i18nTranslator.js";
-import { r as L, t as R, u as Pt } from "./gameSessionStore.js";
+import { d as syncServerClock, r as L, t as R, u as Pt } from "./gameSessionStore.js";
 import { a as Ft, i as z, n as It, o as Lt, r as Rt, t as zt } from "./phaserSceneBridge.js";
 import { c as Bt, l as Vt, t as Ht } from "../network/connDiag.js";
 import { _ as Ut, c as Wt, f as Gt, g as Kt } from "./responsiveUiScaler.js";
@@ -298,10 +303,11 @@ var Ia = 28, La = `icon/locked-chest`, Ra = h(4), za = (e5) => Number.parseInt(e
     for (let e5 of this.views.values()) e5.c.destroy(), e5.label.destroy();
     this.views.clear();
   }
-}, Ha = 50;
+};
 function Ua(e5, t2) {
-  let n2 = e5 + Ha;
-  return !e5 || Math.abs(t2 - n2) > 150 ? t2 : n2 + (t2 - n2) * 0.05;
+  // Room ticks arrive every 80 ms, with extra manual/action patches between
+  // them. A synthetic 50 ms clock drifts behind and repeatedly resets gait.
+  return !e5 ? t2 : Math.max(e5 + 0.001, t2);
 }
 var Wa = [`rampartH`, `rampartHBanner`, `rampartV`, `rampartTower`, `rampartPier`], Ga = { bush: `shrub`, clumps: [`flowerClumpA`, `flowerClumpB`, `flowerClumpC`], pebbles: [`pebbleGroup`, `mossRock`], mound: `treeMound`, skirt: `treeSkirt`, fringeH: `fringeH`, fringeV: `tuft`, sideH: 0.6 }, Ka = { bush: `shrub`, clumps: [`alpineClump`, `flowerClumpA`], pebbles: [`slatePebbles`, `mossRock`], mound: `slateMound`, skirt: `slateSkirt`, fringeH: `fringeH`, fringeV: `tuft`, sideH: 0.6, tint: [[226, 250, 196], [44, 116, 104]] }, qa = { bush: `fern`, clumps: [`glowClump`, `flowerClumpB`], pebbles: [`mossRock`], mound: `rootMound`, skirt: `rootSkirt`, fringeH: `fringeH`, fringeV: `tuft`, sideH: 0.6 }, Ja = { clumps: [`snowClumpA`, `snowClumpB`, `snowClumpC`], pebbles: [`snowPebbles`, `snowRock`], mound: `snowMound`, skirt: `snowSkirt`, tint: [[255, 252, 238], [146, 182, 236]] }, Ya = { clumps: [`shroomClump`, `reedClump`], pebbles: [`pebbleGroup`], tint: [[255, 222, 236], [122, 70, 140]] }, Xa = [[255, 236, 250], [92, 72, 160]], Za = [[255, 244, 210], [150, 96, 60]], Qa = [[255, 255, 255], [120, 160, 220]], $a = [[250, 246, 255], [120, 110, 190]], J = [[255, 252, 235], [200, 170, 120]], eo = [[255, 255, 255], [150, 150, 205]], to = [[255, 244, 222], [160, 112, 104]], no = [[255, 230, 175], [150, 92, 70]], ro = [[255, 238, 175], [196, 84, 92]], io = [[255, 255, 255], [140, 130, 220]], ao = [[244, 236, 255], [80, 62, 170]], oo = [[255, 242, 236], [220, 112, 130]], so = [[222, 232, 255], [64, 52, 150]], co = { pave: [], on: [A.TOMB, A.STONE], clumps: [`tombCrack`, `tombDust`, `soulCrystal`], pebbles: [`lavPebbles`], pools: { tomb: Xa, stone: Xa, tombwall: Xa, void: Xa } }, lo = { pave: [], on: [A.TOMB, A.SAND], clumps: [`potShards`, `goldSand`, `tombDust`], pebbles: [`pebbleGroup`], pools: { tomb: Za, sand: Za, stone: Za, tombwall: Za } }, uo = { pave: [], on: [A.TOMB], clumps: [`lilyClump`, `ghostLilyClump`, `soulCrystal`], pebbles: [`lavPebbles`], mound: `uwMound`, pools: { tomb: Xa, tombwall: Xa, stone: Xa, water: so } }, fo = { pave: [], organic: [`tomb`], on: [A.TOMB, A.MOSS], clumps: [`snowClumpA`, `snowClumpB`], pebbles: [`snowPebbles`, `snowRock`], tint: Ja.tint, pools: { tomb: Qa, stone: Qa, tombwall: Qa, water: Qa } }, po = { on: [A.SAND, A.GRASS2], clumps: [`sparkCrystal`, `charTuft`, `scorchMark`], pebbles: [`slatePebbles`], mound: `burntMound`, skirt: `burntSkirt`, tint: no, pools: { stone: $a, path: $a } }, mo = { on: [A.GRASS2, A.MOSS], clumps: [`stormGrass`, `stormLotus`, `sparkCrystal`], pebbles: [`slatePebbles`], tint: [[245, 255, 250], [110, 120, 200]], pools: { water: io, stone: $a, path: $a } }, ho = { on: [A.GRASS2, A.ASH], clumps: [`emberCrystal`, `charTuft`], pebbles: [`lavaPebbles`], tint: ro, pools: { ash: ro, water: [[255, 245, 190], [230, 84, 92]], stone: $a, path: $a } }, go = { on: [A.GRASS2, A.MOSS], clumps: [`starFlowerClump`, `cloudLotusClump`, `starCrystalClump`], pebbles: [`marblePebbles`], mound: `jadeMound`, skirt: `jadeSkirt`, tint: [[255, 250, 215], [130, 190, 190]], pools: { stone: J, path: J, water: [[255, 255, 245], [240, 160, 170]] } }, _o = { on: [A.GRASS2, A.SAND], clumps: [`starFlowerClump`, `starGrassClump`, `starCrystalClump`], pebbles: [`starPebbles`], mound: `jadeMound`, skirt: `jadeSkirt`, tint: [[255, 252, 225], [120, 170, 200]], pools: { sand: $a, stone: J, path: J, water: ao } }, vo = { on: [A.GRASS2, A.MOSS], clumps: [`demonCrystalClump`, `bloodShardClump`], pebbles: [`plumPebbles`, `moonPebbles`], tint: [[255, 240, 250], [140, 90, 160]], pools: { stone: eo, path: eo, water: oo } }, yo = { [A.WATER]: null, [A.GRASS]: null, [A.GRASS2]: null, [A.MOSS]: null, [A.PATH]: null }, bo = { on: [A.STONE], clumps: [`mossCrack`, `petalScatter`, `wornStones`], pebbles: [] }, xo = [[255, 246, 225], [170, 120, 100]], So = { tree: [`tree1`, `tree2`], pine: [`pine1`, `pine2`], rock: [`rock1`, `rock3`, `rock2`], dead: [`deadtree`] }, Co = { ghostLamp: { x: 0.12, y: 0.72, color: 8042751, r: 2.2 }, soulBrazier: { x: 0, y: 0.8, color: 9423103, r: 2.4 }, ghostGate: { x: 0, y: 0.92, color: 10467583, r: 3 }, ghostWillow: { x: 0.15, y: 0.5, color: 10471679, r: 2 } }, Y = { plains: { ...So, ground: { moss: `grass2` }, shore: { p: 0.22, keys: [`reeds`, `tuft`, `reeds`] }, rim: { moss: [36, 92, 46] }, props: [`waterwheel`, `shrine`, `signpost`, `waspNest`, `burrow`, `wallow`, `teaStall`, `sunflowers`, `logPile`, `haystack`], stand: [`shrub`, `mushroom`, `sunflowers`, `reeds`], ground2: Ga, woodBridge: true }, town: { ...So, tree: [`blossom`, `tree1`, `blossom`], ground2: { ...Ga, pools: { stone: xo }, also: bo }, ground: { stone: `cobble` }, props: [`stallRed`, `stallBlue`, `fountain`, `stoneLion`, `lanternString`, `crates`, `noticeBoard`, `pavilion`, `incense`], glow: { lanternString: { x: 0, y: 0.62, color: 16751184, r: 2.6 }, incense: { x: 0, y: 0.7, color: 16760944, r: 1.4 }, daoHoaDinh: { x: 0, y: 0.55, color: 16752704, r: 5 } } }, forest: { ...So, tree: [`tree1`, `paleTree`, `tree1`], rock: [`vineRock`], ground2: Ga, ground: { stone: `cobble` }, decor: { [A.MOSS]: { p: 0.14, keys: [`fernSmall`, `mushroom`, `leaves`, `tuft`] }, [A.GRASS2]: { p: 0.14, keys: [`tuft`, `fernSmall`, `clover`, `leaves`] } }, stand: [`fernSmall`, `mushroom`, `shrub`], props: [`ancientTree`, `foxShrine`, `mossLantern`, `hollowLog`, `fernSmall`, `shroomRing`, `paleTree`, `vineRock`, `foxFire`], glow: { foxFire: { x: 0, y: 0.62, color: 9427199, r: 2.2 }, mossLantern: { x: 0, y: 0.62, color: 16765056, r: 1.8 }, foxShrine: { x: 0, y: 0.5, color: 16752752, r: 1.8 } } }, dongPhu: { tree: [`blossom`, `tree1`, `peachTree`], pine: [`pine1`, `rockPine`], rock: [`rock3`, `boulders`], dead: [`deadtree`], ground: { water: `jadeCloud`, void: `jadeCloud`, marsh: `water`, moss: `grass2`, stone: `cobble`, path: `cobble`, bridge: `cobble` }, decor: { [A.GRASS2]: { p: 0.14, keys: [`tuft`, `clover`, `wildflower`, `flowers`] }, [A.GRASS]: { p: 0.08, keys: [`tuft`, `clover`, `wildflower`] }, [A.MARSH]: { p: 0.15, keys: [`lilypad`, `lilypad`, `marshLotus`] } }, scale: { rockPine: 0.85, peachTree: 0.7, blossom: 0.8, mossRock: 1.1, lilypad: 1.4, marshLotus: 1.2 }, stand: [`shrub`, `bush`], shore: { p: 0.3, keys: [`cloudBank`] }, pondShore: { p: 1.3, keys: [`mossRock`, `mossRock`, `rock3`] }, props: [`gvTerrace`, `gvPipe`, `gvSpout`, `gvBasin`, `gvLoBe`, `gvDryRack`, `gvJars`, `veinArch`, `waterfall`, `cliff`, `bamboo`, `peachTree`, `rockPine`, `baguaPlate`, `twinLantern`, `craneStatue`, `osmanthusTree`], fx: `petals` }, mountain: { tree: [`pine1`, `rockPine`, `pine2`], pine: [`pine1`, `pine2`, `rockPine`], rock: [`boulders`], dead: [`deadtree`], ground2: Ka, ground: { grass2: `mtnGrass`, sand: `mtnRock`, grass: `mtnGrass`, moss: `grass2` }, rim: { grass2: [40, 84, 80], sand: [88, 100, 128], grass: [40, 84, 80], moss: [36, 92, 46] }, decor: { [A.SAND]: { p: 0.1, keys: [`pebbles`, `rubble`, `pebbles`, `tuft`] }, [A.GRASS2]: { p: 0.14, keys: [`tuft`, `pebbles`, `clover`, `wildflower`, `tuft`, `shrub`] }, [A.MOSS]: { p: 0.14, keys: [`tuft`, `clover`, `wildflower`, `flowers`] }, [A.GRASS]: { p: 0.1, keys: [`tuft`, `pebbles`] } }, scale: { rockPine: 0.85 }, stand: [`shrub`, `mushroom`], roadside: { p: 0.2, keys: [`pebbles`, `rubble`, `tuft`] }, props: [`cliff`, `spire`, `boulders`, `stairs`, `waterfall`, `rockPine`, `throne`, `monkeyStatue`, `ropeBridge`] }, swamp: { tree: [`mangrove`, `mossTree`], pine: [`mangrove`], rock: [`stump`], dead: [`mossTree`, `deadtree`, `deadtree`], ground2: Ya, filter: { moss: `hue-rotate(-100deg) saturate(.7) brightness(.86)`, mud: `hue-rotate(-90deg) saturate(.7) brightness(1.3)`, marsh: `hue-rotate(-40deg) brightness(1.75) saturate(.42)` }, rim: { moss: [120, 44, 70], mud: [112, 64, 108], marsh: [120, 56, 112] }, decor: { [A.MUD]: { p: 0.11, keys: [`redShroom`, `swampBones`, `pebbles`, `leaves`, `reeds`, `leaves`] }, [A.MOSS]: { p: 0.13, keys: [`redShroom`, `mushroom`, `leaves`, `pebbles`, `tuft`] }, [A.MARSH]: { p: 0.07, keys: [`marshLotus`, `lilypad`] } }, scale: { mangrove: 0.8, mossTree: 0.85, redShroom: 0.6, swampBones: 0.8, reeds: 0.9 }, shore: { p: 0.2, keys: [`reeds`, `marshLotus`] }, roadside: { p: 0.2, keys: [`leaves`, `redShroom`, `pebbles`] }, stand: [`redShroom`, `mushroom`, `shrub`, `reeds`], props: [`mangrove`, `log`, `redShroom`, `swampBones`, `bloodPool`, `stump`, `swampShrine`, `marshLotus`, `mossTree`], glow: { swampShrine: { x: 0, y: 0.45, color: 16747114, r: 1.8 } } }, tomb: { ...So, rock: [`urns`], ground2: co, ground: { tomb: `tombFloor`, void: `uwSoil`, stone: `jailFloor` }, pillar: `brokenPillar`, decor: { [A.TOMB]: { p: 0.06, keys: [`rubble`, `pebbles`, `rubble`, `pebbles`, `bones`] }, [A.STONE]: { p: 0.03, keys: [`pebbles`, `rubble`] } }, props: [`guardianLion`, `tombGate`, `purpleBrazier`, `coffin`, `brokenPillar`, `urns`, `runeCircle`, `warriorStatue`, `altar`], glow: { purpleBrazier: { x: 0, y: 0.86, color: 13144319, r: 2.4 }, altar: { x: 0, y: 0.6, color: 16760944, r: 1.4 }, tombGate: { x: 0, y: 0.35, color: 13144319, r: 2.8 }, redLanternPost: { x: 0.2, y: 0.55, color: 16756848, r: 2.4 }, crystalOrb: { x: 0, y: 0.62, color: 14201087, r: 2.2 }, twinLantern: { x: 0, y: 0.5, color: 16767216, r: 2.4 }, soulBrazier: { x: 0, y: 0.8, color: 9423103, r: 2.4 }, ghostLamp: { x: 0.12, y: 0.72, color: 8042751, r: 2.2 }, bloodCrystal: { x: 0, y: 0.5, color: 16758984, r: 2 } } }, imperialTomb: { ...So, rock: [`urns`], ground2: lo, ground: { tomb: `tombFloor`, stone: `cobble`, void: `uwSoil`, sand: `path`, bridge: `heavenPath` }, filter: { tomb: `sepia(.7) saturate(1.4) brightness(1.2)`, tombwall: `sepia(.65) saturate(1.3) brightness(1.1)`, stone: `sepia(.35) brightness(1.08)`, void: `sepia(.6) saturate(1.2) brightness(1.15)`, water: `saturate(.12) brightness(1.22) contrast(1.1)` }, rim: { tomb: [150, 104, 60], sand: [140, 92, 54], water: [150, 156, 170] }, pillar: `brokenPillar`, decor: { [A.TOMB]: { p: 0.07, keys: [`rubble`, `pebbles`, `rubble`, `pebbles`, `urns`] }, [A.SAND]: { p: 0.08, keys: [`pebbles`, `rubble`] } }, stand: [`urns`], scale: { urns: 0.55 }, props: [`stoneLion`, `tombGate`, `redLanternPost`, `coffin`, `brokenPillar`, `urns`, `runeCircle`, `warriorStatue`, `altar`, `spearRack`, `warDrum`, `goldBanner`], glow: { redLanternPost: { x: 0.2, y: 0.55, color: 16756848, r: 2.4 }, altar: { x: 0, y: 0.6, color: 16760944, r: 1.4 }, tombGate: { x: 0, y: 0.35, color: 16760944, r: 2.8 }, goldBanner: { x: 0, y: 0.3, color: 16769168, r: 1.8 }, goldPile: { x: 0, y: 0.4, color: 16769162, r: 1.6 }, jadeDisc: { x: 0, y: 0.6, color: 12120264, r: 1.4 } }, fx: `dust` }, underworld: { tree: [`ghostWillow`], pine: [`ghostWillow`], rock: [`graves`], dead: [`ghostWillow`], ground2: uo, ground: { tomb: `uwSoil`, water: `uwWater`, stone: `tombFloor`, void: `tombFloor`, bridge: `tombFloor` }, filter: { tomb: `saturate(.55) brightness(1.15)` }, pillar: `brokenPillar`, decor: { [A.TOMB]: { p: 0.05, keys: [`bones`, `spiderLily`, `spiderLily`, `pebbles`] }, [A.WATER]: { p: 0.1, keys: [`spiritLotus`] } }, stand: [`spiderLily`], props: [`spiderLily`, `ghostLamp`, `bridgeDark`, `bones`, `soulBrazier`, `graves`, `ghostWillow`, `ghostGate`, `spiritLotus`, `runeCircle`], glow: Co, fx: `souls` }, jungle: { tree: [`tree1`, `bamboo`, `tree1`, `fern`], pine: [`bamboo`, `fern`, `bigleaf`], rock: [`guJar`], dead: [`stump`], ground2: qa, ground: { grass2: `jungleFloor`, moss: `jungleFloor`, path: `jungleEarth`, stone: `jungleEarth` }, rim: { grass2: [28, 80, 48], moss: [28, 80, 48], path: [122, 64, 40] }, decor: { [A.GRASS2]: { p: 0.12, keys: [`bigleaf`, `glowShroom`, `leaves`, `tuft`, `fern`] }, [A.MOSS]: { p: 0.12, keys: [`bigleaf`, `glowShroom`, `leaves`, `tuft`] }, [A.GRASS]: { p: 0.1, keys: [`tuft`, `bigleaf`, `leaves`] } }, roadside: { p: 0.25, keys: [`leaves`, `tuft`, `glowShroom`, `tuft`] }, stand: [`bigleaf`, `glowShroom`, `fern`, `shrub`, `mushroom`], props: [`banyan`, `fern`, `bigleaf`, `stiltHut`, `totem`, `glowShroom`, `bamboo`, `tribalBanner`, `guJar`], glow: { glowShroom: { x: 0, y: 0.4, color: 13146879, r: 1.4 } }, fx: `fireflies` }, snow: { tree: [`snowPine`, `snowPine`, `rockPine`], pine: [`snowPine`, `rockPine`], rock: [`snowBoulder`, `boulders`], dead: [`iceSpire`], ground2: Ja, ground: { grass: `snowField`, grass2: `snowField`, moss: `snowField`, sand: `frostRock`, path: `snowPath`, stone: `iceFloor`, water: `iceSheet`, bridge: `snowPath` }, rim: { grass: [168, 192, 220], grass2: [168, 192, 220], moss: [168, 192, 220], sand: [104, 126, 164], path: [186, 204, 226], stone: [120, 156, 200], water: [120, 170, 214] }, decor: { [A.SAND]: { p: 0.06, keys: [`pebbles`, `rubble`] }, [A.GRASS2]: { p: 0.05, keys: [`pebbles`] } }, roadside: { p: 0.15, keys: [`pebbles`, `rubble`] }, props: [`snowHut`, `fortGate`, `campfire`, `snowPine`, `iceSpire`, `snowBoulder`, `cliff`, `spire`, `boulders`, `rockPine`], glow: { campfire: { x: 0, y: 0.5, color: 16752720, r: 2.4 }, snowHut: { x: -0.2, y: 0.4, color: 16760944, r: 2 } }, fx: `snow` }, iceCourt: { ...So, rock: [`iceSpire`], ground2: fo, ground: { tomb: `iceFloor`, stone: `moonTile`, void: `iceSheet`, water: `iceSheet`, tombwall: `iceWall`, bridge: `moonTile`, moss: `snowField` }, rim: { moss: [168, 192, 220] }, pillar: `frostLantern`, decor: { [A.TOMB]: { p: 0.08, keys: [`pebbles`, `rubble`, `pebbles`, `snowBoulder`] }, [A.MOSS]: { p: 0.12, keys: [`pebbles`, `snowBoulder`, `rubble`, `pebbles`] } }, stand: [`snowBoulder`], scale: { iceSpire: 0.6, snowBoulder: 0.42 }, props: [`frostLantern`, `iceGate`, `iceThrone`, `warriorStatue`, `runeCircle`, `altar`, `brokenPillar`, `iceSpire`, `snowBoulder`, `frozenImmortal`], glow: { frostLantern: { x: 0, y: 0.62, color: 10475775, r: 2.4 }, iceThrone: { x: 0, y: 0.5, color: 12117247, r: 2.6 }, iceGate: { x: 0, y: 0.4, color: 10475775, r: 3 } }, fx: `snow` }, sky: { tree: [`skyPine`, `skyPine`, `blossom`], pine: [`skyPine`], rock: [`cloudBank`], dead: [`cloudBank`], ground2: { ...Ga, pools: { stone: J, path: J, sand: J, water: [[255, 255, 250], [200, 190, 150]] } }, ground: { water: `cloudSea`, grass: `skyMoss`, grass2: `skyMoss`, moss: `grass`, stone: `marbleFloor`, path: `marbleFloor`, bridge: `marbleFloor`, sand: `marbleFloor` }, rim: { grass: [150, 196, 150], grass2: [150, 196, 150], moss: [96, 160, 90], stone: [214, 196, 150], path: [214, 196, 150], bridge: [214, 196, 150] }, decor: { [A.GRASS2]: { p: 0.18, keys: [`clover`, `tuft`, `wildflower`, `flowers`, `tuft`, `shrub`, `bush`] }, [A.MOSS]: { p: 0.18, keys: [`tuft`, `clover`, `wildflower`, `flowers`, `bush`] } }, stand: [`shrub`, `mushroom`, `bush`, `spiderLily`], shore: { p: 0.3, keys: [`cloudBank`] }, scale: { skyPine: 0.62, blossom: 0.9, cloudBank: 0.5 }, props: [`skyPine`, `cloudBank`, `brokenGate`, `jadeBridge`, `cloudLotus`, `goldBanner`, `craneStatue`, `pavilion`, `lanternString`, `incense`], glow: { goldBanner: { x: 0, y: 0.3, color: 16769168, r: 1.8 }, lanternString: { x: 0, y: 0.62, color: 16767120, r: 2.6 }, incense: { x: 0, y: 0.7, color: 16760944, r: 1.4 }, brokenGate: { x: 0, y: 0.5, color: 16769168, r: 3 } }, fx: `clouds` }, thunder: { tree: [`deadtree`, `giantSword`, `deadtree`], pine: [`deadtree`], rock: [`boulders`, `boulders`, `rock3`, `ruinWall`], dead: [`deadtree`], ground2: po, ground: { grass: `scorched`, grass2: `scorched`, moss: `scorched`, sand: `voidRock`, path: `stormStone`, stone: `stormStone` }, filter: { grass: `brightness(1.3) saturate(1.1)`, grass2: `brightness(1.3) saturate(1.1)`, moss: `brightness(1.3) saturate(1.1)` }, rim: { grass: [178, 102, 60], grass2: [178, 102, 60], moss: [178, 102, 60], sand: [130, 120, 176], path: [176, 160, 200], stone: [176, 160, 200] }, decor: { [A.GRASS2]: { p: 0.13, keys: [`rubble`, `pebbles`, `rubble`, `tuft`, `pebbles`] }, [A.GRASS]: { p: 0.1, keys: [`rubble`, `pebbles`] }, [A.SAND]: { p: 0.1, keys: [`pebbles`, `rubble`, `pebbles`, `bones`] } }, scale: { giantSword: 0.5, ruinWall: 0.7, boulders: 0.9 }, roadside: { p: 0.15, keys: [`rubble`, `pebbles`] }, props: [`thunderRod`, `stormAltar`, `giantSword`, `crater`, `ruinWall`, `boulders`, `runeCircle`], glow: { thunderRod: { x: 0, y: 0.9, color: 16773258, r: 2.6 }, stormAltar: { x: 0, y: 0.5, color: 14203135, r: 2.6 } }, fx: `storm` }, storm: { tree: [`stormSpire`, `wreckedSword`, `stormSpire`], pine: [`stormSpire`], rock: [`stormBank`], dead: [`dragonRibs`], ground2: mo, ground: { water: `stormSea`, grass: `stormTurf`, grass2: `stormTurf`, moss: `voidTurf`, stone: `stormStone`, path: `stormStone`, bridge: `stormStone`, sand: `stormStone` }, rim: { grass: [150, 170, 196], grass2: [150, 170, 196], moss: [150, 170, 196], stone: [176, 160, 200], path: [176, 160, 200], bridge: [176, 160, 200] }, decor: { [A.GRASS2]: { p: 0.16, keys: [`pebbles`, `tuft`, `clover`, `rubble`, `tuft`] }, [A.MOSS]: { p: 0.15, keys: [`pebbles`, `tuft`, `spiritLotus`] } }, scale: { stormSpire: 0.55, wreckedSword: 0.6, stormBank: 0.5, dragonRibs: 0.6, spiritLotus: 0.7 }, shore: { p: 0.3, keys: [`stormBank`] }, props: [`stormSpire`, `wreckedSword`, `failedArch`, `dragonRibs`, `soulLantern`, `stormBank`, `trialStairs`, `thunderTotem`, `phiThangGate`, `pavilion`, `lanternString`], glow: { soulLantern: { x: 0, y: 0.62, color: 14205183, r: 2.4 }, stormSpire: { x: 0, y: 0.7, color: 16773258, r: 2.4 }, thunderTotem: { x: 0, y: 0.6, color: 13674751, r: 2 }, phiThangGate: { x: 0, y: 0.5, color: 16773808, r: 3.2 }, lanternString: { x: 0, y: 0.62, color: 16767120, r: 2.6 }, trialStairs: { x: 0, y: 0.8, color: 16773258, r: 1.8 } }, fx: `storm` }, heaven: { tree: [`starTree`, `starTree`, `peachTree`], pine: [`starTree`], rock: [`starPillar`, `biaFragment`], dead: [`starPillar`], pillar: `starPillar`, ground2: go, ground: { water: `heavenSea`, void: `heavenSea`, grass: `starTurf`, grass2: `starTurf`, moss: `skyMoss`, stone: `heavenFloor`, path: `heavenPath`, bridge: `heavenPath`, sand: `heavenFloor`, tombwall: `heavenWall` }, rim: { grass: [210, 214, 150], grass2: [210, 214, 150], moss: [210, 214, 150], stone: [226, 206, 150], path: [200, 214, 226], bridge: [200, 214, 226] }, decor: { [A.GRASS2]: { p: 0.16, keys: [`clover`, `tuft`, `wildflower`, `flowers`, `starLotus`, `bush`] }, [A.MOSS]: { p: 0.16, keys: [`tuft`, `wildflower`, `flowers`, `clover`, `bush`] } }, scale: { starTree: 0.55, peachTree: 0.6, starPillar: 0.55, biaFragment: 0.7, cloudBank: 0.45, starLotus: 0.32 }, shore: { p: 0.3, keys: [`cloudBank`] }, stand: [`starLotus`, `shrub`, `bush`], props: [`biaMonument`, `biaFragment`, `starPillar`, `ascendStairs`, `starLotus`, `heavenGate`, `starTree`, `cloudAltar`, `moonLantern`, `goldBanner`], glow: { biaMonument: { x: 0, y: 0.5, color: 11065599, r: 3.4 }, biaFragment: { x: 0, y: 0.6, color: 11065599, r: 2 }, starPillar: { x: 0, y: 0.9, color: 16771488, r: 2.4 }, heavenGate: { x: 0, y: 0.5, color: 16773808, r: 3.2 }, moonLantern: { x: 0, y: 0.85, color: 16771488, r: 2.6 }, starTree: { x: 0, y: 0.7, color: 16771488, r: 2.2 }, goldBanner: { x: 0, y: 0.3, color: 16769168, r: 1.8 } }, fx: `clouds` }, void: { tree: [`starTree`, `starTree`, `driftPalace`], pine: [`starTree`], rock: [`fallenPillar`, `brokenPillar`], dead: [`starWhaleRibs`], pillar: `brokenPillar`, ground2: { on: [A.GRASS2, A.MOSS], clumps: [`starGrassClump`, `starCrystalClump`], pebbles: [`starPebbles`], tint: [[250, 245, 255], [110, 100, 200]], pools: { stone: J, path: J, sand: $a, water: ao } }, ground: { water: `voidSea`, void: `voidSea`, grass: `voidTurf`, grass2: `voidTurf`, moss: `starSand`, stone: `ruinMarble`, path: `heavenPath`, bridge: `heavenPath`, sand: `voidRock`, tombwall: `heavenWall` }, rim: { grass: [196, 190, 226], grass2: [196, 190, 226], moss: [196, 190, 226], stone: [214, 196, 150], path: [200, 214, 226], bridge: [200, 214, 226] }, decor: { [A.GRASS2]: { p: 0.15, keys: [`pebbles`, `rubble`, `clover`, `tuft`, `spiritLotus`] }, [A.MOSS]: { p: 0.12, keys: [`pebbles`, `spiritLotus`, `rubble`] } }, scale: { starTree: 0.55, driftPalace: 0.55, fallenPillar: 0.75, brokenPillar: 0.7, cloudBank: 0.42, starWhaleRibs: 0.6, spiritLotus: 0.7 }, shore: { p: 0.26, keys: [`cloudBank`, `fallenPillar`] }, stand: [`spiritLotus`], roadside: { p: 0.14, keys: [`rubble`, `pebbles`, `tuft`] }, props: [`voidLamp`, `driftPalace`, `fallenPillar`, `starWhaleRibs`, `chaosGate`, `brokenPillar`, `starPillar`, `starTree`], glow: { voidLamp: { x: 0, y: 0.82, color: 16771488, r: 3 }, chaosGate: { x: 0, y: 0.45, color: 15257855, r: 3.2 }, moonLantern: { x: 0, y: 0.85, color: 16771488, r: 2.6 }, soulLantern: { x: 0, y: 0.62, color: 14205183, r: 2.4 }, starPillar: { x: 0, y: 0.9, color: 13154559, r: 2.2 }, starTree: { x: 0, y: 0.7, color: 14207231, r: 2 }, heavenGate: { x: 0, y: 0.5, color: 15259903, r: 3.2 } }, fx: `clouds` }, chaos: { tree: [`starTree`, `ghostWillow`], pine: [`ghostWillow`], rock: [`chaosLotus`, `starPillar`], dead: [`ghostWillow`], pillar: `starPillar`, ground2: { ...go, on: [A.GRASS2], clumps: [`starFlowerClump`, `starCrystalClump`], mound: void 0, skirt: void 0, pools: { moss: Xa, tomb: Xa, marsh: so, stone: J, path: J, water: [[255, 255, 245], [240, 160, 170]] }, also: { on: [A.MOSS], clumps: [`lilyClump`, `ghostLilyClump`], pebbles: [] } }, ground: { water: `heavenSea`, marsh: `uwWater`, void: `uwWater`, grass: `starTurf`, grass2: `starTurf`, moss: `uwSoil`, stone: `heavenFloor`, tomb: `tombFloor`, path: `heavenPath`, bridge: `heavenPath`, sand: `heavenFloor` }, rim: { grass: [210, 214, 150], grass2: [210, 214, 150], moss: [112, 88, 150], stone: [226, 206, 150], tomb: [120, 96, 160], path: [200, 214, 226], bridge: [200, 214, 226], marsh: [96, 80, 150] }, decor: { [A.GRASS2]: { p: 0.15, keys: [`clover`, `tuft`, `wildflower`, `flowers`] }, [A.MOSS]: { p: 0.15, keys: [`spiderLily`, `bones`, `pebbles`, `spiderLily`] }, [A.WATER]: { p: 0.03, keys: [`chaosLotus`] } }, scale: { starTree: 0.55, ghostWillow: 0.6, chaosLotus: 0.42, starPillar: 0.55, spiderLily: 0.75, spiritLotus: 0.7 }, shore: { p: 0.22, keys: [`chaosLotus`, `spiritLotus`] }, stand: [`spiderLily`, `chaosLotus`], props: [`yinYangAltar`, `chaosLotus`, `twinLantern`, `sealedDemonBanner`, `chaosGate`, `starPillar`, `starTree`, `spiderLily`, `ghostWillow`], glow: { twinLantern: { x: 0, y: 0.5, color: 16767216, r: 2.6 }, chaosGate: { x: 0, y: 0.45, color: 15257855, r: 3.2 }, moonLantern: { x: 0, y: 0.85, color: 16771488, r: 2.6 }, starPillar: { x: 0, y: 0.9, color: 16771488, r: 2.4 }, heavenGate: { x: 0, y: 0.5, color: 16773808, r: 3.2 }, ...Co }, fx: `souls` }, rift: { tree: [`tree1`, `paleTree`, `tree2`, `deadtree`], pine: [`paleTree`], rock: [`upsideRock`, `boulders`], dead: [`deadtree`], pillar: `brokenPillar`, ground2: { ...Ga, clumps: [`pinkGrassClump`, `lilyClump`, `petalLeaves`], mound: `sageMound`, skirt: `treeSkirt`, pools: { water: oo, stone: to } }, ground: { water: `riftSky`, void: `riftSky`, grass: `redGrass`, grass2: `redGrass`, moss: `moss`, ash: `scorched`, sand: `path`, stone: `cobble`, path: `path`, bridge: `bridge` }, decor: { [A.GRASS]: { p: 0.16, keys: [`tuft`, `spiderLily`, `pebbles`, `wildflower`, `tuft`, `bush`] }, [A.GRASS2]: { p: 0.16, keys: [`tuft`, `wildflower`, `clover`, `rubble`, `bush`] }, [A.MOSS]: { p: 0.15, keys: [`tuft`, `flowers`, `clover`, `bush`] }, [A.ASH]: { p: 0.08, keys: [`rubble`, `bones`] } }, scale: { upsideRock: 0.5, boulders: 0.8, paleTree: 0.7, cloudBank: 0.42, spiderLily: 0.75 }, shore: { p: 0.24, keys: [`cloudBank`, `boulders`] }, stand: [`shrub`, `mushroom`, `bush`, `spiderLily`], roadside: { p: 0.2, keys: [`tuft`, `rubble`, `pebbles`, `wildflower`] }, props: [`teaStall`, `cottageRuin`, `floatingMeadow`, `upsideRock`, `riftCrack`, `moonHowlRock`, `mirrorPool`, `brokenPillar`, `fallenPillar`, `spiderLily`, `ghostWillow`, `moonLantern`], glow: { moonLantern: { x: 0, y: 0.85, color: 16763040, r: 2.6 }, teaStall: { x: 0, y: 0.6, color: 16769184, r: 2.4 } }, fx: `embers` }, bloodcity: { tree: [`paleTree`, `ghostWillow`, `blossom`], pine: [`ghostWillow`], rock: [`brokenRoof`, `urns`, `guardianLion`], dead: [`deadtree`], pillar: `redLanternPost`, ground2: { on: [A.GRASS2], clumps: [`lilyClump`, `pinkGrassClump`, `petalLeaves`], pebbles: [`pebbleGroup`], pools: { stone: to, path: to, tomb: J, water: oo }, also: { on: [A.STONE], clumps: [`petalLeaves`, `mossCrack`], pebbles: [] } }, ground: { water: `riftSky`, void: `riftSky`, grass2: `redGrass`, stone: `cityStone`, tomb: `marbleFloor`, ash: `ash`, path: `cityStone`, bridge: `bridge` }, decor: { [A.STONE]: { p: 0.05, keys: [`rubble`, `pebbles`, `leaves`] }, [A.GRASS2]: { p: 0.16, keys: [`tuft`, `rubble`, `spiderLily`, `clover`, `tuft`] } }, scale: { paleTree: 0.75, ghostWillow: 0.62, blossom: 0.9, brokenRoof: 0.75, urns: 0.9, guardianLion: 0.85, cloudBank: 0.42, spiderLily: 0.75 }, shore: { p: 0.22, keys: [`cloudBank`] }, stand: [`spiderLily`, `shrub`], roadside: { p: 0.16, keys: [`rubble`, `pebbles`, `tuft`] }, props: [`cityGate`, `moonAltar`, `redLanternPost`, `brokenRoof`, `ruin1`, `ruin2`, `urns`, `lanternString`, `guardianLion`, `bannerRed`, `brokenPillar`], glow: { moonLantern: { x: 0, y: 0.85, color: 16761008, r: 2.6 }, lanternString: { x: 0, y: 0.5, color: 16756880, r: 2.2 }, redLanternPost: { x: 0.2, y: 0.55, color: 16756880, r: 2.4 }, moonAltar: { x: 0, y: 0.6, color: 16763072, r: 3 } }, fx: `souls` }, jail: { tree: [`stormSpire`, `thunderRod`], pine: [`stormSpire`], rock: [`chainPillar`, `stormBank`], dead: [`stormBank`], pillar: `chainPillar`, ground2: mo, ground: { water: `stormSea`, void: `stormSea`, grass: `stormTurf`, grass2: `stormTurf`, moss: `voidTurf`, stone: `jailFloor`, path: `stormStone`, bridge: `stormStone`, sand: `stormStone` }, rim: { grass: [150, 170, 196], grass2: [150, 170, 196], moss: [150, 170, 196], stone: [176, 160, 200], path: [176, 160, 200], bridge: [176, 160, 200] }, decor: { [A.GRASS2]: { p: 0.15, keys: [`pebbles`, `rubble`, `tuft`, `clover`] }, [A.MOSS]: { p: 0.12, keys: [`pebbles`, `rubble`, `spiritLotus`] } }, scale: { stormSpire: 0.55, thunderRod: 0.6, chainPillar: 0.6, stormBank: 0.48, spiritLotus: 0.7 }, shore: { p: 0.28, keys: [`stormBank`] }, props: [`thunderCell`, `prisonGate`, `chainPillar`, `ledgerDesk`, `cloudStep`, `thunderRod`, `thunderTotem`, `stormSpire`, `soulLantern`, `runeCircle`], glow: { thunderCell: { x: 0, y: 0.5, color: 14203135, r: 2.4 }, thunderRod: { x: 0, y: 0.9, color: 16773258, r: 2.6 }, thunderTotem: { x: 0, y: 0.6, color: 13674751, r: 2 }, soulLantern: { x: 0, y: 0.62, color: 14205183, r: 2.4 }, stormSpire: { x: 0, y: 0.7, color: 16773258, r: 2.4 } }, fx: `storm` }, abyss: { tree: [`deadtree`, `deadtree`, `wreckedSword`], pine: [`deadtree`], rock: [`boulders`, `rock3`], dead: [`deadtree`], pillar: `soulBrazier`, ground2: ho, ground: { water: `lavaSea`, void: `lavaSea`, grass2: `emberRock`, ash: `emberRock`, stone: `stormStone`, tomb: `tombFloor`, path: `stormStone`, bridge: `stormStone` }, filter: { ash: `saturate(.55) brightness(1.12)` }, rim: { ash: [176, 112, 84] }, decor: { [A.GRASS2]: { p: 0.12, keys: [`rubble`, `pebbles`, `rubble`, `bones`] }, [A.ASH]: { p: 0.1, keys: [`bones`, `rubble`, `pebbles`] } }, scale: { wreckedSword: 0.6, boulders: 0.85, emberPit: 0.7 }, shore: { p: 0.2, keys: [`emberPit`, `rubble`] }, roadside: { p: 0.12, keys: [`rubble`, `pebbles`] }, props: [`fireThrone`, `heartLamp`, `emberPit`, `teaFire`, `soulBrazier`, `purpleBrazier`, `giantSword`, `wreckedSword`, `runeCircle`], glow: { heartLamp: { x: 0, y: 0.6, color: 16769184, r: 2.6 }, teaFire: { x: 0, y: 0.7, color: 16756832, r: 2.2 }, emberPit: { x: 0, y: 0.5, color: 16752736, r: 2.4 }, soulBrazier: { x: 0, y: 0.8, color: 16756848, r: 2.6 }, purpleBrazier: { x: 0, y: 0.8, color: 16752736, r: 2.4 }, campfire: { x: 0, y: 0.7, color: 16756832, r: 2.6 } }, fx: `embers` }, gate: { tree: [`peachTree`, `skyPine`, `peachTree`], pine: [`skyPine`], rock: [`cloudBank`, `brokenGatePillar`], dead: [`paleTree`], pillar: `brokenGatePillar`, ground2: { ...go, clumps: [`starFlowerClump`, `cloudLotusClump`, `flowerClumpA`], pools: { stone: J, path: J, sand: J, water: [[255, 255, 255], [140, 200, 180]] } }, ground: { water: `jadeCloud`, void: `jadeCloud`, grass: `skyMoss`, grass2: `skyMoss`, moss: `grass`, stone: `jadeTile`, path: `heavenPath`, bridge: `heavenPath`, sand: `jadeTile` }, decor: { [A.GRASS2]: { p: 0.18, keys: [`clover`, `tuft`, `flowers`, `wildflower`, `shrub`, `bush`] }, [A.MOSS]: { p: 0.16, keys: [`tuft`, `clover`, `flowers`, `bush`] } }, stand: [`shrub`, `mushroom`, `bush`, `spiderLily`], scale: { peachTree: 0.62, skyPine: 0.6, cloudBank: 0.48, brokenGatePillar: 0.5 }, shore: { p: 0.3, keys: [`cloudBank`] }, props: [`brokenGatePillar`, `peachTree`, `jadeWall`, `guardPost`, `craneNest`, `skyPine`, `craneStatue`, `cloudLotus`, `cloudAltar`, `jadeBridge`, `goldBanner`, `heavenGate`, `stoneLion`, `warriorStatue`], glow: { heavenGate: { x: 0, y: 0.5, color: 16773808, r: 3.2 }, goldBanner: { x: 0, y: 0.3, color: 16769168, r: 1.8 }, guardPost: { x: 0, y: 0.55, color: 16771488, r: 2.2 } }, fx: `petals` }, starriver: { tree: [`starTree`], pine: [`starTree`], rock: [`starSandDune`, `starPillar`], dead: [`starWhaleRibs`], pillar: `starPillar`, ground2: _o, ground: { water: `voidSea`, void: `voidSea`, grass2: `starTurf`, grass: `starTurf`, sand: `starSand`, stone: `heavenFloor`, path: `heavenPath`, bridge: `heavenPath` }, decor: { [A.SAND]: { p: 0.1, keys: [`pebbles`, `starLotus`, `pebbles`] }, [A.GRASS2]: { p: 0.15, keys: [`clover`, `tuft`, `wildflower`, `spiritLotus`] } }, scale: { starTree: 0.55, starSandDune: 0.75, starPillar: 0.55, starLotus: 0.35, spiritLotus: 0.75, starWhaleRibs: 0.6 }, shore: { p: 0.24, keys: [`starLotus`, `spiritLotus`] }, stand: [`starLotus`, `spiritLotus`], props: [`magpieBridge`, `starSandDune`, `strandedBoat`, `weavingLoom`, `starTree`, `starLotus`, `starPillar`, `starWhaleRibs`, `moonLantern`, `runeCircle`], glow: { moonLantern: { x: 0, y: 0.85, color: 16771488, r: 2.6 }, starPillar: { x: 0, y: 0.9, color: 13162751, r: 2.2 }, starTree: { x: 0, y: 0.7, color: 14739711, r: 2 } }, fx: `clouds` }, moonpalace: { tree: [`osmanthusTree`, `osmanthusTree`, `snowPine`], pine: [`snowPine`], rock: [`iceSpire`, `snowBoulder`], dead: [`paleTree`], pillar: `iceSpire`, ground2: { ...vo, clumps: [`moonFlowerClump`, `snowClumpB`], pebbles: [`moonPebbles`], mound: `snowMound`, skirt: `snowSkirt`, tint: [[255, 252, 240], [140, 150, 210]], pools: { stone: eo, path: eo, water: ao } }, ground: { water: `voidSea`, void: `voidSea`, grass: `moonFrost`, grass2: `moonFrost`, moss: `snowField`, stone: `moonTile`, path: `snowPath`, bridge: `heavenPath`, sand: `moonTile` }, decor: { [A.GRASS2]: { p: 0.15, keys: [`pebbles`, `tuft`, `spiritLotus`, `clover`] }, [A.MOSS]: { p: 0.1, keys: [`pebbles`, `rubble`] } }, scale: { osmanthusTree: 0.6, snowPine: 0.52, iceSpire: 0.5, snowBoulder: 0.75, cloudBank: 0.45, spiritLotus: 0.7 }, shore: { p: 0.26, keys: [`cloudBank`] }, stand: [`spiritLotus`], props: [`osmanthusTree`, `frozenImmortal`, `medicineMortar`, `moonPavilion`, `moonGate`, `iceSpire`, `frostLantern`, `starLotus`, `moonLantern`, `runeCircle`], glow: { frostLantern: { x: 0, y: 0.7, color: 14215423, r: 2.6 }, moonLantern: { x: 0, y: 0.85, color: 16771488, r: 2.6 }, moonGate: { x: 0, y: 0.5, color: 16773824, r: 3 }, moonPavilion: { x: 0, y: 0.45, color: 16771488, r: 2.6 } }, fx: `snow` }, moonheart: { tree: [`bloodCrystal`], pine: [`bloodCrystal`], rock: [`moonShard`, `bloodCrystal`], dead: [`axeStump`], pillar: `threadPost`, ground2: { ...vo, clumps: [`bloodShardClump`, `lilyClump`], pebbles: [`moonPebbles`], tint: [[255, 245, 250], [170, 110, 170]] }, ground: { water: `roseMoon`, void: `roseMoon`, grass2: `moonFrost`, moss: `starSand`, stone: `moonTile`, tomb: `moonTile`, path: `heavenPath`, bridge: `heavenPath` }, decor: { [A.MOSS]: { p: 0.16, keys: [`spiderLily`, `pebbles`, `spiderLily`, `bones`] }, [A.GRASS2]: { p: 0.15, keys: [`pebbles`, `spiderLily`, `flowers`, `tuft`] } }, scale: { bloodCrystal: 0.55, moonShard: 0.5, axeStump: 0.8, cloudBank: 0.42, spiderLily: 0.75 }, shore: { p: 0.24, keys: [`cloudBank`, `spiderLily`] }, stand: [`spiderLily`], props: [`bloodCrystal`, `threadPost`, `axeStump`, `moonShard`, `spiderLily`, `moonLantern`, `starLotus`, `runeCircle`], glow: { moonLantern: { x: 0, y: 0.85, color: 16763088, r: 2.6 }, bloodCrystal: { x: 0, y: 0.5, color: 16758984, r: 2.4 }, moonShard: { x: 0, y: 0.5, color: 16765152, r: 2.6 } }, fx: `souls` }, nv1: { tree: [`nvRiftCrystal`], pine: [`nvRiftCrystal`], rock: [`cloudBank`], dead: [`nvChainPost`], pillar: `nvChainPost`, ground2: { ...vo, clumps: [`demonCrystalClump`], pools: { ...vo.pools, water: io } }, ground: { water: `stormSea`, void: `stormSea`, grass2: `starSand`, moss: `starSand`, stone: `moonTile`, path: `moonTile`, sand: `starSand` }, filter: { water: `hue-rotate(25deg) saturate(1.1)`, void: `hue-rotate(25deg) saturate(1.1)`, grass2: `saturate(1.6) brightness(.8) hue-rotate(10deg)`, moss: `saturate(1.6) brightness(.8) hue-rotate(10deg)` }, skyBridge: true, decor: yo, roadside: null, cliff: [`nvCliff1`, `nvCliff2`, `nvCliff3`, `nvCliff4`], scale: { nvRiftCrystal: 0.55, cloudBank: 0.45 }, shore: { p: 0.1, keys: [`cloudBank`] }, props: [`nvRiftCrystal`, `nvChainPost`, `nvBrokenGate`, `nvDemonBanner`, `cloudBank`, `nvChainBridge`], glow: { nvRiftCrystal: { x: 0, y: 0.5, color: 14731519, r: 2.4 } }, fx: `clouds` }, nv2: { tree: [`nvCoralCrystal`], pine: [`nvCoralCrystal`], rock: [`nvCoralCrystal`], dead: [`nvMooringPost`], pillar: `nvMooringPost`, ground2: { ...vo, on: [A.SAND, A.GRASS2], clumps: [`shellClump`, `demonCrystalClump`], pools: { ...vo.pools, sand: J } }, ground: { water: `nvPlumSea`, void: `nvPlumSea`, sand: `starSand`, grass: `starSand`, grass2: `moonFrost`, stone: `moonTile`, path: `moonTile`, bridge: `moonTile` }, filter: { sand: `hue-rotate(120deg) saturate(.8) brightness(1.08)`, grass: `hue-rotate(120deg) saturate(.8) brightness(1.08)` }, decor: yo, roadside: null, scale: { nvCoralCrystal: 0.55 }, props: [`nvCoralCrystal`, `nvSunkenBell`, `nvMooringPost`, `nvLanternBoat`], glow: { nvCoralCrystal: { x: 0, y: 0.5, color: 16763104, r: 2.4 }, nvLanternBoat: { x: 0, y: 0.5, color: 16767136, r: 2.4 } }, fx: `bubbles` }, nv3: { tree: [`nvGroundRift`], pine: [`nvGroundRift`], rock: [`nvGroundRift`], dead: [`nvBedCrossbow`], pillar: `nvWarDrum`, ground2: { ...vo, clumps: [`demonCrystalClump`], pools: { ...vo.pools, water: ao } }, ground: { water: `voidSea`, void: `voidSea`, grass2: `starSand`, moss: `moonFrost`, stone: `moonTile`, path: `moonTile`, bridge: `moonTile`, sand: `voidRock` }, filter: { water: `hue-rotate(30deg) saturate(1.05) brightness(.78)`, void: `hue-rotate(30deg) saturate(1.05) brightness(.78)` }, decor: yo, roadside: null, scale: { nvGroundRift: 0.5 }, props: [`nvFortWall`, `nvWarDrum`, `nvBedCrossbow`, `nvGroundRift`], fx: `battle` }, battlefield: { tree: [`deadtree`, `tree1`], pine: [`pine2`], rock: [`boulders`], dead: [`deadtree`], ground2: { ...Ga, clumps: [`arrowsStuck`, `charTuft`, `flowerClumpA`], pools: { grass2: no, stone: to } }, ground: { grass2: `scorched`, stone: `cobble` }, rim: { grass2: [110, 76, 52] }, decor: { [A.GRASS]: { p: 0.1, keys: [`tuft`, `rubble`, `pebbles`] }, [A.GRASS2]: { p: 0.08, keys: [`rubble`, `pebbles`] } }, roadside: { p: 0.2, keys: [`rubble`, `pebbles`, `tuft`] }, props: [`giantSword`, `bannerRed`, `bannerBlue`, `tent`, `warDrum`, `catapult`, `spearRack`, `crater`, `ruinWall`, `boulders`], fx: `battle` }, village: { ...So, tree: [`tree1`, `blossom`, `tree1`, `pine2`], ground2: Ga, props: [`cottage`, `cottageRuin`, `well`, `cart`, `haystack`, `lampPost`, `gate`, `scarecrow`], decor: { [A.ASH]: { p: 0.16, keys: [`rubble`, `pebbles`, `rubble`, `leaves`] }, [A.GRASS]: { p: 0.07, keys: [`tuft`, `clover`, `wildflower`] }, [A.GRASS2]: { p: 0.12, keys: [`shrub`, `tuft`, `mushroom`, `leaves`] } }, roadside: { p: 0.12, keys: [`pebbles`, `rubble`, `tuft`] }, fx: `embers`, filter: { ash: `brightness(1.25) saturate(.35) sepia(.2)` }, rim: { ash: [104, 96, 88] }, ground: { bridge: `path` }, woodBridge: true, glow: { lampPost: { x: 0.28, y: 0.55, color: 16752704, r: 2.2 }, cottage: { x: -0.2, y: 0.32, color: 16760928, r: 2.4 }, gate: { x: 0, y: 0.62, color: 16751184, r: 2.6 }, cottageRuin: { x: 0.05, y: 0.18, color: 16742960, r: 1.4 }, incense: { x: 0, y: 0.7, color: 16760944, r: 1.4 } } } };
 Y.warField = { ...Y.battlefield, tree: [`deadtree`, `stump`], pine: [`deadtree`], rock: [`rock2`, `boulders`, `rock2`], dead: [`deadtree`, `stump`], rampart: true, ground2: { on: [A.GRASS, A.GRASS2], clumps: [`dryTuft`, `arrowsStuck`, `charPlanks`], pebbles: [`pebbleGroup`], mound: `burntMound`, skirt: `burntSkirt`, fringeV: `dryTuft`, sideH: 0.6, pools: { grass: [[255, 245, 210], [190, 140, 90]], grass2: no, stone: to } }, ground: { grass: `sand`, grass2: `scorched`, stone: `cobble` }, decor: { [A.GRASS]: { p: 0.08, keys: [`rubble`, `pebbles`, `rubble`, `bones`] }, [A.GRASS2]: { p: 0.08, keys: [`rubble`, `pebbles`] } }, roadside: { p: 0.16, keys: [`rubble`, `pebbles`] } }, Y.tinhVucField = { ...Y.starriver, shore: { p: 0.18, keys: [`starLotus`, `spiritLotus`] } };
@@ -1568,10 +1574,13 @@ var ac = 0.14, oc = 0.85, sc = class {
   }
   lastSend = 0;
   sent = { x: 0, y: 0 };
+  prediction = new MovementPrediction();
   repathAt = 0;
   portalAt = 0;
   tranMonTried = false;
   steering = false;
+  manualInput = false;
+  autoOffPending = false;
   wasAuto = false;
   map;
   mapId;
@@ -1601,25 +1610,84 @@ var ac = 0.14, oc = 0.85, sc = class {
     return Math.hypot(this.stick.x, this.stick.y) > ac;
   }
   get speed() {
-    return L.stats?.speed ?? 4.6;
+    let modifier = 0;
+    for (let effect of this.activeEffects()) {
+      let def = le[effect.id];
+      modifier += (def?.mods?.speedPct ?? 0) * (def?.perStack ? effect.stacks ?? 1 : 1);
+    }
+    return Math.max(0, Math.min(30, (L.stats?.speed ?? 4.6) * (1 + modifier)));
   }
   get sect() {
     return L.sect;
   }
   blocked() {
-    return L.effects ? L.effects.some((e5) => le[e5.id]?.stun || le[e5.id]?.root) || !!L.casting : false;
+    return !!L.casting || this.activeEffects().some((effect) => le[effect.id]?.stun || le[effect.id]?.root);
+  }
+  activeEffects() {
+    let now = Pt(), effects = L.effects ?? [];
+    return (Array.isArray(effects) ? effects : Object.values(effects)).filter((effect) => effect && (effect.until ?? effect.ends ?? 0) > now);
+  }
+  get awaitingMove() {
+    // Older servers publish position patches without individual input replies.
+    // Waiting for those replies would keep auto combat at the last manual pose.
+    return this.q.moveAck?.() === true && this.prediction.pending;
+  }
+  acknowledge(packet) {
+    if (!Number.isFinite(packet.x) || !Number.isFinite(packet.y)
+      || !this.prediction.canAcknowledge(packet.s)
+      || packet.e !== void 0 && packet.e !== this.epoch) return false;
+    Number.isFinite(packet.now) && syncServerClock(packet.now);
+    let position = this.prediction.acknowledge(packet, (from, step) => {
+      this.pos = { ...from };
+      if (L.hp <= 0 || this.blocked()) return this.pos;
+      let distance = Math.hypot(step.dx, step.dy), budget = this.speed * step.seconds;
+      let scale = distance > 0 ? Math.min(1, budget / distance) : 0;
+      this.moveBy(step.dx * scale, step.dy * scale);
+      return { ...this.pos };
+    });
+    if (!position) return false;
+    this.pos = position;
+    if (!this.prediction.pending) this.sent = { ...position };
+    return true;
   }
   correct(e5) {
-    this.pos = { x: e5.x, y: e5.y }, this.sent = { ...this.pos }, this.epoch = e5.e, this.path = [], this.repathAt = 0;
+    if (!Number.isFinite(e5.x) || !Number.isFinite(e5.y)) return false;
+    if (e5.s !== void 0 && (!this.prediction.canAcknowledge(e5.s)
+      || e5.e !== void 0 && e5.e !== this.epoch)) return false;
+    Number.isFinite(e5.now) && syncServerClock(e5.now);
+    if (Object.hasOwn(e5, `effects`)) {
+      let entries = Array.isArray(e5.effects) ? e5.effects.map((effect) => [effect?.id, effect]) : Object.entries(e5.effects ?? {});
+      L.effects = entries.filter(([, effect]) => effect && typeof effect === `object`).map(([id, effect]) => ({ ...effect, id: effect.id ?? id, until: effect.until ?? effect.ends ?? 0, ends: effect.ends ?? effect.until ?? 0, stacks: effect.stacks ?? 1 }));
+    }
+    Number.isFinite(e5.speed) && (L.stats = { ...L.stats, speed: e5.speed });
+    let teleport = e5.teleport === true || e5.k === `blink` || e5.k === `teleport`;
+    if (e5.s !== void 0 && !teleport) {
+      this.acknowledge(e5);
+      e5.reason === `body_collision` && (this.path = [], this.stuck = true, this.repathAt = performance.now() + 200);
+    } else {
+      this.prediction.reset();
+      this.pos = { x: e5.x, y: e5.y }, this.sent = { ...this.pos }, this.path = [], this.repathAt = 0, this.moving = false;
+      teleport && e5.e === void 0 && this.epoch++;
+    }
+    Number.isSafeInteger(e5.e) && (this.epoch = e5.e);
+    return true;
   }
   manual() {
-    L.auto && U(`auto`, { on: false });
+    L.auto && (this.autoOffPending = true, U(`auto`, { on: false }));
+  }
+  cancelCombat() {
+    let target = B.target && B.target.kind !== `npc`, active = !!L.auto || this.fighting || target;
+    this.manual(), this.stop();
+    if (active) {
+      target && (B.target = null);
+      U(`target`, { id: null });
+    }
   }
   takeOver() {
     (this.autoNav || B.autoPath) && (this.autoNav = false, B.autoPath = ``, B.autoMap = null);
   }
   moveTo(e5, t2, n2 = false, r2 = false, i2) {
-    n2 && this.manual(), n2 || this.takeOver(), this.autoNav = n2;
+    this.cancelCombat(), n2 || this.takeOver(), this.autoNav = n2;
     let a2 = ic(this.map, e5, t2);
     if (!a2) {
       this.stop(), B.hint = I(`ui.hint.noReach`);
@@ -1632,10 +1700,10 @@ var ac = 0.14, oc = 0.85, sc = class {
     B.target = { id: e5, kind: `monster` }, U(`target`, { id: e5 }), this.pickAt = performance.now(), L.auto && (this.takeOver(), this.stop());
   }
   attack(e5) {
-    this.selectTarget(e5), !L.auto && (this.takeOver(), this.goal = { kind: `attack`, id: e5 }, this.repathAt = 0);
+    this.selectTarget(e5), (!L.auto || this.autoOffPending) && (this.takeOver(), this.goal = { kind: `attack`, id: e5 }, this.repathAt = 0);
   }
   talk(e5, t2 = false) {
-    t2 ? this.manual() : this.takeOver(), this.autoNav = t2, this.goal = { kind: `npc`, id: e5 }, this.repathAt = 0;
+    this.cancelCombat(), t2 || this.takeOver(), this.autoNav = t2, this.goal = { kind: `npc`, id: e5 }, this.repathAt = 0;
   }
   autoNav = false;
   get pathing() {
@@ -1698,17 +1766,30 @@ var ac = 0.14, oc = 0.85, sc = class {
     this.path = n2 ? n2.length ? this.stuck ? n2 : fe(this.map, this.pos.x, this.pos.y, n2) : [[e5, t2]] : [], this.stuck = false, n2 && this.path.length && this.path[this.path.length - 1] && [e5, t2].every(Number.isFinite) && !this.isBlockedAt(e5, t2) && (this.path[this.path.length - 1] = [e5, t2]);
   }
   isBlockedAt(e5, t2) {
-    let [n2, r2] = Ce(this.map, e5, t2, 0, 0);
-    return n2 !== e5 || r2 !== t2;
+    return terrainBodyBlocked(this.map, e5, t2, PLAYER_BODY_RADIUS);
+  }
+  moveBy(dx, dy) {
+    // Short terrain steps also prevent crossing a wall after a long frame.
+    let steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.2));
+    for (let step = 0; step < steps; step++) {
+      let [x, y] = Ce(this.map, this.pos.x, this.pos.y, dx / steps, dy / steps, PLAYER_BODY_RADIUS);
+      let next = this.q.resolveMove?.(this.pos, { x, y }) ?? { x, y };
+      if (Math.hypot(next.x - this.pos.x, next.y - this.pos.y) < 1e-8) break;
+      this.pos.x = next.x, this.pos.y = next.y;
+    }
   }
   update(e5, t2) {
-    if (L.auto && !this.wasAuto && (this.pathing ? this.manual() : this.stop()), this.wasAuto = !!L.auto, L.auto) {
+    e5 = Math.max(0, Math.min(0.24, e5));
+    let manualInput = !!(this.keys.size || this.stickOn);
+    manualInput && !this.manualInput && this.cancelCombat(), this.manualInput = manualInput;
+    !L.auto && (this.autoOffPending = false);
+    if (L.auto && !this.wasAuto && !this.autoOffPending && (this.pathing ? this.manual() : this.stop()), this.wasAuto = !!L.auto, L.auto) {
       let e6 = this.goal?.kind === `point` || this.goal?.kind === `npc`, t3 = !!(this.keys.size || this.stickOn || e6), n3 = this.q.serverPos();
       if (!t3) {
-        this.steering ? (this.steering = false, this.flush(true)) : n3 && (this.pos = { ...n3 }, this.sent = { ...n3 }), this.moving = false, this.hint();
+        this.steering || this.prediction.steps.length ? (this.steering = false, this.flush(true, t2)) : !this.awaitingMove && n3 && (this.pos = { ...n3 }, this.sent = { ...n3 }), this.moving = false, this.hint();
         return;
       }
-      n3 && (this.steering && t3 - this.lastSend > 250 || !this.steering && !this.pathing) && (this.pos = { ...n3 }, this.sent = { ...n3 }), this.steering = true;
+      n3 && !this.awaitingMove && !this.steering && !this.pathing && (this.pos = { ...n3 }, this.sent = { ...n3 }), this.steering = true;
     } else this.steering = false;
     let n2 = L.hp !== void 0 && L.hp <= 0, r2 = this.pos.x, i2 = this.pos.y;
     if (!n2 && !this.blocked()) {
@@ -1718,16 +1799,17 @@ var ac = 0.14, oc = 0.85, sc = class {
         t3 && (n3 += t3[0], r3 += t3[1]);
       }
       if (!n3 && !r3 && this.stickOn && (n3 = this.stick.x, r3 = this.stick.y, i3 = Math.min(1, Math.hypot(n3, r3) / oc)), n3 || r3) {
-        this.path = [], this.goal?.kind !== `attack` && (this.goal = null), this.takeOver();
+        this.path = [], this.goal = null, this.takeOver();
         let t3 = Math.hypot(n3, r3), a3 = this.speed * e5 * i3;
-        [this.pos.x, this.pos.y] = Ce(this.map, this.pos.x, this.pos.y, n3 / t3 * a3, r3 / t3 * a3);
-      } else this.reach = 1 / 0, this.pursue(t2), this.follow(Math.min(this.speed * e5, this.reach));
+        this.moveBy(n3 / t3 * a3, r3 / t3 * a3);
+      } else this.reach = 1 / 0, this.pursue(t2), this.follow(Math.min(this.speed * e5, this.reach), t2);
     }
     let a2 = cn(this.mapId);
     if (a2) {
       let e6 = vt(a2, this.pos);
       e6 !== this.pos && (this.pos = { ...e6 });
     }
+    this.prediction.track(this.pos.x - r2, this.pos.y - i2, e5);
     this.moving = Math.hypot(this.pos.x - r2, this.pos.y - i2) > 5e-4, t2 - this.lastSend >= rc && this.flush(false, t2), this.checkPortal(t2), this.hint();
   }
   pursue(e5) {
@@ -1764,7 +1846,7 @@ var ac = 0.14, oc = 0.85, sc = class {
     }
   }
   reach = 1 / 0;
-  follow(e5) {
+  follow(e5, now = performance.now()) {
     for (; e5 > 0 && this.path.length; ) {
       let t2 = this.path[0];
       if (!t2) {
@@ -1772,19 +1854,31 @@ var ac = 0.14, oc = 0.85, sc = class {
         break;
       }
       let [n2, r2] = t2, i2 = n2 - this.pos.x, a2 = r2 - this.pos.y, o2 = Math.hypot(i2, a2);
-      if (o2 <= e5) this.pos.x = n2, this.pos.y = r2, this.path.shift(), e5 -= o2;
-      else {
-        let [t3, n3] = Ce(this.map, this.pos.x, this.pos.y, i2 / o2 * e5, a2 / o2 * e5);
-        if (t3 === this.pos.x && n3 === this.pos.y) {
-          this.path = [], this.stuck = true, this.repathAt = 0;
-          break;
-        }
-        this.pos.x = t3, this.pos.y = n3, e5 = 0;
+      if (o2 < 1e-8) {
+        this.path.shift();
+        continue;
       }
+      let distance = Math.min(o2, e5), targetX = this.pos.x + i2 / o2 * distance, targetY = this.pos.y + a2 / o2 * distance;
+      this.moveBy(i2 / o2 * distance, a2 / o2 * distance);
+      if (Math.hypot(this.pos.x - targetX, this.pos.y - targetY) > 1e-5) {
+        this.path = [], this.stuck = true, this.repathAt = now + 200;
+        break;
+      }
+      e5 -= distance;
+      o2 <= distance + 1e-8 && this.path.shift();
     }
   }
   flush(e5, t2 = performance.now()) {
-    !e5 && Math.hypot(this.pos.x - this.sent.x, this.pos.y - this.sent.y) < 0.01 || (this.lastSend = t2, this.sent = { ...this.pos }, U(`pos`, { x: +this.pos.x.toFixed(3), y: +this.pos.y.toFixed(3), e: this.epoch }));
+    // Coalesce tiny steps while moving, but commit the final unsent step at
+    // rest. Otherwise prediction can wait forever after the last waypoint.
+    if (!e5 && Math.hypot(this.pos.x - this.sent.x, this.pos.y - this.sent.y) < 0.01
+      && (this.moving || !this.prediction.steps.length)) return true;
+    this.lastSend = t2;
+    let sequence = this.prediction.sequence + 1;
+    if (U(`pos`, { x: +this.pos.x.toFixed(3), y: +this.pos.y.toFixed(3), e: this.epoch, s: sequence }, e5 ? { reliable: true } : void 0) === false) return false;
+    this.prediction.sent(sequence, this.pos.x, this.pos.y);
+    this.sent = { ...this.pos };
+    return true;
   }
   checkPortal(e5) {
     let t2 = De[this.mapId], n2 = t2 ? ot(t2, this.sect) : [], r2 = n2.findIndex((e6) => Ae(this.pos.x, this.pos.y, e6)), i2 = n2[r2], a2 = i2?.to === Ne;
@@ -1935,6 +2029,8 @@ var zc = 420, Bc = class extends q.Scene {
   mates = /* @__PURE__ */ new Set();
   selfId = ``;
   patchAt = 0;
+  bodyIndex = new ActorBodyIndex();
+  bodyIndexAt = -1 / 0;
   actorSync = { patch: -1, at: -1 / 0, near: 0, locale: ``, names: true, lite: false, target: void 0, focus: void 0, war: null, siege: null };
   onActorArt = (e5) => {
     (_c.test(e5) || e5.startsWith(`phap/`) || e5.startsWith(`vfx/thSword`) || vc.has(e5)) && (this.actorSync.at = -1 / 0);
@@ -1957,11 +2053,13 @@ var zc = 420, Bc = class extends q.Scene {
   }
   init(e5) {
     this.mapId = e5.mapId, this.def = oe(De, this.mapId, `bản đồ`), this.lay = we(this.mapId), this.views = /* @__PURE__ */ new Map(), this.npcs = /* @__PURE__ */ new Map(), this.zones = new _a(this), this.vucPress = new va(this), this.autoHead = new Ca(this), this.chatHeads = new Pa(this), this.drops = new Va(this), this.followers = /* @__PURE__ */ new Map(), this.lunges = /* @__PURE__ */ new Map();
+    this.bodyIndex = new ActorBodyIndex(), this.bodyIndexAt = -1 / 0;
   }
   preload() {
+    startupDiagnostics.mark("world-requested");
     R.loadPct = 0, performance.mark(`map:preload`), this.load.on(`progress`, (e6) => {
       R.loadPct = e6 * Fc;
-    }), this.load.once(q.Loader.Events.COMPLETE, () => performance.mark(`map:loaded`)), wr(this), this.load.on(q.Loader.Events.FILE_LOAD_ERROR, (e6) => {
+    }), this.load.once(q.Loader.Events.COMPLETE, () => { performance.mark(`map:loaded`); startupDiagnostics.mark("world-assets-ready"); }), wr(this), this.load.on(q.Loader.Events.FILE_LOAD_ERROR, (e6) => {
       this.failed.has(e6.key) || console.error(`[tranh] tải hỏng ${e6.key} ← ${String(e6.url)}`), this.failed.add(e6.key), this.onActorArt(e6.key);
     });
     let e5 = L.sect ?? `thaiHu`, t2 = or.room?.state, n2 = this.selfKeys(), r2 = new Set(n2.filter((e6) => !kc.test(e6))), i2 = br(this), a2 = (e6) => Rr(e6);
@@ -2016,8 +2114,8 @@ var zc = 420, Bc = class extends q.Scene {
       let e6 = this.state();
       e6?.players.forEach((e7, t3) => {
         let n3 = this.views.get(t3);
-        n3 && !n3.local && (!n3.motionAt || performance.now() - n3.motionAt >= 250) && n3.push(e7.x, e7.y, this.patchAt);
-      }), e6?.monsters?.forEach((e7, t3) => this.views.get(t3)?.push(e7.x, e7.y, this.patchAt));
+        this.pushActorSample(n3, e7, this.patchAt, performance.now());
+      }), e6?.monsters?.forEach((e7, t3) => this.pushActorSample(this.views.get(t3), e7, this.patchAt, performance.now()));
     }, r2 = this.room;
     const offMotion = r2?.onMessage(`motion`, (batch) => {
       const now = performance.now();
@@ -2028,6 +2126,10 @@ var zc = 420, Bc = class extends q.Scene {
         v2.motionAt = now;
         v2.push(p2.x, p2.y, now);
       }
+    });
+    const offMoveAck = r2?.onMessage(`moveAck`, (packet) => this.acknowledgeActor(packet));
+    const offAutoState = r2?.onMessage(`me`, (packet) => {
+      packet?.auto === false && this.ctrl && (this.ctrl.autoOffPending = false);
     });
     r2?.onStateChange(n2), this.load.on(q.Loader.Events.FILE_COMPLETE, this.onActorArt), Lt.scene = this, this.time.addEvent({ delay: 5e3, loop: true, callback: () => Sr(this, Br()) }), this.time.addEvent({ delay: Ot ? 5e3 : 15e3, loop: true, callback: () => {
       this.sweepActors(Wr()), this.sweepLazy();
@@ -2065,7 +2167,7 @@ var zc = 420, Bc = class extends q.Scene {
     }, serverPos: () => {
       let e6 = this.state()?.players.get(this.selfId);
       return e6 ? { x: e6.x, y: e6.y } : null;
-    }, npcPos: (e6) => this.def.npcs.find((t3) => t3.id === e6) ?? null, npcDown: (e6) => !!this.npcs.get(e6)?.dead }), queueMicrotask(ar), mr.fx = (e6) => {
+    }, moveAck: () => this.room?.capabilities?.moveAck === true, npcPos: (e6) => this.def.npcs.find((t3) => t3.id === e6) ?? null, npcDown: (e6) => !!this.npcs.get(e6)?.dead, resolveMove: (from, to) => this.resolveBodyMove(from, to) }), queueMicrotask(ar), mr.fx = (e6) => {
       e6.some((e7) => e7.k === `hit` && e7.to === this.selfId && !e7.dot || (e7.k === `atk` || e7.k === `cast`) && e7.from === this.selfId) && (z.combatAt = Date.now());
       for (let t3 of e6) t3.k === `tele` && this.noteTele(t3), t3.k === `hit` && t3.from === this.selfId && t3.to && this.hitAt.set(t3.to, performance.now()), t3.k === `pet` ? this.lunge(t3.from, t3.to, !!t3.ally) : t3.k === `puppet` ? this.puppetLunge(t3.from, t3.to, t3.i) : t3.k === `puppetUp` || t3.k === `puppetBreak` ? this.puppetPop(t3) : t3.k === `hit` && t3.to && t3.to === B.target?.id && !t3.dot ? (z.hitId = t3.to, z.hitAt = performance.now()) : t3.k === `hurt` && t3.id === B.target?.id ? (z.hitId = t3.id, z.hitAt = performance.now()) : L.auto && (t3.k === `atk` || t3.k === `cast`) && t3.from === this.selfId && t3.to && t3.to !== this.selfId && B.target?.id !== t3.to && this.views.has(t3.to) && B.target?.kind !== `player` && performance.now() - this.ctrl.pickAt > Pc && (B.target = { id: t3.to, kind: `monster` });
       this.fx.play(e6, this.selfId);
@@ -2082,9 +2184,7 @@ var zc = 420, Bc = class extends q.Scene {
       };
       a3();
     }, mr.correct = (e6) => {
-      this.ctrl.correct(e6);
-      let t3 = this.views.get(this.selfId);
-      e6.k && e6.k !== `blink` ? t3?.glide(e6.x, e6.y) : t3?.snap(e6.x, e6.y);
+      this.correctActor(e6);
     }, this.input.on(`pointerdown`, (e6) => this.click(e6)), this.input.on(`pointermove`, (e6) => {
       this.play?.busy && this.play.move(e6.worldX / 32, e6.worldY / 32, e6.isDown);
       let t3 = _r.edit;
@@ -2102,14 +2202,14 @@ var zc = 420, Bc = class extends q.Scene {
       for (let t4 of new Set(this.def.home ? ke.flatMap((e7) => this.kitKeys(this.themedDef(e7.id))) : this.kitKeys(this.def))) !e6.has(t4) && this.textures.exists(t4) && this.textures.remove(t4);
       let t3 = /* @__PURE__ */ new Set([...this.selfKeys(), ...li(this.game, this), ...Ir(this, this)]);
       for (let e7 of Object.keys(this.textures.list)) (_c.test(e7) || yc.test(e7)) && !t3.has(e7) && this.textures.remove(e7);
-      Sr(this, 0, 0, this), o.fn === a2 && (o.fn = null), this.fx.destroy(), this.ctrl.destroy(), r2?.onStateChange.remove(n2), offMotion?.(), this.load.off(q.Loader.Events.FILE_COMPLETE, this.onActorArt), this.scale.off(`resize`, this.onResize), this.game.renderer.off(q.Renderer.Events.RESTORE_WEBGL, this.onRestore), this.post = null, this.postRequested = false, hr(), M.intensity(0), Lt.scene === this && (Lt.scene = null);
+      Sr(this, 0, 0, this), o.fn === a2 && (o.fn = null), this.fx.destroy(), this.ctrl.destroy(), r2?.onStateChange.remove(n2), offMotion?.(), offMoveAck?.(), offAutoState?.(), this.load.off(q.Loader.Events.FILE_COMPLETE, this.onActorArt), this.scale.off(`resize`, this.onResize), this.game.renderer.off(q.Renderer.Events.RESTORE_WEBGL, this.onRestore), this.post = null, this.postRequested = false, hr(), M.intensity(0), Lt.scene === this && (Lt.scene = null);
     };
     this.events.once(q.Scenes.Events.SHUTDOWN, c2), this.events.once(q.Scenes.Events.DESTROY, c2), this.game.events.once(q.Core.Events.POST_RENDER, () => {
       if (Lt.scene !== this) return;
       let e6 = [`hud`, `hudTop`].map((e7) => this.game.scene.getScene(e7)?.ready);
       Promise.all(e6).then(() => {
         Lt.scene === this && this.sys.isActive() && this.game.events.once(q.Core.Events.POST_RENDER, () => {
-          Lt.scene === this && (R.worldReady = true, this.shownAt = performance.now(), performance.mark(`map:ready`), xt(), this.def.duel && U(`arenaReady`, {}));
+          Lt.scene === this && (R.worldReady = true, this.shownAt = performance.now(), performance.mark(`map:ready`), startupDiagnostics.mark("first-playable"), xt(), this.def.duel && U(`arenaReady`, {}));
         });
       });
     }), this.time.delayedCall(1500, () => M.warm());
@@ -2160,7 +2260,9 @@ var zc = 420, Bc = class extends q.Scene {
   }
   camK = 0;
   targetZoom() {
-    let e5 = this.scale.width / Ur, t2 = Nt.max, n2 = jt.touch ? 0.118 * Math.min(e5, t2) ** 0.35 : e5 >= 1100 ? 2 : e5 >= 700 ? 1.5 : 1.25, r2 = Math.max(e5 / (this.def.w * 32), t2 / (this.def.h * 32), e5 / ((ie.x - 6) * 2 * 32), t2 / ((ie.y - 6) * 2 * 32));
+    // Use the short edge so rotating a phone keeps actors at a readable size;
+    // the saved camera/UI multipliers and map bounds still control the result.
+    let e5 = this.scale.width / Ur, t2 = Nt.max, n2 = jt.touch ? Math.max(1.3, Math.min(1.6, 0.16 * Math.min(e5, t2) ** 0.35)) : e5 >= 1100 ? 2 : e5 >= 700 ? 1.5 : 1.25, r2 = Math.max(e5 / (this.def.w * 32), t2 / (this.def.h * 32), e5 / ((ie.x - 6) * 2 * 32), t2 / ((ie.y - 6) * 2 * 32));
     return Math.max(n2 * Kt() * N.camZoom, r2) * Ur;
   }
   fitCamera() {
@@ -2412,6 +2514,15 @@ ${o2 > 0 ? I(a2.event ? `ui.boss.upSoon` : `ui.boss.respawnIn`, { time: Cn(o2 / 
     this.buildAir(this.themedDef());
     let e5 = this.children.list.at(-1);
     this.airFx = e5 instanceof q.GameObjects.Particles.ParticleEmitter ? e5 : null;
+    this.worldAmbience?.destroy();
+    this.worldAmbience = new WorldAmbience(this, {
+      layout: rt(this.mapId),
+      definition: this.themedDef(),
+      kit: Eo(this.themedDef()),
+      props: this.groundObjs,
+      tileKinds: A,
+      settings: () => ({ calm: N.calm, lite: mi.lite || !!N.slow || N.fps === `30` }),
+    });
   }
   buildAir(e5) {
     let t2 = e5.ambient;
@@ -2737,7 +2848,7 @@ ${o2 > 0 ? I(a2.event ? `ui.boss.upSoon` : `ui.boss.respawnIn`, { time: Cn(o2 / 
       if (!a3) {
         if (!this.need(f2 || Dr(e6.kind))) return;
         let n3 = this.mobLevel(o3);
-        a3 = new oi(this, { id: t3, kind: `monster`, texture: f2 || Dr(e6.kind), frames: false, name: o3 ? V.monster(o3.id) : e6.kind, scale: o3?.scale ?? 1, gait: Xr(o3), shrink: di(o3), glow: o3?.rare ? 16773800 : u2 ? 16763194 : o3?.champ ? 8045823 : void 0, boss: !!o3?.boss || o3?.siege === `gate` || o3?.siege === `pillar` || !!o3?.cart || !!o3?.ward || !!s3 || e6.kind === `warTuongChinh` || e6.kind === `warTuongTa`, sub: o3?.boss ? V.bossTitle(o3.id) : o3?.rare ? I(`ui.fx.rareSub`, { level: Vn(n3) }) : u2 ? I(`ui.fx.eliteSub`, { level: Vn(n3) }) : Vn(n3), nameColor: l2 ? l2 === `ally` ? `#8ec8ff` : `#ff8a8a` : o3?.boss ? `#ff7a5a` : o3?.rare ? `#fff2a8` : o3?.elite ? `#ffd23a` : o3?.champ ? `#8fd0ff` : ci(r2, n3), x: e6.x, y: e6.y }), o3?.boss && ni(this, a3), this.views.set(t3, a3);
+        a3 = new oi(this, { id: t3, kind: `monster`, monster: o3, texture: f2 || Dr(e6.kind), frames: false, name: o3 ? V.monster(o3.id) : e6.kind, scale: o3?.scale ?? 1, gait: Xr(o3), shrink: di(o3), glow: o3?.rare ? 16773800 : u2 ? 16763194 : o3?.champ ? 8045823 : void 0, boss: !!o3?.boss || o3?.siege === `gate` || o3?.siege === `pillar` || !!o3?.cart || !!o3?.ward || !!s3 || e6.kind === `warTuongChinh` || e6.kind === `warTuongTa`, sub: o3?.boss ? V.bossTitle(o3.id) : o3?.rare ? I(`ui.fx.rareSub`, { level: Vn(n3) }) : u2 ? I(`ui.fx.eliteSub`, { level: Vn(n3) }) : Vn(n3), nameColor: l2 ? l2 === `ally` ? `#8ec8ff` : `#ff8a8a` : o3?.boss ? `#ff7a5a` : o3?.rare ? `#fff2a8` : o3?.elite ? `#ffd23a` : o3?.champ ? `#8fd0ff` : ci(r2, n3), x: e6.x, y: e6.y }), o3?.boss && ni(this, a3), this.views.set(t3, a3);
       }
       let p2 = a3.labelLocale !== n2, m2 = this.mobLevel(o3);
       if (p2 || a3.labelLevel !== m2) {
@@ -2772,22 +2883,68 @@ ${o2 > 0 ? I(a2.event ? `ui.boss.upSoon` : `ui.boss.respawnIn`, { time: Cn(o2 / 
       n3 && (this.cartGone({ ...n3, x: t3.x, y: t3.y, h: t3.bodyH, sx: t3.spr.scaleX, flip: t3.spr.flipX, tex: t3.spr.texture.key }), this.carts.delete(e6)), t3.destroy(), this.views.delete(e6);
     }
   }
+  resolveBodyMove(from, to) {
+    if (this.bodyIndexAt !== this.patchAt) {
+      let bodies = [], state = this.state();
+      state?.players?.forEach((player, id) => {
+        id !== this.selfId && player.hp > 0 && player.action !== `dead` && bodies.push({ id, x: player.x, y: player.y, radius: PLAYER_BODY_RADIUS });
+      });
+      state?.monsters?.forEach((monster, id) => {
+        monster.hp > 0 && bodies.push({ id, x: monster.x, y: monster.y, radius: actorBodyRadius(!!j[monster.kind]?.boss) });
+      });
+      this.bodyIndex.rebuild(bodies), this.bodyIndexAt = this.patchAt;
+    }
+    return resolveActorMovement({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, radius: PLAYER_BODY_RADIUS,
+      bodies: this.bodyIndex.nearby(from.x, from.y, to.x, to.y, PLAYER_BODY_RADIUS, this.selfId),
+      canOccupy: (x, y) => !terrainBodyBlocked(this.ctrl.map, x, y, PLAYER_BODY_RADIUS) });
+  }
+  correctActor(packet) {
+    if (!this.ctrl.correct(packet)) return;
+    let player = this.state()?.players.get(this.selfId);
+    if (player) player.x = packet.x, player.y = packet.y;
+    let view = this.views.get(this.selfId);
+    if (!view) return;
+    let position = this.ctrl.pos, distance = Math.hypot(view.x / 32 - position.x, view.y / 32 - position.y);
+    packet.teleport === true || packet.k === `blink` || packet.k === `teleport` || distance > 4 ? view.snap(position.x, position.y) : view.glide(position.x, position.y);
+  }
+  acknowledgeActor(packet) {
+    if (!this.ctrl) return;
+    let previous = { ...this.ctrl.pos };
+    if (!this.ctrl.acknowledge(packet)) return;
+    // This position is committed by the server. It also prevents auto combat
+    // handing control back to the room's older, tick-batched position sample.
+    let player = this.state()?.players.get(this.selfId);
+    if (player) player.x = packet.x, player.y = packet.y;
+    let view = this.views.get(this.selfId), position = this.ctrl.pos;
+    if (view && Math.hypot(position.x - previous.x, position.y - previous.y) > 0.001) {
+      Math.hypot(position.x - previous.x, position.y - previous.y) > 4 ? view.snap(position.x, position.y) : view.glide(position.x, position.y);
+    }
+  }
+  pushActorSample(view, actor, at, now) {
+    if (!view || view.local || view.sampleAt === at || view.motionAt && now - view.motionAt < 250) return;
+    view.sampleAt = at, view.push(actor.x, actor.y, at);
+  }
   stepActor(e5, t2, n2, r2) {
     if (e5.kind === `player`) {
       let i3 = t2.players.get(e5.id);
       if (!i3) return;
       if (e5.labelVisible !== r2 && e5.setLabelVisible(r2), e5.id === this.selfId) {
-        let t3 = !L.auto || this.ctrl.steering;
-        e5.local && !t3 && e5.snap(e5.x / 32, e5.y / 32), e5.local = t3, e5.self = true, t3 ? (e5.x = this.ctrl.pos.x * 32, e5.y = this.ctrl.pos.y * 32, this.ctrl.moving && (e5.moving = true)) : e5.push(i3.x, i3.y, this.patchAt || n2);
+        let t3 = !L.auto || this.ctrl.steering || this.ctrl.awaitingMove;
+        if (e5.local !== t3) {
+          let target = t3 ? this.ctrl.pos : i3;
+          Math.hypot(e5.x / 32 - target.x, e5.y / 32 - target.y) > 4 ? e5.snap(target.x, target.y) : e5.glide(target.x, target.y);
+          e5.sampleAt = void 0;
+        }
+        e5.local = t3, e5.self = true, t3 ? (e5.x = this.ctrl.pos.x * 32, e5.y = this.ctrl.pos.y * 32, this.ctrl.moving && (e5.moving = true)) : this.pushActorSample(e5, i3, this.patchAt || n2, n2);
         let r3 = B.target ? this.views.get(B.target.id) : void 0, a2 = !!r3 && !r3.dead && Math.hypot(r3.x - e5.x, r3.y - e5.y) < 192;
         e5.engaged = !!(L.auto || this.ctrl.fighting) && a2, a2 && !e5.moving && n2 >= e5.attackUntil && n2 >= e5.castUntil && e5.faceTowards(r3.x / 32, r3.y / 32);
-      } else e5.push(i3.x, i3.y, this.patchAt || n2);
+      } else this.pushActorSample(e5, i3, this.patchAt || n2, n2);
       (i3.action === Qe.CAST || i3.action === Qe.MEDITATE || i3.action === Qe.BREAKTHROUGH || i3.action === Qe.TRIBULATION) && (e5.castUntil = n2 + 100), this.effectsOn(e5, i3, i3.action, n2);
       return;
     }
     let i2 = t2.monsters?.get(e5.id);
     if (i2) {
-      if (e5.push(i2.x, i2.y, this.patchAt || n2), i2.hp > 0 && e5.c.visible) {
+      if (this.pushActorSample(e5, i2, this.patchAt || n2, n2), i2.hp > 0 && e5.c.visible) {
         let t3 = j[i2.kind];
         (t3?.elite || t3?.warSide && $e[i2.kind][0] !== `binh` || t3?.rare || t3?.champ) && this.drawEliteRing(e5, n2, !!t3?.rare, !!t3?.champ);
       }
@@ -4032,10 +4189,13 @@ function dl(e5) {
         if (i.on) return n2 < 1500 ? 30 : 2;
         if (N.fps === `native`) return 0;
         let r2 = t2 - Ei(p2);
-        return N.fps === `30` ? Si(r2) : N.fps === `auto` ? xi({ narrow: jt.narrow, viewing: e6, auto: !!L.auto, moving: !!Lt.scene?.ctrl?.moving, idle: n2, hot: t2 < x2, uiPressAge: r2 }) : 60;
+        let scene = Lt.scene, self = scene?.views.get(scene.selfId);
+        return N.fps === `30` ? Si(r2) : N.fps === `auto` ? xi({ narrow: jt.narrow, viewing: e6, auto: !!L.auto, moving: !!(scene?.ctrl?.moving || self?.moving), combat: !!scene?.ctrl?.fighting || Date.now() - z.combatAt < 3e3, idle: n2, hot: t2 < x2, uiPressAge: r2 }) : 60;
       }, ee2 = p2.loop.start.bind(p2.loop);
       p2.loop.start = (e7) => ee2(Di(e7, w2, () => Rt.n++));
-      let te2 = Rt.n, T2 = performance.now(), E2 = new Bt(), ne2 = () => E2.pause();
+      let te2 = Rt.n, T2 = performance.now(), E2 = new Bt(), ne2 = () => {
+        E2.pause(), te2 = Rt.n, T2 = performance.now(), b2 = 0, C2 = 0, S2 = 0;
+      };
       document.addEventListener(`visibilitychange`, ne2);
       let re2 = null, D2 = false, O2 = () => {
         document.visibilityState === `visible` && (!re2 || re2.released) && navigator.wakeLock?.request(`screen`).then((e7) => {
@@ -4045,6 +4205,9 @@ function dl(e5) {
       };
       O2(), document.addEventListener(`visibilitychange`, O2);
       let k2 = setInterval(() => {
+        // Browser background throttling is not evidence that this device is
+        // too slow. Sample only foreground frames; visibility resets baselines.
+        if (document.visibilityState !== `visible`) return;
         let e7 = performance.now(), t2 = p2.renderer?.drawingContextPool;
         t2 && t2.maxPoolSize !== 16 && (t2.setMaxPoolSize(16), t2.prune());
         let n2 = t2 ? t2.agePool.filter((e8) => Date.now() - e8.lastUsed > 1e4).length : 0;

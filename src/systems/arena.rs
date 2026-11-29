@@ -48,61 +48,6 @@ pub(crate) fn valid_instance(ch: &Value, instance: &str) -> bool {
         && ch["arena"]["_battle"]["id"].as_str() == Some(instance)
 }
 
-/// The sect tournament shares the same live skill/effect duel engine. Its
-/// progress/rewards are separate from arena Elo and purchased fight budgets.
-pub(crate) fn start_tournament(
-    state: &AppState,
-    db: &mut PersistentDb,
-    aid: u64,
-    opponent: &Value,
-    now: i64,
-) -> anyhow::Result<Value> {
-    let ch = db
-        .characters
-        .get_mut(&aid)
-        .ok_or_else(|| anyhow::anyhow!("Không tìm thấy nhân vật."))?;
-    anyhow::ensure!(
-        !ch["arena"]["_battle"].is_object(),
-        "Hãy hoàn tất trận đấu hiện tại."
-    );
-    anyhow::ensure!(
-        ch["hp"].as_i64().unwrap_or(1) > 0 && ch["instance"].as_str().is_none_or(str::is_empty),
-        "Hãy rời hoạt động hiện tại trước khi thi đấu."
-    );
-    normalize(ch, now);
-    let a = fighter(state, ch);
-    let mut b = fighter(state, opponent);
-    b["bot"] = json!(true);
-    let mut back = json!({});
-    for key in [
-        "map",
-        "instance",
-        "line",
-        "x",
-        "y",
-        "hp",
-        "mp",
-        "effects",
-        "cooldowns",
-        "lastCombatAt",
-    ] {
-        back[key] = ch[key].clone();
-    }
-    let id = format!("a{aid}-{}", uuid::Uuid::new_v4().simple());
-    ch["arena"]["_battle"] = json!({"id":id,"mode":"thiDau","a":a,"b":b,"createdAt":now,"startsAt":0,"back":back,"done":false,"seed":rand::random::<u32>()});
-    ch["map"] = json!(MAP);
-    ch["instance"] = json!(id);
-    ch["line"] = json!(1);
-    ch["x"] = json!(8.5);
-    ch["y"] = json!(11.5);
-    ch["hp"] = a["stats"]["maxHp"].clone();
-    ch["mp"] = a["stats"]["maxMp"].clone();
-    ch["effects"] = json!([]);
-    ch["cooldowns"] = json!({});
-    ch["lastCombatAt"] = json!(0);
-    Ok(json!({"me":ch,"travel":{"map":MAP,"instance":id,"line":1}}))
-}
-
 /// Called by the PvP path before looking in the persistent character table.
 /// account_id=0 is an ephemeral opponent and is never inserted into that table.
 pub(crate) fn fighter_character(room: &MapRoom, sid: &str) -> Option<Value> {
@@ -178,21 +123,28 @@ pub(crate) fn checkpoint_in_db(db: &mut PersistentDb, room: &MapRoom, now: i64) 
 
 /// Preserve the live encounter across a socket reconnect and process restart.
 pub async fn checkpoint(state: &Arc<AppState>, room_arc: &Arc<RwLock<MapRoom>>, now: i64) {
+    if let Err(error) = checkpoint_checked(state, room_arc, now).await {
+        tracing::error!(%error, "Could not commit arena checkpoint");
+    }
+}
+
+pub(crate) async fn checkpoint_checked(
+    state: &Arc<AppState>,
+    room_arc: &Arc<RwLock<MapRoom>>,
+    now: i64,
+) -> anyhow::Result<()> {
     // Keep the room locked through the commit so a delayed checkpoint cannot
     // overwrite a newer attack or effect tick that already committed.
     let room = room_arc.read().await;
     if room.arena.as_ref().is_none_or(|b| b.settled) {
-        return;
+        return Ok(());
     }
-    if let Err(error) = state
+    state
         .mutate_persisted(|db| {
             checkpoint_in_db(db, &room, now);
             Ok(())
         })
         .await
-    {
-        tracing::error!(%error, "Could not commit arena checkpoint");
-    }
 }
 
 fn restore_live(state: &AppState, p: &mut crate::state::PlayerRoomEntity, live: &Value, now: i64) {

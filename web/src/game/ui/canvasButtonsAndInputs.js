@@ -17,6 +17,7 @@ import { I as ie, m as I } from "./layout.js";
 import { M as L, N as ae, S as R, _ as z, n as oe, r as se, s as ce, t as le, u as ue, v as de } from "./pop.js";
 import { a as B, r as V, t as fe } from "./scroll.js";
 import { f as pe, m as me, t as he } from "./portrait.js";
+import { touchFont, touchUnits } from "./touchUiMetrics.js";
 var H = e(p(), 1), ge = /* @__PURE__ */ new Map(), _e = new Intl.Segmenter(void 0, { granularity: `word` }), ve = new Intl.Segmenter(void 0, { granularity: `grapheme` }), U = null;
 function W(e2) {
   let t2 = ge.get(e2);
@@ -362,7 +363,7 @@ var ze = { default: { top: `#ffffff`, mid: y.sky200, bot: y.sky300, edge: y.sky7
 function Z(e2, t2, n2 = true) {
   if (!o.touch) return { xs: 24, sm: 27, md: 32, lg: 42 }[t2];
   let [r2, i2] = { xs: [24, 32], sm: [26, 36], md: [29, 40], lg: [33, 44] }[t2];
-  return Math.max(q(e2, r2, i2), n2 ? qe(e2, t2) : 0);
+  return touchUnits(e2, t2 === `lg` ? 48 : 44, P(), Math.max(q(e2, r2, i2), n2 ? qe(e2, t2) : 0));
 }
 var Je = (e2, t2) => {
   let n2 = Z(e2, `lg`), r2 = Math.round(n2 * 1.8), i2 = [Z(e2, `xs`), Z(e2, `sm`), Z(e2, `md`), n2, Math.round(n2 * 1.2), r2].reduce((e3, n3) => Math.abs(n3 - t2) < Math.abs(e3 - t2) ? n3 : e3);
@@ -374,7 +375,9 @@ var Je = (e2, t2) => {
 };
 function Ze(e2, t2) {
   let n2 = Z(e2, `lg`), r2 = t2 / n2;
-  return { px: t2 * (r2 <= 0.8 ? 0.48 : r2 <= 1 ? 0.48 - (r2 - 0.8) * 0.25 : r2 < 1.75 ? 0.43 - (r2 - 1) * 0.04 / 0.75 : 0.39), icon: Math.round(t2 * 0.64), gap: Math.max(4, Math.round(t2 * 0.14)), pill: t2 >= n2 * 1.15 };
+  let px = t2 * (r2 <= 0.8 ? 0.48 : r2 <= 1 ? 0.48 - (r2 - 0.8) * 0.25 : r2 < 1.75 ? 0.43 - (r2 - 1) * 0.04 / 0.75 : 0.39);
+  if (o.touch) px = Math.min(t2 * 0.36, touchFont(14, P(), px * e2.k) / e2.k);
+  return { px, icon: Math.round(t2 * 0.64), gap: Math.max(4, Math.round(t2 * 0.14)), pill: t2 >= n2 * 1.15 };
 }
 var Q = class extends k {
   get variant() {
@@ -403,7 +406,7 @@ var Q = class extends k {
   rawH;
   pillShape = false;
   constructor(e2, t2, n2, r2) {
-    let i2 = n2.size === `lg` && o.narrow ? `md` : n2.size ?? o.ctl;
+    let i2 = n2.size === `lg` && o.narrow && !o.touch ? `md` : n2.size ?? o.ctl;
     super(e2, { dir: `row`, align: `center`, justify: `center`, gap: 6, ...t2 }), this.o = { variant: `default`, ...n2, size: i2 }, this.face = this.add(new E(e2, { abs: { x: 0, y: 0 } }, ``, null));
     let a2 = I(e2, n2.iconSize ?? We[i2]);
     n2.variant === `seal` && (this.xMark = this.add(new R(e2, { w: a2, h: a2, abs: { x: 0, y: 0 } }, (e3, t3, n3, r3) => {
@@ -444,7 +447,8 @@ var Q = class extends k {
     let t2 = this.label, n2 = this.lay.pad, [r2, i2] = n2 === void 0 ? [0, 0] : typeof n2 == `number` ? [n2, n2] : n2.length === 2 ? [n2[1], n2[1]] : [n2[3], n2[1]], a2 = this.lay.dir === `col` ? [] : this.kids.filter((e3) => e3 !== t2 && e3.shown && !e3.lay.abs), o2 = e2 - r2 - i2 - a2.reduce((e3, t3) => e3 + t3.mw + (this.lay.gap ?? 0), 0) - 1;
     if (o2 <= 0 || !t2.text.trim()) return;
     let s2 = t2.boxW / t2.k;
-    s2 > o2 + 1 ? (ae(t2, this.basePx, o2, Math.min(0.6, this.ownPx / this.basePx)), t2.measure()) : t2.fontPx < this.basePx && s2 * this.basePx / t2.fontPx <= o2 - 1 && (t2.style({ px: this.basePx }), t2.measure());
+    let floor = o.touch ? Math.min(1, touchFont(14, P()) / this.basePx) : Math.min(0.6, this.ownPx / this.basePx);
+    s2 > o2 + 1 ? (ae(t2, this.basePx, o2, floor), t2.measure()) : t2.fontPx < this.basePx && s2 * this.basePx / t2.fontPx <= o2 - 1 && (t2.style({ px: this.basePx }), t2.measure());
   }
   armTip() {
     let e2 = !!this.o.tip || !!this.o.disabled && !!this.o.reason;
@@ -470,6 +474,12 @@ var Q = class extends k {
       Object.assign(this.lay, t3, n3 === void 0 ? {} : { h: n3, ...t3.w === t3.h ? { w: n3 } : {} }), r3 !== void 0 && (this.lay.h = r3);
     }
     !this.autoH && this.lay.h !== void 0 && !this.square && !this.o.free && this.lay.dir !== `col` && (this.rawH = this.lay.h, this.lay.h = Je(e2, this.lay.h));
+    if (n2 && !this.o.free) {
+      this.lay.h = touchUnits(e2, 44, P(), this.lay.h ?? 0);
+      this.lay.minH = touchUnits(e2, 44, P(), this.lay.minH ?? 0);
+      this.lay.minW = touchUnits(e2, 44, P(), this.lay.minW ?? 0);
+      if (this.square) this.lay.w = touchUnits(e2, 44, P(), this.lay.w ?? 0);
+    }
     let s2 = this.look(), c2 = !!this.o.disabled && !this.o.offLive, l2 = !!this.o.busy, u2 = this.o.ink ?? y.ink900, d2 = null, f2 = this.ownSkin(s2), p2 = this.o.skin && s2 !== `softOn` ? He[this.o.skin.key] : void 0, m2 = f2 ? void 0 : p2 ?? Ue[s2], _2 = m2 ? Object.keys(S).find((e3) => S[e3] === m2) : ``;
     if (f2) d2 = f2.spec;
     else if (m2) d2 = m2, u2 = this.o.ink ?? (s2 === `danger` ? `#ffffff` : s2 === `grey` ? y.ink900 : y.navy950);
@@ -666,7 +676,7 @@ var Q = class extends k {
   constructor(e2, t2, n2, r2, i2 = false, a2 = `scroll`, s2 = false, c2, l2 = false) {
     let [u2, d2, f2] = t2, p2 = n2 === `ribbon` && s2 && o.narrow, m2 = n2 === `folder` && !i2 && !o.narrow, h2 = n2 === `folder` && o.narrow && !o.short, g2 = m2 ? [6, 13, 5, 12] : h2 ? [3, $.pad, 3, $.pad] : n2 === `folder` ? r2 === `sm` ? [3, 8, 3, 8] : r2 === `lg` ? [9, 12, 8, 12] : [6, 10, 5, 10] : n2 === `line` ? r2 === `sm` ? [3, 7, 5, 7] : r2 === `lg` ? [6, 14, 9, 14] : [4, 8, 6, 8] : [0, o.touch ? 9 : 10, 0, o.touch ? 9 : 10];
     f2 && `badge` in f2 && !h2 && (g2[1] = Math.max(g2[1], 20));
-    let _2 = [...g2], v2 = o.short ? 24 : 28, b2 = o.touch ? v2 * P() / e2.k : 0, x2 = n2 === `ribbon` ? q(e2, p2 ? 54 : 44, 52) : Math.max(b2, n2 === `seg` || n2 === `chip` ? o.touch ? q(e2, 24, 32) - 4 : 24 : o.touch ? q(e2, v2, 36) : 0);
+    let _2 = [...g2], v2 = o.short ? 24 : 28, b2 = o.touch ? touchUnits(e2, 44, P()) : 0, x2 = n2 === `ribbon` ? Math.max(b2, q(e2, p2 ? 54 : 44, 52)) : Math.max(b2, n2 === `seg` || n2 === `chip` ? o.touch ? q(e2, 24, 32) - 4 : 24 : o.touch ? q(e2, v2, 36) : 0);
     super(e2, { dir: `row`, align: `center`, justify: `center`, gap: m2 ? 8 : h2 ? $.ig : 4, pad: g2, minH: x2, ...b2 ? { minW: b2 } : {} }), this.id = u2, this.v = n2, this.size = r2, this.base = _2, this.big = m2, this.band = a2, this.art = l2 && n2 === `folder`, this.face = this.add(new E(e2, { abs: { x: 0, y: 0 } }, ``, null)), this.ribIcon = q(e2, p2 ? 32 : 26, 32), f2?.icon && (this.glyph = this.add(new F(e2, n2 === `ribbon` ? this.ribIcon : h2 ? $.icon : I(e2, m2 ? 20 : { sm: 13, md: 15, lg: 18 }[r2]), f2.icon))), f2?.turn && this.glyph?.img.setAngle(f2.turn), this.glyphW = this.glyph?.lay.w ?? 0;
     let S2 = h2 ? `sm` : n2 === `folder` && !o.short ? `md` : m2 ? `lg` : n2 === `seg` || n2 === `chip` || r2 === `sm` ? `xs` : r2 === `lg` ? `lg` : `sm`;
     n2 === `ribbon` && (this.titleBand = this.add(new k(e2, { dir: `row`, align: `start`, justify: `center`, gap: q(e2, 3, 3) })));
@@ -743,6 +753,12 @@ var Q = class extends k {
       this.sc = this.add(t3 && o.narrow && !o.short ? new fe(e2, { shrink: 1 }, a2, { kind: `shade`, fade: `#ffffff`, chev: true, lead: false }) : new V(e2, { shrink: 1 }, a2)), this.row = this.sc.content, !r3 && n2.rule !== false && this.add(new E(e2, { h: 1 }, `tabs-rule-${i2}`, { r: 0, fill: t3 ? y.sky300 : y.sky500 }));
     }
     this.build();
+    if (o.touch) {
+      // The tab strip stays outside the scrolling body. Shrinking it also
+      // clips the part of each touch target that lies outside its camera.
+      this.lay.shrink = 0;
+      if (this.sc) this.sc.lay.shrink = 0;
+    }
   }
   get value() {
     return this.o.value;
@@ -928,8 +944,8 @@ var ct = { ...S.white, r: A.md }, lt = { ...S.goldSoft, r: A.md }, ut = class ex
   o;
   textPads;
   constructor(e2, t2, n2, r2) {
-    let i2 = n2.size === `sm`, a2 = o.touch ? Math.max(i2 ? q(e2, 24, 32) : q(e2, 26, 36), qe(e2, i2 ? `xs` : `sm`)) : i2 ? 24 : 28, s2 = [i2 ? [2, 5] : [3, 7], i2 ? [2, 9] : [3, o.touch ? 13 : 12]], c2 = s2[+!!n2.text];
-    super(e2, { dir: `row`, align: `center`, justify: `center`, gap: 4, h: a2, pad: c2, ...t2 }), this.textPads = t2.pad === void 0 ? s2 : null, this.o = n2, this.face = this.add(new E(e2, { abs: { x: 0, y: 0 } }, ``, null)), n2.icon && this.add(new F(e2, I(e2, i2 ? 13 : 16), n2.icon, void 0, false, !!n2.tile)), this.tx = this.add(new D(e2, { shrink: 1 }, { px: e2.fs(i2 ? `xs` : `sm`), weight: 700, color: y.ink700 }, n2.text)), this.np = n2.count !== void 0 && n2.count !== `` ? this.add(new E(e2, { minW: 18, pad: [1, 5], dir: `row`, justify: `center` }, ``, null)) : null, this.n = this.np ? this.np.add(new D(e2, {}, { px: e2.fs(`xs`), weight: 700, color: y.ink700 }, String(n2.count))) : null, this.onTap(() => {
+    let i2 = n2.size === `sm`, a2 = o.touch ? touchUnits(e2, 44, P(), Math.max(i2 ? q(e2, 24, 32) : q(e2, 26, 36), qe(e2, i2 ? `xs` : `sm`))) : i2 ? 24 : 28, s2 = [i2 ? [2, 5] : [3, 7], i2 ? [2, 9] : [3, o.touch ? 13 : 12]], c2 = s2[+!!n2.text];
+    super(e2, { dir: `row`, align: `center`, justify: `center`, gap: 4, h: a2, pad: c2, ...t2, ...o.touch ? { h: Math.max(a2, t2.h ?? 0), minH: touchUnits(e2, 44, P(), t2.minH ?? 0), minW: touchUnits(e2, 44, P(), t2.minW ?? 0) } : {} }), this.textPads = t2.pad === void 0 ? s2 : null, this.o = n2, this.face = this.add(new E(e2, { abs: { x: 0, y: 0 } }, ``, null)), n2.icon && this.add(new F(e2, I(e2, i2 ? 13 : 16), n2.icon, void 0, false, !!n2.tile)), this.tx = this.add(new D(e2, { shrink: 1 }, { px: e2.fs(i2 ? `xs` : `sm`), weight: 700, color: y.ink700 }, n2.text)), this.np = n2.count !== void 0 && n2.count !== `` ? this.add(new E(e2, { minW: 18, pad: [1, 5], dir: `row`, justify: `center` }, ``, null)) : null, this.n = this.np ? this.np.add(new D(e2, {}, { px: e2.fs(`xs`), weight: 700, color: y.ink700 }, String(n2.count))) : null, this.onTap(() => {
       if (this.o.disabled) {
         this.o.reason && z(this.scene, B(this), this.o.reason);
         return;

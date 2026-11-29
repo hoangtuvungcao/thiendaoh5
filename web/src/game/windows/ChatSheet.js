@@ -29,6 +29,11 @@ import { t as Je } from "../core/log.js";
 import { b as Ye } from "../data/companion.js";
 import { i as Xe } from "../core/nav.js";
 var L = e(m(), 1), Ze = 56, R = null;
+function chatControlBox(root, square = false) {
+  if (!c.touch) return {};
+  let size = 44 * ce() / root.k;
+  return { h: size, minH: size, minW: size, shrink: 0, ...square ? { w: size } : {} };
+}
 function Qe(e2, t2, n2) {
   R ??= document.createElement(`canvas`).getContext(`2d`), R.font = `600 ${t2}px ${h}`;
   let r2 = e2.split(` · `);
@@ -40,7 +45,7 @@ var $e = class extends y {
   car;
   col = ``;
   constructor(e2) {
-    super(e2, { dir: `row`, align: `center`, gap: 6, pad: [0, 10, 0, 11], minH: j(e2, 30, 36), maxW: 128, shrink: 0 }, `chat-chan`, _(S.md)), this.lb = this.add(new b(e2, { shrink: 1 }, { px: e2.fs(`sm`), weight: 800, color: g.ink900 })), this.car = this.add(new D(e2, { w: 8, h: 5 }, () => {
+    super(e2, { dir: `row`, align: `center`, gap: 6, pad: [0, 10, 0, 11], minH: j(e2, 30, 36), ...chatControlBox(e2), maxW: 128, shrink: 0 }, `chat-chan`, _(S.md)), this.lb = this.add(new b(e2, { shrink: 1 }, { px: e2.fs(`sm`), weight: 800, color: g.ink900 })), this.car = this.add(new D(e2, { w: 8, h: 5 }, () => {
     }));
   }
   set(e2, t2) {
@@ -56,7 +61,7 @@ var $e = class extends y {
   track;
   wave;
   constructor(e2) {
-    super(e2, { dir: `row`, align: `center`, gap: 8, pad: [0, 10], minH: j(e2, 30, 36), grow: 1, shrink: 1 }, `chat-rec2`, { r: S.md, fill: `#ffffff`, drop: [[1, 3, v(0.18)]] }), this.add(new D(e2, { w: 12, h: 12 }, (e3, t2) => {
+    super(e2, { dir: `row`, align: `center`, gap: 8, pad: [0, 10], minH: j(e2, 30, 36), ...chatControlBox(e2), grow: 1, shrink: 1 }, `chat-rec2`, { r: S.md, fill: `#ffffff`, drop: [[1, 3, v(0.18)]] }), this.add(new D(e2, { w: 12, h: 12 }, (e3, t2) => {
       e3.fillStyle = `rgba(224,64,64,0.25)`, e3.beginPath(), e3.arc(6 * t2, 6 * t2, 6 * t2, 0, Math.PI * 2), e3.fill(), e3.fillStyle = g.rose500, e3.beginPath(), e3.arc(6 * t2, 6 * t2, 4 * t2, 0, Math.PI * 2), e3.fill();
     })), this.sec = this.add(new b(e2, {}, { px: e2.fs(`sm`), weight: 900, color: C.title })), this.wave = this.add(new D(e2, { w: 54, h: 16, shrink: 0 }, () => {
     })), this.hint = this.add(new b(e2, { grow: 1, shrink: 1 }, { px: e2.fs(`xs`), weight: 700, color: C.sub })), this.track = this.add(new y(e2, { abs: { x: 6, b: 2 }, h: 3 }, `chat-rec-t`, { r: S.pill, fill: v(0.12) })), this.fill = this.add(new y(e2, { abs: { x: 6, b: 2 }, h: 3 }, `chat-rec-f`, { r: S.pill, fill: `#5fa8f0` }));
@@ -82,15 +87,23 @@ var $e = class extends y {
     this.fit(), super.measure();
   }
   fit() {
-    let e2 = T(), t2 = d(), n2 = this.scene.scale.width / this.k, r2 = this.scene.scale.height / this.k, i2 = (Math.max(0, l.h - l.vv) + N()) / t2, a2 = Math.max(0, e2.edgeTop - (c.narrow ? 6 : 10)), o2 = this.lay;
-    if (c.short) {
-      let t3 = f.focus, s2 = Math.max(e2.dockBottom, i2), c2 = t3 ? -16 : e2.bandTop;
-      o2.w = Math.min(e2.chatW + 40, n2 - e2.edge * 2), o2.h = Math.min(r2 - s2 - c2, r2 * (f.tall ? 0.8 : 0.55));
-      let l2 = r2 - s2 - o2.h;
-      o2.pad = [l2 < 0 ? 22 + a2 : 7, 9, 7, 9], this.pos = { x: (n2 - o2.w) / 2, y: l2, bottom: s2 };
-    } else if (c.narrow) {
-      let t3 = Math.max(e2.dockBottom + 14 + E + 6, i2 + 4);
-      o2.w = Math.min(560, n2 - e2.edge * 2), o2.h = Math.min(r2 * 0.42, 300, r2 - i2 - a2 - 60), o2.pad = [5, 9, 7, 9], this.pos = { x: e2.edge, y: r2 - t3 - o2.h, bottom: t3 };
+    let e2 = T(), t2 = d(), n2 = this.scene.scale.width / this.k, r2 = this.scene.scale.height / this.k, i2 = (Math.max(0, l.h - l.vv) + N()) / t2, o2 = this.lay;
+    if (c.short || c.narrow) {
+      let pixel = ce() / this.k, viewportTop = typeof visualViewport === `undefined` ? 0 : visualViewport?.offsetTop ?? 0;
+      let top = Math.max(e2.edgeTop, (viewportTop + 6) * pixel), right = e2.edgeR ?? e2.edge;
+      let keyboard = Math.max(0, r2 - (viewportTop + l.vv) * pixel) + N() * pixel;
+      let bottom = Math.max(c.short || f.focus ? e2.dockBottom : e2.dockBottom + 14 + E + 6, keyboard + 4 * pixel);
+      let available = Math.max(0, r2 - bottom - top), width = Math.max(1, n2 - e2.edge - right);
+      o2.w = Math.min(c.short ? e2.chatW + 40 : 560, width), o2.pad = c.short ? [7, 9, 7, 9] : [5, 9, 7, 9];
+      let chrome = o2.pad[0] + o2.pad[2], count = this.log?.shown ? 1 : 0;
+      for (let child of this.kids) {
+        if (child === this.log || !child.shown || child.lay.abs) continue;
+        child.measure(), chrome += child.mh, count++;
+      }
+      chrome += Math.max(0, count - 1) * (o2.gap ?? 0);
+      let preferred = c.short ? r2 * (f.tall ? 0.8 : 0.55) : Math.min(r2 * 0.42, 300);
+      o2.h = Math.min(available, Math.max(preferred, chrome + 60 * pixel));
+      this.pos = { x: e2.edge + (c.short ? (width - o2.w) / 2 : 0), y: Math.max(top, r2 - bottom - o2.h), bottom };
     } else {
       let r3 = c.dev === `tablet`;
       o2.w = r3 ? Math.min(420, n2 - e2.edge * 2) : e2.chatW, delete o2.h, o2.pad = [5, 9, 9, 9], this.pos = { x: e2.edge, y: 0, bottom: Math.max(r3 && ue() ? e2.stickBottom + 154 : e2.chatBottom, i2 + 4) };
@@ -109,19 +122,22 @@ function z(e2) {
   _2.on(`pointerdown`, (e3, t2, n2, r2) => {
     r2.stopPropagation(), F.open = false;
   });
-  let v2 = false, T2 = h2.add(new x(m2, { dir: `row`, align: `center`, gap: 4 })), E2 = T2.add(new x(m2, { dir: `col`, align: `stretch`, grow: 1, shrink: 1, pad: [0, d2 ? 14 : 0, 0, 0] })).add(new ye(m2, {}, { items: [], value: f.tab, variant: `chip`, size: `sm` }, (e3) => {
+  let v2 = false, touchGap = d2 ? 6 * ce() / m2.k : 4, T2 = h2.add(new x(m2, { dir: `row`, align: `center`, gap: touchGap })), E2 = T2.add(new x(m2, { dir: `col`, align: `stretch`, grow: 1, shrink: 1, pad: [0, d2 ? 14 : 0, 0, 0] })).add(new ye(m2, {}, { items: [], value: f.tab, variant: `chip`, size: `sm` }, (e3) => {
     f.tab = e3, Pe(e3);
   })), A2 = E2.kids[0], j2 = () => {
-    A2.content.lay.gap = 2.5;
-    for (let e3 of A2.content.kids) e3.fitMau?.(3, 3, 2.5, 16), e3.tx?.style({ ls: -0.05 * e3.tx.fontPx / m2.k });
-  }, N2 = T2.add(new M(m2, {}, { size: `xs`, round: true, variant: `soft`, text: `›`, tip: s(`ui.chat.moreTabs`) }, () => A2.scrollTo(A2.pos >= A2.max - 2 ? 0 : Math.min(A2.max, A2.pos + A2.w * 0.8))));
+    A2.content.lay.gap = d2 ? touchGap : 2.5;
+    for (let e3 of A2.content.kids) {
+      e3.fitMau?.(3, 3, 2.5, 16), e3.tx?.style({ ls: -0.05 * e3.tx.fontPx / m2.k });
+      d2 && Object.assign(e3.lay, { minW: 44 * ce() / m2.k, minH: 44 * ce() / m2.k });
+    }
+  }, N2 = T2.add(new M(m2, chatControlBox(m2, true), { size: `xs`, round: true, variant: `soft`, text: `›`, tip: s(`ui.chat.moreTabs`) }, () => A2.scrollTo(A2.pos >= A2.max - 2 ? 0 : Math.min(A2.max, A2.pos + A2.w * 0.8))));
   N2.shown = false;
-  let R2 = i2 ? null : T2.add(new M(m2, {}, { size: `xs`, round: true, variant: `soft`, text: `▲`, tip: s(`ui.chat.expand`) }, () => {
+  let R2 = i2 ? null : T2.add(new M(m2, chatControlBox(m2, true), { size: `xs`, round: true, variant: `soft`, text: `▲`, tip: s(`ui.chat.expand`) }, () => {
     f.tall = !f.tall;
   }));
-  T2.add(new M(m2, {}, { size: `xs`, round: true, variant: `soft`, tip: s(`ui.win.close`) }, () => {
+  T2.add(new M(m2, chatControlBox(m2, true), { size: `xs`, round: true, variant: `soft`, tip: s(`ui.win.close`) }, () => {
     F.open = false;
-  })).add(new D(m2, { w: 9, h: 9 }, (e3, t2, n2, r2) => {
+  })).add(new D(m2, { w: d2 ? 14 * ce() / m2.k : 9, h: d2 ? 14 * ce() / m2.k : 9 }, (e3, t2, n2, r2) => {
     e3.strokeStyle = oe, e3.lineWidth = 2 * t2, e3.lineCap = `round`, e3.beginPath(), e3.moveTo(t2, t2), e3.lineTo(n2 - t2, r2 - t2), e3.moveTo(n2 - t2, t2), e3.lineTo(t2, r2 - t2), e3.stroke();
   }));
   let z2 = h2.add(new ye(m2, {}, { items: [], value: f.sys, variant: `chip`, size: `sm` }, (e3) => {
@@ -134,20 +150,20 @@ function z(e2) {
     h2.fit();
     let e3 = h2.lay.pad;
     return h2.lay.w - e3[1] - e3[3];
-  }, V = h2.add(new x(m2, { dir: `row`, align: `center`, gap: 6 })), rt = V.add(new $e(m2)), H = V.add(new x(m2, { dir: `col`, align: `stretch`, grow: 1, shrink: 1 })), U = H.add(new Ee(m2, {}, { size: `sm`, maxlength: 140, placeholder: ze(), onInput: (e3) => {
+  }, V = h2.add(new x(m2, { dir: `row`, align: `center`, gap: 6 })), rt = V.add(new $e(m2)), H = V.add(new x(m2, { dir: `col`, align: `stretch`, grow: 1, shrink: 1 })), U = H.add(new Ee(m2, {}, { size: `sm`, ...d2 ? { h: 44 * ce() / m2.k } : {}, maxlength: 140, placeholder: ze(), onInput: (e3) => {
     I.text = e3;
   }, onEnter: () => lt(), barOk: s(`ui.chat.send`) })), W = H.add(new et(m2));
   W.shown = false;
   let it = H.add(new y(m2, { abs: { r: 5, y: -8 }, pad: [0, 4] }, `chat-cnt`, { r: S.sm, fill: `#ffffff` })), at = it.add(new b(m2, {}, { px: m2.fs(`xs`), weight: 700, color: g.ink700 }));
   it.shown = false;
-  let G = H.add(new x(m2, { abs: { r: 4, y: 0 }, h: U.lay.h, dir: `row`, align: `center`, gap: 0 })), K = new We(), q = G.add(new M(m2, {}, { size: `xs`, variant: `ghost`, icon: `microphone` }));
+  let separateTools = d2 && h2.lay.w * m2.k / ce() < 480, G = (separateTools ? h2 : H).add(new x(m2, { ...separateTools ? { h: 44 * ce() / m2.k, justify: `end` } : { abs: { r: 4, y: 0 }, h: U.lay.h }, dir: `row`, align: `center`, gap: d2 ? touchGap : 0 })), K = new We(), q = G.add(new M(m2, chatControlBox(m2, true), { size: `xs`, variant: `ghost`, icon: `microphone` }));
   q.onTap(() => {
   }, () => {
     p.rec || fe(e2, k(q), s(`ui.chat.voice.mic`), s(`ui.chat.voice.hold`));
-  }), G.add(new M(m2, {}, { size: `xs`, variant: `ghost`, icon: `flag-objective`, tip: s(`ui.chat.pinTip`) }, He));
-  let J = G.add(new M(m2, {}, { size: `xs`, variant: `ghost`, icon: `gong`, tip: s(`ui.chat.horn`) }, () => {
+  }), G.add(new M(m2, chatControlBox(m2, true), { size: `xs`, variant: `ghost`, icon: `flag-objective`, tip: s(`ui.chat.pinTip`) }, He));
+  let J = G.add(new M(m2, chatControlBox(m2, true), { size: `xs`, variant: `ghost`, icon: `gong`, tip: s(`ui.chat.horn`) }, () => {
     Ve() && pt();
-  })), Y = G.add(new M(m2, {}, { size: `xs`, variant: `ghost`, icon: `red-envelope`, tip: s(`ui.chat.hbSend`) }, () => ot()));
+  })), Y = G.add(new M(m2, chatControlBox(m2, true), { size: `xs`, variant: `ghost`, icon: `red-envelope`, tip: s(`ui.chat.hbSend`) }, () => ot()));
   function ot() {
     let r2 = (u.inventory ?? []).filter((e3) => n[e3.id]);
     if (!r2.length) {
@@ -165,7 +181,7 @@ function z(e2) {
     }
     Xe(e2, k(Y), r2.map((e3) => ({ icon: `red-envelope`, label: `${te.item(e3.id)} ×${e3.qty}`, onTap: () => ne(`useItem`, { uid: e3.uid }) })), 200);
   }
-  let st = d2 ? Math.max(ve(m2, `sm`), 30 * ce() / m2.k) : ve(m2, `sm`), ct = V.add(new M(m2, { w: st, h: st }, { size: `sm`, variant: `gold`, round: true, icon: `plain-arrow`, arrow: `right`, tip: s(`ui.chat.send`) }, () => lt()));
+  let st = d2 ? Math.max(ve(m2, `sm`), 44 * ce() / m2.k) : ve(m2, `sm`), ct = V.add(new M(m2, { w: st, h: st, shrink: 0 }, { size: `sm`, variant: `gold`, round: true, icon: `plain-arrow`, arrow: `right`, tip: s(`ui.chat.send`) }, () => lt()));
   function lt() {
     Z && pe() === Z && O(), qe() && U.blur();
   }
@@ -198,7 +214,7 @@ function z(e2) {
   }, P.pending && (P.pending = false, Q = true);
   let yt = [w(() => {
     let e3 = F.open;
-    f.focus, l.vv, l.h, ue(), f.tall, R2 && (R2.shown = c.dev !== `tablet`, R2.set({ text: f.tall ? `▼` : `▲`, tip: s(f.tall ? `ui.chat.collapse` : `ui.chat.expand`) })), m2.shown = e3, V.shown = !(f.focus && d2 && c.narrow), e3 && !ht && (B2.bottom(), gt = true), e3 ? B2.follow() : (U.blur(), Q = false, pe() && pe() === Z && O()), ht = e3, m2.dirty();
+    f.focus, l.vv, l.h, ue(), f.tall, R2 && (R2.shown = c.dev !== `tablet`, R2.set({ text: f.tall ? `▼` : `▲`, tip: s(f.tall ? `ui.chat.collapse` : `ui.chat.expand`) })), m2.shown = e3, V.shown = G.shown = !(f.focus && d2 && c.narrow), e3 && !ht && (B2.bottom(), gt = true), e3 ? B2.follow() : (U.blur(), Q = false, pe() && pe() === Z && O()), ht = e3, m2.dirty();
   }), w(() => {
     let e3 = Ke(), t2 = f.tab, n2 = e3.map((e4) => {
       let t3 = e4[2];
@@ -233,7 +249,7 @@ function z(e2) {
     B2.tick(t2), U.focused !== f.focus && (f.focus = U.focused), gt && (gt = false, he(h2, 0, i2 ? 40 : 12, i2 ? 220 : 180)), Q && (Q = false, U.focus());
     let r2 = A2.max > (N2.shown ? N2.w + 4 : 0) + 1;
     N2.shown !== r2 && (N2.shown = r2, m2.dirty());
-    let a2 = G.kids.reduce((e3, t3) => e3 + (t3.shown ? t3.w : 0), 0) + 6;
+    let tools = G.kids.filter((child) => child.shown), a2 = separateTools ? U.padEnd : tools.reduce((sum, child) => sum + child.w, 0) + Math.max(0, tools.length - 1) * (G.lay.gap ?? 0) + 6;
     U.padRight = a2, W.lay.pad[1] = a2;
     let o2 = `${_t}|${U.w}|${a2}`;
     U.w && o2 !== vt && (vt = o2, U.placeholder = Qe(_t, m2.fs(`sm`), (U.w - 14 - a2) * m2.k));

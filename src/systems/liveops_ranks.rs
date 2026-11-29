@@ -429,27 +429,18 @@ fn capture_boards(state: &AppState, db: &mut PersistentDb, now: i64) {
     }
 }
 
-/// Snapshot only the inputs used by first milestones and live race scores.
-/// Inventory, mail, wallet balances, sessions and maps are excluded.
-pub(super) fn before_mutation(
-    state: &AppState,
-    db: &mut PersistentDb,
-    now: i64,
-) -> Result<PersistentDb> {
-    settle(state, db, now)?;
-    let mut before = PersistentDb::default();
-    before.characters = db
-        .characters
-        .iter()
-        .map(|(aid, ch)| (*aid, board_inputs(ch)))
-        .collect();
-    before.guilds = db.guilds.clone();
-    Ok(before)
+/// Settle finished boards before the action. Reward mail does not affect
+/// milestone statistics or live board inputs in the immutable baseline.
+pub(super) fn before_mutation(state: &AppState, db: &mut PersistentDb, now: i64) -> Result<()> {
+    settle(state, db, now)
 }
 
-fn board_inputs(ch: &Value) -> Value {
-    let mut value = serde_json::Map::new();
-    for field in [
+/// Compare the exact previous projection through borrowed values. In
+/// particular, keep missing versus explicit-null top-level fields distinct.
+fn board_inputs_changed(before: &Value, after: &Value, swept_events: Option<&Value>) -> bool {
+    // Ignore mail/session/position/online/daily-task churn. Only the actual
+    // race counters and sale offsets can change count-based boards.
+    [
         "name",
         "sect",
         "appearance",
@@ -472,21 +463,16 @@ fn board_inputs(ch: &Value) -> Value {
         "avatar",
         "cos",
         "guild",
-    ] {
-        if let Some(v) = ch.get(field) {
-            value.insert(field.to_owned(), v.clone());
-        }
-    }
-    // Ignore mail/session/position/online/daily-task churn. Only the actual
-    // race counters and sale offsets can change count-based boards.
-    value.insert("welfare".into(), json!({"ev":ch["welfare"]["ev"]}));
-    value.insert("wallet".into(), json!({"events":ch["wallet"]["events"]}));
-    Value::Object(value)
+    ]
+    .iter()
+    .any(|field| before.get(*field) != after.get(*field))
+        || swept_events.unwrap_or(&before["welfare"]["ev"]) != &after["welfare"]["ev"]
+        || before["wallet"]["events"] != after["wallet"]["events"]
 }
 
 pub(super) fn after_mutation(
     state: &AppState,
-    before: &PersistentDb,
+    before: &MutationBaseline<'_>,
     db: &mut PersistentDb,
     now: i64,
 ) -> Result<()> {
@@ -496,6 +482,7 @@ pub(super) fn after_mutation(
         };
         for (aid, ch) in &mut db.characters {
             let old_power = before
+                .committed
                 .characters
                 .get(aid)
                 .map(|ch| number(&ch["power"]))
@@ -516,12 +503,13 @@ pub(super) fn after_mutation(
             }
         }
     }
-    let changed = before.guilds != db.guilds
-        || before.characters.len() != db.characters.len()
-        || db
-            .characters
-            .iter()
-            .any(|(aid, ch)| before.characters.get(aid) != Some(&board_inputs(ch)));
+    let changed = before.committed.guilds != db.guilds
+        || before.committed.characters.len() != db.characters.len()
+        || db.characters.iter().any(|(aid, ch)| {
+            before.committed.characters.get(aid).is_none_or(|previous| {
+                board_inputs_changed(previous, ch, before.swept_events.get(aid))
+            })
+        });
     if changed {
         capture_boards(state, db, now);
     }
@@ -682,6 +670,10 @@ pub(super) async fn handle_message(
 }
 
 #[cfg(test)]
+#[path = "liveops_mutation_baseline_tests.rs"]
+mod mutation_baseline_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -778,7 +770,8 @@ mod tests {
         let mut db = PersistentDb::default();
         db.characters.insert(1, ch);
         for power in [1400, 900, 1400, 1700] {
-            let before = before_mutation(&state, &mut db, now).unwrap();
+            let committed = db.clone();
+            let before = super::super::before_mutation(&state, &committed, &mut db, now).unwrap();
             db.characters.get_mut(&1).unwrap()["power"] = json!(power);
             after_mutation(&state, &before, &mut db, now).unwrap();
         }

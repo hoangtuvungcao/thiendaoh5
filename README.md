@@ -53,19 +53,34 @@ Xem [hướng dẫn triển khai](docs/DEPLOYMENT.md) để tạo secret, cấu 
 
 - `src/main.rs`, `src/routes/`, `src/ws.rs`: khởi tạo server, REST và kết nối/gameplay WebSocket.
 - `src/systems/`: các hệ thống Rust tách theo miền. Các điểm bắt đầu thường dùng là `combat.rs`, `combat_effects.rs`, `combat_payloads.rs`, `combat_zones.rs`, `skill_pipeline.rs`, `cultivation.rs`, `progression.rs`, `progression_late.rs`, `inventory_smith.rs`, `social_economy.rs`, `social_activities.rs`, `social_world.rs` và `social_trade.rs`. Một phần xử lý được tách thành module con cùng thư mục.
-- `web/src/`: frontend React/Vite; `web/dist/` là output build; `web/assets/` chứa tài nguyên game.
+- `web/src/`: frontend React/Vite; `web/tooling/`: mã nguồn hỗ trợ build và kiểm tra closure; `web/assets/`: tài nguyên game được server phục vụ trực tiếp.
+- `web/dist/`, `web/release/`, `web/build/` và `web/.cache/`: output/cache sinh tự động, không chứa source. `web/build/ios/` dành cho Xcode DerivedData; Vite dùng `web/.cache/vite/`.
 - `database.sql`: schema `h5`, seed catalog và cấu hình mặc định của game. Bảng `editable_catalogs` lưu tài liệu luật/catalog; các hệ thống đồng bộ nhận cache đã được nạp và kiểm tra từ SQL trước khi server phục vụ request.
 
 ## Phát triển
 
+Xem [build nhẹ, tải và chơi web](docs/web-performance.md) để chọn PWA hoặc bản cài đặt; [native shell](docs/native-shell.md) mô tả gói nhỏ chỉ kết nối máy chủ. Game web được build/triển khai riêng theo [frontend releases](docs/frontend-releases.md).
+
 - Desktop Linux/Windows: `make desktop`. Android debug APK: `make android`.
 - Android dùng Capacitor 7, JDK 21 và Android SDK 35; hỗ trợ thiết bị từ Android 6 (API 23). Gradle 8.11.1 được tải qua wrapper trong repo.
 - iOS: `make ios-open` trên macOS có Xcode; mở project để archive/ký release.
-- Capacitor dùng URL emulator cho development. Khi đồng bộ native với máy chủ thật, đặt `GAME_SERVER_URL` là URL HTTPS; nếu đặt `APP_ENV=production` mà thiếu URL HTTPS, cấu hình sẽ từ chối build/sync. APK hiện là debug; ký Android/iOS release và kiểm thử thiết bị cần cấu hình/chứng chỉ riêng.
+- Capacitor dùng URL emulator cho development. Khi đồng bộ native với máy chủ thật, đặt `GAME_SERVER_URL` là URL HTTPS; nếu đặt `APP_ENV=production` mà thiếu URL HTTPS, cấu hình sẽ từ chối build/sync. APK mặc định là debug. Android Release đọc `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` và `ANDROID_KEY_PASSWORD` từ môi trường; task `assembleRelease`/`bundleRelease` từ chối chạy nếu thiếu một giá trị hoặc đường dẫn keystore không tồn tại. Không commit keystore/mật khẩu; quản lý chúng bằng secret store và sao lưu keystore riêng an toàn. iOS vẫn cần Apple certificate/provisioning profile do nhà phát hành cung cấp.
+
+Ví dụ đóng gói Android AAB đã đồng bộ với server HTTPS production (sau khi cung cấp đủ bốn biến ký trong môi trường bảo mật):
+
+```sh
+cd web
+APP_ENV=production GAME_SERVER_URL=https://h5.example.com npm run mobile:sync -- android
+cd android
+./gradlew bundleRelease
+```
+
+AAB nằm dưới `web/android/app/build/outputs/bundle/release/`; không phát hành trước khi xác minh chữ ký, URL server, versioning và cài/chạy thử trên thiết bị thật.
 
 GitHub Actions tự chạy test, build và kiểm tra PostgreSQL dùng một lần khi push/PR (`.github/workflows/ci.yml`). Workflow này không đo tải production. Workflow thủ công **iOS build** chạy trên runner macOS: tạo repository secret `GAME_SERVER_URL` (HTTPS), vào **Actions → iOS build → Run workflow**; artifact trả về là app iOS Simulator chưa ký. IPA cho thiết bị/TestFlight vẫn cần Apple certificate và provisioning profile.
 
 - Sửa giao diện trong `web/src/`, sau đó chạy `make fe-build`.
+- Chuẩn bị bản phát hành bằng `make release`: backend dùng `cargo build --locked --release`, frontend dùng cùng gate kiểm tra closure cho web/desktop/mobile và từ chối source map trong output. `make build` vẫn là bản debug để phát triển; deployment Docker tự build release.
 - Sửa luật gameplay trong `src/systems/`; sửa catalog qua trang quản trị hoặc SQL. Cập nhật seed tương ứng trong `database.sql` của repo cho deployment mới, kiểm tra handler/persistence liên quan, rồi chạy test phù hợp và `make build`.
 - Thay đổi catalog có thể cần khởi động lại tiến trình để nạp dữ liệu mới. Hãy dùng dữ liệu tạm khi kiểm thử giao dịch.
 - Luật chơi được kiểm soát ở server; thêm tính năng phải kiểm tra cả thao tác giao diện, tiến trình nhiệm vụ và rollback/gửi lại khi lưu SQL thất bại.
@@ -73,3 +88,5 @@ GitHub Actions tự chạy test, build và kiểm tra PostgreSQL dùng một l�
 ## Quản trị và SePay
 
 Trang quản trị là `/admin`, dùng `ADMIN_TOKEN` của đúng tiến trình server. Thao tác quản trị ảnh hưởng dữ liệu thật của tiến trình đó; kiểm thử nên dùng fixture. SePay được cấu hình riêng trong mục **Nạp tiền SePay** và mặc định không nhận tiền khi thiếu ngân hàng, tài khoản nhận, secret hoặc webhook HTTPS công khai. Trước khi kết nối dịch vụ thật, cần thử callback trên môi trường tạm và xác minh giao dịch trực tiếp tại ngân hàng.
+
+Đăng nhập/liên kết tài khoản Gamota có thể dùng song song với SePay; xem [cấu hình và kiểm tra Gamota](docs/GAMOTA.md). Tính năng này mặc định tắt đến khi có đủ cấu hình SDK do Gamota cấp. Bật Gamota không chuyển checkout sang SDK Gamota và không tự gộp nhân vật giữa các tài khoản.

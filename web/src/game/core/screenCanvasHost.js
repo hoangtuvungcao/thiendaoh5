@@ -9,6 +9,7 @@ import { l as a, r as o } from "../engine/tex.js";
 import { i as s, r as c } from "../screens/bootSplash.js";
 import { n as l } from "./indexClient.js";
 import { n as u } from "../engine/motion.js";
+import { createScreenFrameRate } from "../engine/screenFrameRate.js";
 import { u as d } from "./assets.js";
 import { t as f } from "../engine/phaser.js";
 import { w as p } from "../ui/canvasFlexLayoutNode.js";
@@ -58,23 +59,26 @@ var D = class extends b.Scene {
 };
 function O(e2, t2) {
   let a2 = null, c2 = false, l2 = null, u2 = () => {
-  }, f2 = 0, h2 = () => [Math.max(1, e2.clientWidth) * d, Math.max(1, e2.clientHeight) * d];
+  }, f2 = 0, removeVisibility = () => {}, h2 = () => [Math.max(1, e2.clientWidth) * d, Math.max(1, e2.clientHeight) * d];
   return Promise.all([document.fonts.ready, g, T()]).then(([, , g2]) => {
     if (c2) return;
     s(`game`, 0.5);
     let [_2, v2] = h2(), y2 = a2 = new b.Game({ type: b.WEBGL, parent: e2, antialias: true, antialiasGL: false, transparent: true, scale: { mode: b.Scale.NONE, width: _2, height: v2, zoom: 1 / d }, render: { autoMobileTextures: false, maxTextures: 8 }, loader: { crossOrigin: `anonymous` }, scene: [], input: { mouse: { preventDefaultWheel: false } }, audio: { noAudio: true } });
     o(y2), y2.events.once(b.Core.Events.READY, () => s(`game`));
-    let x2 = 60, S2 = 0, C2 = 0, w2 = performance.now(), T2 = ``, O2 = ``, k = y2.loop.start.bind(y2.loop);
-    y2.loop.start = (e3) => k(p(e3, () => T2 === `boot` ? 30 : x2, () => S2++)), f2 = window.setInterval(() => {
-      let e3 = performance.now(), t3 = S2 * 1e3 / (e3 - w2);
-      S2 = 0, w2 = e3, T2 && T2 !== `boot` && document.visibilityState === `visible` ? x2 === 60 && (C2 = t3 < 45 ? C2 + 1 : 0, C2 >= 4 && (x2 = 30)) : C2 = 0;
+    let frameRate = createScreenFrameRate(), T2 = ``, O2 = ``, k = y2.loop.start.bind(y2.loop);
+    let onVisibility = () => frameRate.reset(performance.now());
+    document.addEventListener(`visibilitychange`, onVisibility);
+    removeVisibility = () => document.removeEventListener(`visibilitychange`, onVisibility);
+    y2.loop.start = (e3) => k(p(e3, () => T2 === `boot` ? 30 : frameRate.target, () => frameRate.frame())), f2 = window.setInterval(() => {
+      frameRate.sample(performance.now(), !!T2 && T2 !== `boot`, document.visibilityState === `visible`);
     }, 500), u2 = m(() => {
       let e3 = t2 ?? (r.screen === `loading` || r.screen === `game` ? `boot` : r.screen), a3 = E(e3) ? e3 : ``, o2 = `${n.dev}|${n.narrow}|${n.short}|${i()}`;
       if (a3 === T2) {
-        o2 !== O2 && a3 && y2.scene.getScene(`screen:${a3}`)?.build(), O2 = o2;
+        if (o2 !== O2 && a3) y2.scene.getScene(`screen:${a3}`)?.build(), frameRate.reset(performance.now());
+        O2 = o2;
         return;
       }
-      O2 = o2, T2 && y2.scene.remove(`screen:${T2}`), T2 = a3, x2 = 60, C2 = 0, S2 = 0, w2 = performance.now();
+      O2 = o2, T2 && y2.scene.remove(`screen:${T2}`), T2 = a3, frameRate.reset(performance.now());
       let s2 = g2.find((e4) => e4.id === a3);
       s2 && y2.scene.add(`screen:${a3}`, new D(s2), true);
     }), l2 = new ResizeObserver(() => {
@@ -82,7 +86,7 @@ function O(e2, t2) {
       (e3 !== y2.scale.width || t3 !== y2.scale.height) && y2.scale.resize(e3, t3);
     }), l2.observe(e2);
   }), () => {
-    c2 = true, u2(), clearInterval(f2), l2?.disconnect(), a2?.destroy(true), a2 = null;
+    c2 = true, u2(), clearInterval(f2), removeVisibility(), l2?.disconnect(), a2?.destroy(true), a2 = null;
   };
 }
 export { O as mountScreenGame };

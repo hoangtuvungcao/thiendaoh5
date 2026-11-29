@@ -1,11 +1,12 @@
 {
   "appId": "com.thienkiepluc.game",
   "appName": "Thiên Kiếp Lục",
-  "webDir": "dist",
+  "webDir": "build/native-shell/mobile",
   "server": {
     "url": "http://10.0.2.2:3000",
     "androidScheme": "http",
     "cleartext": true,
+    "errorPath": "index.html",
     "allowNavigation": []
   },
   "android": {

@@ -281,6 +281,8 @@ var se = 74, $ = () => t.short ? `sm` : `md`, ce = class extends _ {
     super(e2, a2 || r2.fill ? { dir: `col`, align: `stretch`, ...r2.fill ? { minW: s2 } : {}, ...n2 } : { dir: `col`, align: `stretch`, gap: o2, minW: s2, ...n2 });
     let c2 = r2.strip ?? (a2 && t.narrow && !t.short);
     this.o = { ...r2, row: a2, strip: c2, fade: r2.fade ?? u.sky100 }, this.fn = i2, this.tablist = true, a2 ? (this.sc = this.add(new L(e2, {}, { axis: `x`, bar: false, content: { dir: `row`, gap: 6, pad: [4, 2], align: `center` } }, c2 ? { kind: `shade`, fade: this.o.fade, chev: !!r2.tap, lead: false } : { kind: `mask`, fade: this.o.fade })), this.list = this.sc.content) : r2.fill ? (this.sc = this.add(new I(e2, { grow: 1, shrink: 1 }, { contain: true, content: { dir: `col`, align: `stretch`, gap: o2, pad: [0, 6, 0, 0] } })), this.list = this.sc.content) : this.list = this;
+    // Portrait row artwork stays compact; its camera reserves the full touch height.
+    a2 && t.touch && t.narrow && !t.short && (this.sc.lay.minH = Math.ceil(46 * x() / e2.k + 8));
     for (let t2 of r2.items) {
       let n3 = !a2 && !r2.stack ? r2.heads?.[t2[0]] : void 0;
       n3 && B(this.list.add(new _(e2, { dir: `col`, align: `stretch`, pad: [this.btns.length ? 8 : 0, 4, 2, 4] })), n3, void 0, { px: e2.fs($()), pip: 9 });

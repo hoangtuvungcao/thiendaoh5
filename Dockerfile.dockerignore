@@ -13,6 +13,8 @@ migrations
 docs
 web/dist
 web/release
+web/build
+web/.cache
 web/native-validation-*
 web/android
 web/ios

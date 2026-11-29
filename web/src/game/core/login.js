@@ -16,7 +16,7 @@ import { m as ce } from "./responsiveUiScaler.js";
 import { n as le } from "./clientHotReload.js";
 import { o as ue } from "../engine/warmArt.js";
 import { a as de, c as fe, l as pe, n as M, o as me, r as he, s as ge, t as N } from "../screens/SectShowcaseLoginScene.js";
-import { C as _e, E as ve, S as ye, T as be, _ as xe, a as P, b as Se, d as Ce, f as we, g as F, h as Te, l as Ee, m as De, u as Oe, v as ke, w as Ae, x as je, y as I } from "../screens/LoginAndServerGateScreen.js";
+import { C as _e, E as ve, S as ye, T as be, _ as xe, a as P, b as Se, d as Ce, f as we, g as F, h as Te, l as Ee, m as De, u as Oe, v as ke, w as Ae, x as je, y as I, setAccountMetadata } from "../screens/LoginAndServerGateScreen.js";
 import { S as Me, _ as Ne, a as Pe, c as Fe, f as Ie, g as Le, h as Re, i as ze, o as Be, r as Ve, t as He, u as Ue, v as We, y as Ge } from "../screens/gamota.js";
 import { r as Ke, t as qe } from "./worldEntryBoot.js";
 import { n as Je, t as Ye } from "./pwa.js";
@@ -37,7 +37,7 @@ import { M as Ct, c as wt, h as Tt, l as Et, n as Dt, o as Ot, t as kt, v as At 
 import { t as jt } from "../ui/factionMark.js";
 import { W as Mt, a as Nt, an as Pt, ft as Ft, i as X, nn as Z, on as It, rn as Lt, sn as Rt, st as zt } from "../ui/window.js";
 import { xi as Bt } from "../data/itemsAndEquipmentCatalog.js";
-import { i as Vt, n as Ht, r as Ut, t as Wt } from "./community.js";
+import { i as Vt, n as Ht, r as Ut, t as Wt, a as HasDiscord } from "./community.js";
 import { t as Gt } from "./notice.js";
 import { t as Kt } from "../ui/card.js";
 import { x as qt } from "../ui/social.js";
@@ -46,6 +46,32 @@ import { t as Qt } from "../ui/backdrop.js";
 import { t as $t } from "../engine/cast.js";
 import { i as en, n as tn, t as nn } from "./pickGlow.js";
 import { t as rn } from "./password.js";
+import { requestMobilePlayDisplay } from "./orientation.js";
+import { u as entryPixelRatio } from "./assets.js";
+import { entryTouchUnits, entryTouchFont, fitEntryMenu } from "./entryScreenLayout.js";
+const touchUnits = (root, pixels, current = 0) => D.touch ? entryTouchUnits(pixels, root.k, entryPixelRatio, current) : current;
+const touchFont = (root, pixels, current = 0) => D.touch ? entryTouchFont(pixels, entryPixelRatio, current) : current;
+function touchAction(node, { font = 14, height = 44, square = false } = {}) {
+  if (!D.touch) return node;
+  const side = touchUnits(node.root, height);
+  node.lay.minW = Math.max(node.lay.minW ?? 0, side);
+  node.lay.minH = Math.max(node.lay.minH ?? 0, side);
+  if (node.lay.h !== void 0) node.lay.h = Math.max(node.lay.h, side);
+  if (square) node.lay.w = node.lay.h = side;
+  const styleText = (parent) => {
+    for (const child of parent.kids ?? []) {
+      if (child instanceof V || child instanceof q) child.style({ px: touchFont(node.root, font, child.fontPx ?? 0) });
+      else styleText(child);
+    }
+  };
+  if (node instanceof kt) node.set({ px: touchFont(node.root, font, node.label?.fontPx ?? 0) });
+  else styleText(node);
+  node.root.dirty();
+  return node;
+}
+function touchActionsWithin(parent) {
+  for (const child of parent.kids ?? []) child.tappable ? touchAction(child) : touchActionsWithin(child);
+}
 var $ = e(tt(), 1), an = { kim: `tinh-phach-kim`, moc: `tinh-phach-moc`, thuy: `tinh-phach-thuy`, hoa: `tinh-phach-hoa`, tho: `tinh-phach-tho` }, on = [`kim`, `moc`, `thuy`, `hoa`, `tho`], sn = { r: U.pill, fill: [[0, `#ffe690`], [0.45, `#fdd873`], [1, `#f9ca5f`]], drop: [[1.5, 3, ot(0.2)]] }, cn = class extends tn {
   lbl;
   plate = null;
@@ -106,7 +132,7 @@ function gn(e2, t2) {
   let n2 = document.createElement(`button`);
   n2.type = `button`, n2.title = e2, n2.setAttribute(`aria-label`, e2), Object.assign(n2.style, { position: `relative`, width: `40px`, height: `40px`, padding: `0`, borderRadius: `50%`, border: `1px solid #dadce0`, background: `#fff`, overflow: `hidden`, cursor: `pointer` });
   let r2 = Object.assign(document.createElement(`img`), { src: He, alt: ``, draggable: false });
-  return Object.assign(r2.style, { position: `absolute`, left: `7px`, top: `6px`, height: `34px`, maxWidth: `none`, clipPath: `polygon(0 0, 21% 0, 21% 31%, 17% 31%, 17% 100%, 0 100%)`, pointerEvents: `none` }), n2.append(r2), n2.addEventListener(`click`, t2), n2;
+  return Object.assign(n2.style, { width: `44px`, height: `44px` }), Object.assign(r2.style, { position: `absolute`, left: `9px`, top: `8px`, height: `34px`, maxWidth: `none`, clipPath: `polygon(0 0, 21% 0, 21% 31%, 17% 31%, 17% 100%, 0 100%)`, pointerEvents: `none` }), n2.append(r2), n2.addEventListener(`click`, t2), n2;
 }
 var _n = class {
   el;
@@ -350,6 +376,7 @@ var xn = null, Sn = () => xn ??= new Promise((e2, t2) => {
   }
   async loginGamota() {
     if (this.busy || Ve.dialog) return;
+    void requestMobilePlayDisplay();
     this.error = ``;
     let e2 = await Ue((e3) => void this.finish(() => A.gamota(e3)).then(() => {
       this.error && this.openAccount();
@@ -358,6 +385,7 @@ var xn = null, Sn = () => xn ??= new Promise((e2, t2) => {
   }
   async playNow() {
     if (this.busy || Ve.dialog) return;
+    void requestMobilePlayDisplay();
     this.error = ``;
     let e2 = await Re((e3) => void this.finish(() => A.gamota(e3)).then(() => {
       this.error && this.openAccount();
@@ -390,6 +418,7 @@ var xn = null, Sn = () => xn ??= new Promise((e2, t2) => {
       this.quick = false;
       return;
     }
+    void requestMobilePlayDisplay();
     this.busy = true;
     try {
       k.error = ``, await qe(), this.error = k.error, ae.get() || (this.quick = false);
@@ -398,11 +427,12 @@ var xn = null, Sn = () => xn ??= new Promise((e2, t2) => {
     }
   }
   async finish(e2, t2 = ``) {
+    void requestMobilePlayDisplay();
     this.busy = true, this.forgot = false;
     try {
       await O();
-      let n2 = (await e2()).token;
-      if (P.on ? (De(), ie.set(n2), await Ce(true), !P.roles.length && Ee() && Oe(Ee())) : ae.set(n2), t2 && ne(En, t2), k.error = ``, this.sheet = null, await qe(), this.error = k.error, !this.error && this.ad) {
+      let n2 = await e2();
+      if (P.on ? (De(), ie.set(n2.token), await Ce(true), !P.roles.length && Ee() && Oe(Ee())) : (setAccountMetadata(n2.account ?? { username: t2 }), ae.set(n2.token)), t2 && ne(En, t2), k.error = ``, this.sheet = null, await qe(), this.error = k.error, !this.error && this.ad) {
         let e3 = new URL(location.href);
         e3.searchParams.delete(`ad`), history.replaceState(history.state, ``, e3);
       }
@@ -432,6 +462,7 @@ var xn = null, Sn = () => xn ??= new Promise((e2, t2) => {
   }
   async enterGame(e2) {
     if (!this.busy) {
+      void requestMobilePlayDisplay();
       this.busy = true, this.error = ``, k.error = ``;
       try {
         await qe({ enter: true, aid: e2 }), this.error = k.error;
@@ -441,6 +472,7 @@ var xn = null, Sn = () => xn ??= new Promise((e2, t2) => {
     }
   }
   go() {
+    if (!this.busy && (this.signed || this.gm)) void requestMobilePlayDisplay();
     return this.signed ? (this.enterGame(), false) : this.gm ? (Ge.then(() => Ve.vn ? this.loginGamota() : this.playNow()), false) : this.openAccount();
   }
   cfReset() {
@@ -608,13 +640,13 @@ var kn = class {
       a3.addColorStop(0, `rgba(60,90,150,0)`), a3.addColorStop(1, `rgba(60,90,150,0.55)`), t3.fillStyle = a3, t3.fillRect(0, 0, r3, i3);
     });
     p2.lay.align = `center`, p2.lay.gap = 10, p2.add(m2(false)), p2.add(new Xt(o2, { dir: `row`, justify: `center`, pad: [5, 4] }, `title`)).add(new V(o2, {}, { px: o2.fs(r2 ? `xl` : `x2`), weight: 900, ...Jt, color: z.navy900 }, x(`ui.login.enter`))), p2.add(m2(true)), p2.shown = !i2;
-    let h2 = f2.add(new H(o2, { dir: `row`, align: `center`, justify: `between`, gap: 6, pad: [0, i2 ? 44 : 0, 0, 0] })), g2 = h2.add(new H(o2, { dir: `row`, align: `center`, gap: 4, shrink: 1 })), _2 = o2.fs(`sm`);
+    let h2 = f2.add(new H(o2, { dir: `row`, align: `center`, justify: `between`, gap: 6, pad: [0, i2 ? 44 : 0, 0, 0] })), g2 = h2.add(new H(o2, { dir: `row`, align: `center`, gap: 4, shrink: 1 })), _2 = touchFont(o2, 14, o2.fs(`sm`));
     g2.add(new V(o2, {}, { px: _2, weight: 500, color: z.ink900 }, x(`ui.login.rejoinAs`))), g2.add(new V(o2, { shrink: 1 }, { px: _2, weight: 700, color: z.ink900 }, t2.last || x(`ui.login.rejoinLast`))), h2.add(new kt(o2, {}, { size: D.row, variant: `line`, text: x(`ui.login.switchAcc`) }, () => t2.unquick()));
     let v2 = f2.add(new H(o2, { dir: `row`, align: `center`, gap: 6 }));
     v2.add(new q(o2, {}, { px: _2, weight: 500, color: W.sub }, 1.45, 0, x(`ui.login.lastUser`))), mn(v2.add(new Dt(o2, {}, { size: `sm`, icon: `person`, text: t2.last }, () => {
       t2.useLast(), this.pw.focus();
     })), 13);
-    let y2 = r2 ? 37 : void 0, b2 = a2 ? `lg` : `md`, S2 = (e3) => {
+    let y2 = D.touch ? touchUnits(o2, 44) : r2 ? 37 : void 0, b2 = a2 ? `lg` : `md`, S2 = (e3) => {
       let t3 = f2.add(new H(o2, { dir: `col`, align: `stretch`, gap: 5 }));
       return t3.add(new q(o2, {}, { px: _2, weight: 800, color: z.navy900 }, 1.45, 0, e3)), t3;
     }, ee2 = () => void t2.submit(), C2 = S2(x(`ui.login.username`));
@@ -635,9 +667,9 @@ var kn = class {
     E2.add(te2.chip);
     let k2 = E2.add(new H(o2, { dir: `row`, align: `center`, gap: 8 })), ne2 = Ft(o2, { grow: 1, shrink: 1 }, { px: _2, lines: 3 }), re2 = ne2.text;
     re2.text = x(`ui.login.captchaFail`), k2.add(ne2.chip), mn(k2.add(new kt(o2, { shrink: 0 }, { size: D.row, variant: `line`, icon: `cycle`, text: x(`ui.kit.retry`) }, () => t2.cfRetry())), D.row === `xs` ? 12 : 14);
-    let ie2 = E2.add(new q(o2, {}, { px: o2.fs(`xs`), weight: 500, color: W.sub }, 1.4)), A2 = E2.add(new H(o2, { dir: `col`, align: `start`, gap: 6 })), ae2 = A2.add(new kt(o2, {}, { size: D.row, variant: `line`, icon: `zalo`, text: x(`ui.changelog.zaloJoin`) }, () => Ut(Ht))), oe2 = A2.add(new kt(o2, {}, { size: D.row, variant: `line`, icon: `discord`, text: x(`ui.changelog.discordJoin`) }, () => Ut(Wt)));
+    let ie2 = E2.add(new q(o2, {}, { px: o2.fs(`xs`), weight: 500, color: W.sub }, 1.4)), A2 = E2.add(new H(o2, { dir: `col`, align: `start`, gap: 6 })), ae2 = A2.add(new kt(o2, {}, { size: D.row, variant: `line`, icon: `zalo`, text: x(`ui.changelog.zaloJoin`) }, () => Ut(Ht()))), oe2 = A2.add(new kt(o2, {}, { size: D.row, variant: `line`, icon: `discord`, text: x(`ui.changelog.discordJoin`) }, () => Ut(Wt())));
     for (let [e3, t3] of [[ae2, `zalo`], [oe2, `discord`]]) hn(e3, t3), mn(e3, D.row === `xs` ? 12 : 14);
-    this.wraps.push([ie2, o2.fs(`xs`), 500]), this.chips = [[O2, _2, 52], [re2, _2, 150]], this.go = f2.add(new kt(o2, { h: a2 ? 52 : 46 }, { variant: `gold`, size: `lg`, text: t2.submitLabel, px: o2.fs(a2 ? `xl` : `lg`), reason: () => t2.cfWhy }, ee2));
+    this.wraps.push([ie2, touchFont(o2, 12, o2.fs(`xs`)), 500]), this.chips = [[O2, _2, 52], [re2, _2, 150]], this.go = f2.add(new kt(o2, { h: a2 ? 52 : 46 }, { variant: `gold`, size: `lg`, text: t2.submitLabel, px: touchFont(o2, 16, o2.fs(a2 ? `xl` : `lg`)), reason: () => t2.cfWhy }, ee2));
     const localSignIn = f2.add(new kt(o2, { h: 42 }, { variant: `line`, size: `md`, text: `Đăng nhập` }, () => {
       t2.unquick();
       t2.setMode(`login`);
@@ -656,13 +688,21 @@ var kn = class {
     let ue2 = gn(x(`ui.login.gamota`), () => void t2.loginGamota());
     this.gIn = document.createElement(`div`), Object.assign(this.gIn.style, { width: `40px`, height: `40px`, opacity: `0`, transition: R() ? `` : `opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1)` }), le2.append(ue2, this.gIn), this.google.el.appendChild(le2), this.cfSlot = new _n(this.cf, e2, { scroller: this.body }), this.cfIn = document.createElement(`div`), Object.assign(this.cfIn.style, { display: `flex` }), this.cfSlot.el.appendChild(this.cfIn), this.stops.push(K(() => {
       let e3 = t2.quick, n3 = t2.mode === `register`, r3 = t2.cf, i3 = t2.only;
-      h2.shown = e3, C2.shown = w2.shown = !e3 && !i3, v2.shown = !e3 && !i3 && t2.showLast, T2.shown = !e3 && !i3 && n3, this.conf.disabled = e3 || !n3, this.user.disabled = this.pw.disabled = e3, this.user.value = t2.username, this.pw.value = t2.password, this.conf.value = t2.confirm, this.cf.shown = !e3 && !i3 && n3 && (r3 === `ask` || r3 === `fail` && !!t2.cfId), O2.text = l(t2.error), te2.chip.shown = !!t2.error, k2.shown = r3 === `fail`, ie2.text = x(t2.forgot ? `ui.login.forgot` : `ui.login.seatsHelp`), ie2.shown = t2.help, A2.shown = t2.help, ae2.shown = Vt(), E2.shown = !!t2.error || r3 === `fail`, this.go.set({ text: t2.submitLabel, disabled: t2.busy || !!t2.cfWhy }), localSignIn.shown = n3, localSignUp.shown = !n3, localSignIn.set({ disabled: t2.busy }), localSignUp.set({ disabled: t2.busy }), this.go.shown = !i3, ce2.shown = (t2.google || t2.gm) && !t2.gmFirst, se2.shown = ce2.shown && !i3, this.gIn.style.display = t2.google ? `` : `none`, this.gIn.style.opacity = t2.gReady ? `1` : `0`;
+      h2.shown = e3, C2.shown = w2.shown = !e3 && !i3, v2.shown = !e3 && !i3 && t2.showLast, T2.shown = !e3 && !i3 && n3, this.conf.disabled = e3 || !n3, this.user.disabled = this.pw.disabled = e3, this.user.value = t2.username, this.pw.value = t2.password, this.conf.value = t2.confirm, this.cf.shown = !e3 && !i3 && n3 && (r3 === `ask` || r3 === `fail` && !!t2.cfId), O2.text = l(t2.error), te2.chip.shown = !!t2.error, k2.shown = r3 === `fail`, ie2.text = x(t2.forgot ? `ui.login.forgot` : `ui.login.seatsHelp`), ie2.shown = t2.help, A2.shown = t2.help, ae2.shown = Vt(), oe2.shown = HasDiscord(), E2.shown = !!t2.error || r3 === `fail`, this.go.set({ text: t2.submitLabel, disabled: t2.busy || !!t2.cfWhy }), localSignIn.shown = n3, localSignUp.shown = !n3, localSignIn.set({ disabled: t2.busy }), localSignUp.set({ disabled: t2.busy }), this.go.shown = !i3, ce2.shown = (t2.google || t2.gm) && !t2.gmFirst, se2.shown = ce2.shown && !i3, this.gIn.style.display = t2.google ? `` : `none`, this.gIn.style.opacity = t2.gReady ? `1` : `0`;
       let a3 = ce2.shown && t2.gm && t2.sheet === `account`;
       ue2.style.display = t2.gm ? `` : `none`, ue2.disabled = t2.busy, ue2.style.transition = a3 && !R() ? `opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1) 200ms, visibility 0s linear 200ms` : `none`, ue2.style.opacity = a3 ? `1` : `0`, ue2.style.visibility = a3 ? `visible` : `hidden`, this.close.set({ disabled: t2.busy }), o2.dirty();
     })), this.stops.push(K(() => {
       (t2.cf === `ask` || t2.cf === `fail`) && e2.events.once($.Scenes.Events.POST_UPDATE, () => this.body.reveal(this.go));
     }));
     let de2 = null;
+    touchActionsWithin(f2), touchAction(this.close, { square: true });
+    if (D.touch) {
+      ce2.lay.h = touchUnits(o2, 44);
+      Object.assign(le2.style, { minHeight: `44px` });
+      Object.assign(this.gIn.style, { minWidth: `44px`, minHeight: `44px` });
+    }
+    this.panel.c.name = `login:auth-panel`, this.body.c.name = `login:auth-scroll`, this.close.c.name = `login:auth-close`, this.go.c.name = `login:auth-submit`;
+    this.user.c.name = `login:username`, this.pw.c.name = `login:password`, this.conf.c.name = `login:confirm`;
     this.stops.push(K(() => {
       let e3 = t2.sheet === `account`;
       if (e3 === de2) return;
@@ -671,10 +711,10 @@ var kn = class {
     })), c2.before = (e3, t3) => this.place(e3, t3);
   }
   fit(e2) {
-    e2 = { ...e2, bottom: false, safeB: 0 };
+    e2 = { ...e2, bottom: false, safeB: e2.safe?.b ?? e2.safeB ?? 0 };
     this.box = e2;
     let t2 = D.narrow ? 16 : 24;
-    this.body.content.lay.pad = [D.short ? 10 : 16, t2, D.short ? 14 : e2.bottom ? 20 + e2.safeB : 20, t2], this.panel.setSkin(e2.bottom ? `login-sheet-b` : `login-sheet`, { r: e2.bottom ? U.x2 : U.lg, flat: e2.bottom ? `bottom` : void 0, fill: `#ffffff`, drop: [[10, 30, ot(0.22)]] }), this.grab.shown = e2.bottom;
+    this.body.content.lay.pad = [D.touch && D.short ? touchUnits(this.root, 54) : D.short ? 10 : 16, t2, D.short ? 14 : e2.bottom ? 20 + e2.safeB : 20, t2], this.panel.setSkin(e2.bottom ? `login-sheet-b` : `login-sheet`, { r: e2.bottom ? U.x2 : U.lg, flat: e2.bottom ? `bottom` : void 0, fill: `#ffffff`, drop: [[10, 30, ot(0.22)]] }), this.grab.shown = e2.bottom;
     let n2 = e2.w - t2 * 2;
     if (n2 !== this.wrapW) {
       this.wrapW = n2;
@@ -685,13 +725,15 @@ var kn = class {
   }
   rect = { x: 0, y: 0, w: 0, h: 0 };
   place(e2, t2) {
-    let n2 = this.box, r2 = this.panel;
-    n2.x = (e2 - n2.w) / 2;
-    this.scrim.lay.w = e2, this.scrim.lay.h = t2, this.scrim.measure(), r2.lay.w = n2.w, this.body.hintW = n2.w, r2.lay.h = void 0, r2.measure();
-    let i2 = Math.min(r2.mh, n2.maxH);
+    let n2 = this.box, r2 = this.panel, safe = n2.safe ?? {}, gap = touchUnits(this.root, 8, 8), visibleHeight = D.touch ? Math.min(t2, (te.vv || te.h) * entryPixelRatio / this.root.k) : t2;
+    let left = (safe.l ?? 0) + gap, top = (safe.t ?? 0) + gap, right = (safe.r ?? 0) + gap, bottom = (safe.b ?? 0) + gap;
+    let panelWidth = Math.min(n2.w, Math.max(1, e2 - left - right));
+    n2.x = left + (e2 - left - right - panelWidth) / 2;
+    this.scrim.lay.w = e2, this.scrim.lay.h = t2, this.scrim.measure(), r2.lay.w = panelWidth, this.body.hintW = panelWidth, r2.lay.h = void 0, r2.measure();
+    let i2 = Math.min(r2.mh, n2.maxH, Math.max(1, visibleHeight - top - bottom));
     r2.lay.h = i2, r2.measure();
-    let a2 = n2.bottom ? t2 - i2 : (t2 - i2) / 2;
-    r2.lay.abs = { x: n2.x, y: a2 }, this.rect = { x: n2.x, y: a2, w: n2.w, h: i2 }, this.close.measure(), this.close.lay.abs = { x: n2.x + n2.w - 10 - this.close.mw, y: a2 + 10 }, this.grab.lay.abs = { x: n2.x + (n2.w - 46) / 2, y: a2 + 8 }, this.over.dirty();
+    let a2 = top + Math.max(0, (visibleHeight - top - bottom - i2) / 2);
+    r2.lay.abs = { x: n2.x, y: a2 }, this.rect = { x: n2.x, y: a2, w: panelWidth, h: i2 }, this.close.measure(), this.close.lay.abs = { x: n2.x + panelWidth - gap - this.close.mw, y: a2 + gap }, this.grab.lay.abs = { x: n2.x + (panelWidth - 46) / 2, y: a2 + gap }, this.over.dirty();
   }
   show(e2, t2) {
     this.aTw?.remove();
@@ -720,6 +762,8 @@ var kn = class {
     this.panel.c.setAlpha(this.a), this.panel.c.y = Math.round(this.rect.y * e2) + t2, this.over.holder.setAlpha(this.a).setY(t2);
   }
   update() {
+    const visibleHeight = D.touch ? te.vv : 0;
+    if (visibleHeight !== this.visibleHeight) this.visibleHeight = visibleHeight, this.lift = 0, this.root.dirty();
     if (this.root.layout(), this.apply(), this.over.layout(), this.google.place(), this.cfSlot.place(), this.cf.shown) {
       let e2 = Math.ceil(this.cfIn.offsetHeight);
       e2 !== this.cf.lay.h && (this.cf.lay.h = e2, this.root.dirty());
@@ -901,6 +945,8 @@ var jn = ``, Mn = { new: [`ui.servers.tag.new`, `success`], hot: [`ui.servers.ta
       d2.shown = o3, this.sound = o3, e2.dirty();
     });
     this.c.once($.GameObjects.Events.DESTROY, f2);
+    touchAction(this, { font: 14 });
+    this.c.name = `login:server-picker`;
   }
   arrange(e2, t2, n2, r2) {
     let i2 = this.txt.lay;
@@ -935,7 +981,7 @@ function Rn(e2, t2, n2, r2, i2, a2 = false) {
       f2.lay.w = n3, f2.lay.h = void 0, f2.measure(), f2.lay.h = Math.min(f2.mh, r3, t4 - i3 - 8), f2.measure(), f2.lay.abs = { x: (e4 - n3) / 2, y: Math.max(i3, (t4 - f2.mh) / 2) };
     } };
   }
-  let p2 = D.narrow || o2, m2 = p2 ? 46 : 56, h2 = p2 ? 10 : 16, g2 = f2.add(new H(s2, { h: m2, shrink: 0 })), _2 = g2.add(new q(s2, { abs: { x: 0, y: 0 } }, { px: s2.fs(p2 ? `lg` : `xl`), weight: 800, color: z.ink900, align: `center` }, 1.2, 0, n2)), v2 = g2.add(new B(s2, { abs: { x: 0, y: 0 }, w: 30, h: 30, dir: `row`, align: `center`, justify: `center` }, `login-dlg-x`, rt(U.pill)));
+  let p2 = D.narrow || o2, closeSide = touchUnits(s2, 44, 30), m2 = touchUnits(s2, 48, p2 ? 46 : 56), h2 = p2 ? 10 : 16, g2 = f2.add(new H(s2, { h: m2, shrink: 0 })), _2 = g2.add(new q(s2, { abs: { x: 0, y: 0 } }, { px: touchFont(s2, 16, s2.fs(p2 ? `lg` : `xl`)), weight: 800, color: z.ink900, align: `center` }, 1.2, 0, n2)), v2 = g2.add(new B(s2, { abs: { x: 0, y: 0 }, w: closeSide, h: closeSide, dir: `row`, align: `center`, justify: `center` }, `login-dlg-x`, rt(U.pill)));
   v2.add(new J(s2, { w: 12, h: 12 }, (e3, t3, n3, r3) => {
     e3.strokeStyle = z.ink700, e3.lineWidth = 2.2 * t3, e3.lineCap = `round`, e3.beginPath(), e3.moveTo(t3, t3), e3.lineTo(n3 - t3, r3 - t3), e3.moveTo(n3 - t3, t3), e3.lineTo(t3, r3 - t3), e3.stroke();
   })), v2.onTap(r2);
@@ -944,8 +990,8 @@ function Rn(e2, t2, n2, r2, i2, a2 = false) {
     e3.fillStyle = `rgba(44,68,116,0.14)`, e3.fillRect(0, 0, n3, Math.max(1, t3));
   })), { root: s2, top: c2, body: y2, fit: (e3, t3, n3) => {
     l2.lay.w = e3, l2.lay.h = t3, l2.measure();
-    let r3 = n3 - 2 * (h2 + 34);
-    return _2.lay.w = r3, _2.lay.h = m2, _2.lay.abs = { x: (n3 - r3) / 2, y: 0 }, v2.lay.abs = { x: n3 - h2 - 30, y: (m2 - 30) / 2 }, y2.lay.pad = [0, h2 - 6, h2 - 4, h2 - 6], { hh: m2, left: h2 - 6, right: h2 - 6, bw: n3 - 2 * (h2 - 6) };
+    let r3 = n3 - 2 * (h2 + closeSide + 4);
+    return _2.lay.w = r3, _2.lay.h = m2, _2.lay.abs = { x: (n3 - r3) / 2, y: 0 }, v2.lay.abs = { x: n3 - h2 - closeSide, y: (m2 - closeSide) / 2 }, y2.lay.pad = [0, h2 - 6, h2 - 4, h2 - 6], { hh: m2, left: h2 - 6, right: h2 - 6, bw: n3 - 2 * (h2 - 6) };
   }, place: (e3, t3, n3, r3) => {
     f2.lay.w = n3, f2.lay.h = void 0, f2.measure(), f2.lay.h = Math.min(f2.mh, r3), f2.measure(), f2.lay.abs = { x: (e3 - n3) / 2, y: (t3 - f2.mh) / 2 };
   } };
@@ -1037,6 +1083,7 @@ var zn = class {
         let e3 = g2.add(y2());
         e3.lay.abs = { x: 4, y: -4 };
       }
+      touchAction(g2, { font: 14 });
     }, c2 = (e3, n3) => () => {
       t2.tab = e3, n3 !== void 0 && (t2.zone = n3);
     };
@@ -1122,7 +1169,7 @@ var zn = class {
       let e3 = p2.add(new H(r2, { dir: `col`, align: `start`, gap: 1, grow: 1, shrink: 1 }));
       e3.add(g2).setWrap(Math.max(40, b2)), e3.add(y2);
     } else g2.lay.grow = 1, p2.add(g2).setWrap(Math.max(40, b2 - (E2 ? y2.mw + 7 : 0))), p2.add(y2);
-    return f2;
+    return touchAction(f2, { font: 14 });
   }
   update() {
     this.root.layout();
@@ -1221,14 +1268,15 @@ function Un(e2) {
   }
   function _e2() {
     N2(), ft();
-    let t3 = j2.c.getWorldTransformMatrix(), n3 = t3.tx / p2 + j2.w - 200, r2 = t3.ty / p2 + j2.h + 6;
+    let t3 = j2.c.getWorldTransformMatrix(), side = touchUnits(f2, 44, 38), padding = touchUnits(f2, 8, 8), gap = touchUnits(f2, 6, 6), bounds = fitEntryMenu({ width: v2(), height: S2(), anchor: { x: t3.tx / p2, y: t3.ty / p2, w: j2.w, h: j2.h }, menuWidth: touchUnits(f2, 240, 200), contentHeight: ee.length * side + (ee.length - 1) * gap + 2 * padding, safe: s2, gap: padding });
     ge2 = e2.add.zone(0, 0, e2.scale.width, e2.scale.height).setOrigin(0, 0).setDepth(8999).setInteractive(), ge2.on(`pointerdown`, (e3, t4, n4, r3) => {
       r3.stopPropagation(), N2();
     });
-    let i3 = M2 = new ct(e2, { screen: true, depth: 9e3, place: () => [n3, r2], lay: {} }), a3 = i3.top.add(new B(i3, { dir: `col`, align: `stretch`, gap: 6, pad: 8, w: 200 }, `pop-face`, ht));
+    let i3 = M2 = new ct(e2, { screen: true, depth: 9e3, place: () => [bounds.x, bounds.y], lay: {} }), a3 = i3.top.add(new B(i3, { dir: `col`, align: `stretch`, w: bounds.w, h: bounds.h }, `pop-face`, ht)), list = a3.add(new xt(i3, { grow: 1, shrink: 1 }, { content: { dir: `col`, align: `stretch`, gap, pad: padding } }));
+    a3.c.name = `login:language-menu`, list.hintW = bounds.w;
     a3.cloudIf = () => false, ee.forEach(([t4, n4]) => {
-      let r3 = t4 === b.locale, o3 = Mt.gold, s3 = a3.add(new B(i3, { dir: `row`, align: `center`, justify: `between`, gap: 8, minH: 38, pad: [0, 10] }, r3 ? `mau-pill-gold-on` : `mau-pill-gold-off`, r3 ? o3.on : o3.off)), c3 = s3.add(new H(i3, { dir: `row`, align: `center`, gap: 8 }));
-      c3.add(se2(i3, t4, 16)), c3.add(new V(i3, {}, { px: i3.fs(`md`), weight: 800, color: r3 ? o3.ink[0] : o3.ink[1] }, n4)), r3 && s3.add(zt(i3, true, 20)), s3.onTap(() => {
+      let r3 = t4 === b.locale, o3 = Mt.gold, s3 = list.content.add(new B(i3, { dir: `row`, align: `center`, justify: `between`, gap: 8, minH: side, pad: [0, 10] }, r3 ? `mau-pill-gold-on` : `mau-pill-gold-off`, r3 ? o3.on : o3.off)), c3 = s3.add(new H(i3, { dir: `row`, align: `center`, gap: 8 }));
+      c3.add(se2(i3, t4, 16)), c3.add(new V(i3, {}, { px: touchFont(i3, 14, i3.fs(`md`)), weight: 800, color: r3 ? o3.ink[0] : o3.ink[1] }, n4)), r3 && s3.add(zt(i3, true, 20)), s3.c.name = `login:locale:${t4}`, s3.onTap(() => {
         N2(), y(t4).catch(() => dt(e2, pt(j2), x(`ui.settings.langFail`)));
       });
     }), i3.layout(true), R() || (i3.holder.setAlpha(0).setY(-6 * p2), e2.tweens.add({ targets: i3.holder, alpha: 1, y: 0, duration: 160, ease: `Cubic.easeOut` }));
@@ -1248,7 +1296,7 @@ function Un(e2) {
   })), Oe2 = a2 ? f2.fs(`xl`) * 1.15 : E2(30, 21.5);
   De2.label.style({ px: Oe2, weight: 800 }), a2 && De2.label.setLetterSpacing(0.04 * Oe2);
   let ke2 = () => {
-    De2.label.style({ color: z.navy900, ...w2 && { px: Oe2, weight: 800 } });
+    De2.label.style({ color: z.navy900, ...w2 && { px: touchFont(f2, 18, Oe2), weight: 800 } });
   };
   ke2();
   let Ae2 = F2.add(new B(f2, { dir: `row`, align: `center`, justify: `center`, minH: o2 ? 36 : 42 }, `login-pill`, un));
@@ -1316,9 +1364,16 @@ function Un(e2) {
     let t3 = e3 * Lt2;
     ye2.lay.w = Se2.lay.w = e3, ye2.lay.h = Se2.lay.h = t3, xe2.lay.abs = { x: -0.08 * e3, y: -0.12 * t3 }, xe2.lay.w = e3 * 1.16, xe2.lay.h = t3 * 1.24, ve2.measure();
   };
+  if (D.touch) {
+    touchAction(oe2), touchAction(j2), touchAction(De2, { height: 48, font: 18 }), touchAction(Ae2), touchAction(I2), touchAction(Re2), touchAction(wt2);
+    for (const action of Et2) touchAction(action, { square: true });
+    F2.lay.gap = touchUnits(f2, 8);
+    if (a2) qe2.shown = false;
+  }
+  De2.c.name = `login:enter`, I2.c.name = `login:account`, j2.c.name = `login:language`, oe2.c.name = `login:install`, wt2.c.name = `login:news`;
   function Bt2() {
     let e3 = v2(), n3 = S2(), r2 = e3 / 100, c3 = n3 / 100;
-    i2 ? (X2 = 16 + s2.l, Z2 = e3 - X2 - 16 - s2.r, It2 = Math.min(54 * r2, 25 * c3, 400), Pt2 = Math.min(O2 ? Q(f2, 472) : 400, Z2)) : a2 ? (X2 = 20 + s2.l, Z2 = Math.min(320, 40 * r2), It2 = Math.min(300, 34 * r2, 52 * c3, Z2), Pt2 = Z2) : (X2 = 6 * r2, Z2 = Math.min(560 + 6 * r2, e3) - X2, It2 = Math.min(400, 28 * r2, 44 * c3), Pt2 = Math.min(Q(f2, 472), Z2)), gt(be2) && (Lt2 = be2.naturalHeight / be2.naturalWidth), Rt2(It2), F2.lay.w = Pt2;
+    i2 ? (X2 = 16 + s2.l, Z2 = e3 - X2 - 16 - s2.r, It2 = Math.min(54 * r2, 25 * c3, 400), Pt2 = Math.min(O2 ? Q(f2, 472) : 400, Z2)) : a2 ? (X2 = 20 + s2.l, Z2 = Math.min(D.touch ? touchUnits(f2, 360) : 320, 44 * r2), It2 = Math.min(300, 34 * r2, 52 * c3, Z2), Pt2 = Z2) : (X2 = 6 * r2, Z2 = Math.min(560 + 6 * r2, e3) - X2, It2 = Math.min(400, 28 * r2, 44 * c3), Pt2 = Math.min(Q(f2, 472), Z2)), gt(be2) && (Lt2 = be2.naturalHeight / be2.naturalWidth), Rt2(It2), F2.lay.w = Pt2;
     for (let e4 of [Te2, Ee2, Ae2, Be2.chip]) e4.lay.w = Pt2;
     Ie2(), bn(He2, Pt2 - (O2 ? 76 : 56), w2 ? E2(17, 12.5) : f2.fs(`sm`), 800);
     for (let e4 of qe2.kids) bn(e4, Pt2 + 24, O2 ? Yt(13) : f2.fs(`xs`), 600);
@@ -1328,7 +1383,7 @@ function Un(e2) {
     let d3 = i2 ? Z2 : a2 ? e3 * 0.6 : e3 * 0.55;
     $e2.lay.pad = [0, i2 ? 4 : 16], bn(et2, d3 - (i2 ? 8 : 32), l2, 700), bn(tt2, Math.min(44 * Gn(ot2) / p2, d3 - 32), ot2, 700), L2.lay.w = d3;
     let m2 = i2 && o2 && te.max <= 640;
-    m2 && !Y2 ? (L2.detach(_t2), Y2 = L2.add(new xt(f2, {}, { axis: `x`, bar: false, content: { dir: `row`, align: `center`, justify: `center`, pad: [2, 3] } })), Y2.content.add(_t2)) : !m2 && Y2 && (Y2.content.detach(_t2), L2.remove(Y2), Y2 = null, L2.add(_t2)), _t2.lay.dir = o2 && !t2.el && !Y2 ? `col` : `row`, Y2 && (Y2.lay.w = d3), At2.fit(i2 ? { w: Math.min(560, e3), x: (e3 - Math.min(560, e3)) / 2, maxH: n3 - 40 - s2.t, bottom: true, safeB: s2.b } : a2 ? { w: Math.min(400, 52 * r2), x: 16 + s2.l, maxH: n3 - 16, bottom: false, safeB: 0 } : { w: Math.min(440, e3 - 32), x: 6 * r2 + 280 - Math.min(440, e3 - 32) / 2, maxH: n3 - 24, bottom: false, safeB: 0 }), u2.resize(), f2.dirty();
+    m2 && !Y2 ? (L2.detach(_t2), Y2 = L2.add(new xt(f2, {}, { axis: `x`, bar: false, content: { dir: `row`, align: `center`, justify: `center`, pad: [2, 3] } })), Y2.content.add(_t2)) : !m2 && Y2 && (Y2.content.detach(_t2), L2.remove(Y2), Y2 = null, L2.add(_t2)), _t2.lay.dir = o2 && !t2.el && !Y2 ? `col` : `row`, Y2 && (Y2.lay.w = d3), At2.fit({ ...(i2 ? { w: Math.min(560, e3), x: (e3 - Math.min(560, e3)) / 2, maxH: n3 - 40 - s2.t, bottom: true, safeB: s2.b } : a2 ? { w: Math.min(touchUnits(f2, 400, 400), 52 * r2), x: 16 + s2.l, maxH: n3 - 16, bottom: false, safeB: 0 } : { w: Math.min(440, e3 - 32), x: 6 * r2 + 280 - Math.min(440, e3 - 32) / 2, maxH: n3 - 24, bottom: false, safeB: 0 }), safe: s2 }), u2.resize(), f2.dirty();
   }
   h2.before = (e3, t3) => {
     let n3 = t3 / 100;
@@ -1352,7 +1407,15 @@ function Un(e2) {
         let t4 = 50 + s2.t;
         Kt2(d2, { x: 0, y: t4, w: e3, h: Math.max(0, r2 + 44 - t4), fx: 0.83, bx: 0.17, hf: 1, hb: 0.92 });
       }
-    } else if (a2) ve2.lay.abs = { x: X2, y: 52 + s2.t }, F2.lay.abs = { x: X2, y: t3 - 40 - s2.b - F2.mh }, L2.lay.abs = { x: e3 * 0.4, b: 10 + s2.b }, Kt2(d2, { x: e3 * 0.4, y: 0, w: e3 * 0.6, h: t3, fx: 0.62, bx: 0.24, hf: 1, hb: 0.84 });
+    } else if (a2) {
+      const formBottom = D.touch ? St2.mh + touchUnits(f2, 18) : 40;
+      const formTop = Math.max(touchUnits(f2, 64, 52) + s2.t, t3 - formBottom - s2.b - F2.mh);
+      const logoTop = touchUnits(f2, 8, 8) + s2.t;
+      const availableLogo = Math.max(0, formTop - logoTop - touchUnits(f2, 8, 8));
+      ve2.shown = !D.touch || availableLogo >= touchUnits(f2, 28);
+      if (D.touch && ve2.shown) Rt2(Math.min(It2, availableLogo / Lt2));
+      ve2.lay.abs = { x: X2, y: logoTop }, F2.lay.abs = { x: X2, y: formTop }, L2.lay.abs = { x: e3 * 0.48, b: touchUnits(f2, 60, 10) + s2.b }, Kt2(d2, { x: e3 * 0.43, y: 0, w: e3 * 0.57, h: t3, fx: 0.62, bx: 0.24, hf: 1, hb: 0.84 });
+    }
     else {
       ve2.lay.abs = { x: c3, y: u3 };
       let n4 = u3 + ve2.mh + 18, r3 = 88 + s2.b;
@@ -1393,7 +1456,7 @@ function Un(e2) {
     let s3 = t2.last;
     I2.shown = !t2.ad && (r2 || !!s3);
     let c3 = r2 ? ze() : s3;
-    Me2.shown = !!c3, Me2.text = x(r2 ? `ui.login.account` : `ui.login.lastUser`), Ne2.text = c3 || x(Le() ? `ui.settings.gamota` : `ui.login.accGuest`), Fe2.shown = Pe2.shown = r2, Ie2(), Re2.shown = !t2.ad && !r2 && t2.gmFirst, He2.text = l(t2.error), Be2.chip.shown = r2 && !!t2.error && !t2.sheet, qe2.shown = !(a2 && I2.shown), Xe2.shown = a2 && I2.shown, f2.dirty();
+    Me2.shown = !!c3, Me2.text = x(r2 ? `ui.login.account` : `ui.login.lastUser`), Ne2.text = c3 || x(Le() ? `ui.settings.gamota` : `ui.login.accGuest`), Fe2.shown = Pe2.shown = r2, Ie2(), Re2.shown = !t2.ad && !r2 && t2.gmFirst, He2.text = l(t2.error), Be2.chip.shown = r2 && !!t2.error && !t2.sheet, qe2.shown = !a2, Xe2.shown = false, f2.dirty();
   })), c2.push(K(() => {
     wt2.shown = !t2.ad && t2.notices.length > 0, Ot2.text = t2.ver, Ot2.shown = !!t2.ver, re2.shown = !t2.ad && !Ye.installed, j2.shown = !t2.ad, Et2[0].shown = !t2.ad && Vt(), Et2[1].shown = !t2.ad, ue2.text = ee.find(([e3]) => e3 === b.locale)?.[1] ?? b.locale, f2.dirty();
   }));
@@ -1466,7 +1529,7 @@ function Un(e2) {
     on2 || (f2.layout(), M2?.layout(), At2.update(), jt2.update(), Nt2?.update(), en2?.update());
   };
   e2.events.on($.Scenes.Events.UPDATE, sn2);
-  let cn2 = () => Bt2();
+  let cn2 = () => { N2(); Bt2(); };
   return e2.scale.on(`resize`, cn2), () => {
     on2 = true;
     for (let e3 of c2) e3();

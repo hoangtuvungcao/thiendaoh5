@@ -7,6 +7,7 @@ import { u as a } from "../core/assets.v2.js";
 import { t as o } from "../engine/phaser.js";
 import { h as s, r as c, t as l } from "./node.js";
 import { a as u, f as d, p as f } from "./pop.v2.js";
+import { placeScrollBarSlice, placeScrollCamera } from "./scrollRenderState.js";
 var p = e(o(), 1), m = parseInt(r.sky50.slice(1), 16), h = 4, g = 2, _ = (e3) => e3 < 1 ? 0 : e3, v = 0.998, y = 0.028, b = 2.5, x = 0.55, S = (e3, t2) => (1 - 1 / (e3 * x / Math.max(1, t2) + 1)) * t2, C = (e3, t2) => t2 * e3 / (x * Math.max(1e-3, t2 - e3)), w = (e3, t2, n2) => e3 < 0 ? -S(-e3, n2) : e3 > t2 ? t2 + S(e3 - t2, n2) : e3, T = (e3, t2, n2) => e3 < 0 ? -C(Math.min(-e3, n2 * 0.99), n2) : e3 > t2 ? t2 + C(Math.min(e3 - t2, n2 * 0.99), n2) : e3, E = 0.85, D = class {
   main;
   top;
@@ -271,10 +272,8 @@ var V = /* @__PURE__ */ new WeakMap(), H = class e2 extends c {
     if (this.gone) return;
     let e3 = this.k, t2 = P(this), n2 = { x: t2.x, y: t2.y, w: this.w * e3 * t2.s, h: this.h * e3 * t2.s }, r2 = e3 * t2.s, [i2, a2, o2] = this.bleed, s2 = F({ x: n2.x - i2 * r2, y: n2.y - a2 * r2, w: n2.w + (i2 + o2) * r2, h: n2.h + a2 * r2 }, t2.clip);
     this.view = s2, this.whole = s2.h >= n2.h - 1 && s2.w >= n2.w - 1;
-    let c2 = this.cam;
-    c2.setVisible(t2.shown && s2.w >= 1 && s2.h >= 1 && t2.alpha > 0.01), this.content.c.setAlpha(Math.min(1, t2.alpha)), c2.setViewport(Math.round(s2.x), Math.round(s2.y), Math.max(1, Math.round(s2.w)), Math.max(1, Math.round(s2.h)));
-    let l2 = Math.max(0.01, t2.s);
-    if (c2.setZoom(l2), c2.setScroll((this.axis === `x` ? this.pos * e3 : 0) + (Math.round(s2.x) - n2.x) / l2, (this.axis === `y` ? this.pos * e3 : 0) + (Math.round(s2.y) - n2.y) / l2), this.pins.some((e4) => !e4.c.active)) for (let e4 of this.pins.filter((e5) => !e5.c.active)) this.unpin(e4);
+    placeScrollCamera(this, t2, s2, n2);
+    if (this.pins.some((e4) => !e4.c.active)) for (let e4 of this.pins.filter((e5) => !e5.c.active)) this.unpin(e4);
     for (let e4 of this.pins) {
       if (!e4.parent || !this.seen(e4)) {
         this.covers.get(e4)?.setVisible(false);
@@ -304,13 +303,15 @@ var V = /* @__PURE__ */ new WeakMap(), H = class e2 extends c {
     let e3 = this.bar, t2 = this.barHot, n2 = this.track;
     if (!e3 || !t2 || !n2) return;
     if (this.max <= 0) {
-      e3.setVisible(false), t2.setVisible(false), n2.setVisible(false);
+      e3.visible && e3.setVisible(false), t2.visible && t2.setVisible(false), n2.visible && n2.setVisible(false);
       return;
     }
-    let r2 = this.k, i2 = this.axis === `y`, a2 = i2 ? this.h : this.w, o2 = a2 - (i2 ? this.barEnd() : 0), s2 = Math.min(Math.max(1, o2 - 4), Math.max(24, o2 * a2 / (a2 + this.max))), c2 = Math.max(0, Math.min(1, this.pos / this.max)), l2 = this.pos + 2 + c2 * (o2 - s2 - 4), u2 = (i2 ? this.w : this.h) - h - g, d2 = (e4, t3, n3) => e4.setPosition(Math.round((i2 ? u2 : t3) * r2), Math.round((i2 ? t3 : u2 + h) * r2)).setAngle(i2 ? 0 : -90).setSize(Math.max(1, Math.round(h * r2)), Math.max(1, Math.round(n3 * r2)));
-    d2(n2.setVisible(true), this.pos + 2, Math.max(1, o2 - 4));
+    let r2 = this.k, i2 = this.axis === `y`, a2 = i2 ? this.h : this.w, o2 = a2 - (i2 ? this.barEnd() : 0), s2 = Math.min(Math.max(1, o2 - 4), Math.max(24, o2 * a2 / (a2 + this.max))), c2 = Math.max(0, Math.min(1, this.pos / this.max)), l2 = this.pos + 2 + c2 * (o2 - s2 - 4), u2 = (i2 ? this.w : this.h) - h - g, d2 = (e4, t3, n3, visible) => placeScrollBarSlice(e4, Math.round((i2 ? u2 : t3) * r2), Math.round((i2 ? t3 : u2 + h) * r2), Math.max(1, Math.round(h * r2)), Math.max(1, Math.round(n3 * r2)), i2 ? 0 : -90, visible);
+    d2(n2, this.pos + 2, Math.max(1, o2 - 4), true);
     let f2 = this.hot || this.holding;
-    d2(e3.setVisible(!f2), l2, s2), d2(t2.setVisible(f2), l2, s2), e3.setAlpha(Math.max(this.barA, E));
+    d2(e3, l2, s2, !f2), d2(t2, l2, s2, f2);
+    let alpha = Math.max(this.barA, E);
+    e3.alpha !== alpha && e3.setAlpha(alpha);
   }
   fadeSig = ``;
   paintFade() {

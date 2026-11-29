@@ -5,6 +5,8 @@ import { t as n } from "../engine/phaser.js";
 import { r } from "./node.js";
 import { j as i } from "./layout.v2.js";
 import { E as a, c as o, p as s } from "./pop.v2.js";
+import { v as viewport } from "../core/t.js";
+import { u as scrimPixelRatio } from "../core/assets.v2.js";
 var c = e(n(), 1), l = { soft: [1318460, 0.35], veil: [658974, 0.55], strong: [658974, 0.78], dusk: [2433634, 0.52] }, u = class e2 extends r {
   box;
   veil;
@@ -20,15 +22,19 @@ var c = e(n(), 1), l = { soft: [1318460, 0.35], veil: [658974, 0.55], strong: [6
   }
   static pads() {
     let e3 = getComputedStyle(document.documentElement), t2 = (t3) => parseFloat(e3.getPropertyValue(t3)) || 0;
-    return [Math.max(12, t2(`--safe-top`)), Math.max(12, t2(`--safe-bottom`))];
+    return [Math.max(12, t2(`--safe-top`)), Math.max(12, t2(`--safe-bottom`)), Math.max(12, t2(`--safe-left`)), Math.max(12, t2(`--safe-right`))];
+  }
+  get pads() {
+    let pads = e2.pads();
+    return viewport.touch && viewport.narrow ? pads.map(value => value * scrimPixelRatio / this.k) : [pads[0], pads[1], 12, 12];
   }
   get inner() {
-    let [t2, n2] = e2.pads(), r2 = this.scene.scale.width / this.k, i2 = this.scene.scale.height / this.k;
-    return { w: Math.max(0, r2 - 24), h: Math.max(0, i2 - t2 - n2) };
+    let [t2, n2, left, right] = this.pads, r2 = this.scene.scale.width / this.k, i2 = this.scene.scale.height / this.k;
+    return { w: Math.max(0, r2 - left - right), h: Math.max(0, i2 - t2 - n2) };
   }
   arrange(t2, n2, r2, i2) {
-    let [a2, o2] = e2.pads();
-    this.box.lay.abs = { x: 12, y: a2 }, this.box.lay.w = Math.max(0, r2 - 24), this.box.lay.h = Math.max(0, i2 - a2 - o2), this.box.measure(), super.arrange(t2, n2, r2, i2), this.veil.setDisplaySize(Math.max(1, Math.round(r2 * this.k)), Math.max(1, Math.round(i2 * this.k)));
+    let [a2, o2, left, right] = this.pads;
+    this.box.lay.abs = { x: left, y: a2 }, this.box.lay.w = Math.max(0, r2 - left - right), this.box.lay.h = Math.max(0, i2 - a2 - o2), this.box.measure(), super.arrange(t2, n2, r2, i2), this.veil.setDisplaySize(Math.max(1, Math.round(r2 * this.k)), Math.max(1, Math.round(i2 * this.k)));
   }
   fadeIn() {
     let e3 = l[this.tone][1];

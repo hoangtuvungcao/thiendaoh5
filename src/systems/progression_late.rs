@@ -1,15 +1,19 @@
 //! Late progression. Public client numbers are kept verbatim; server-only
 //! acquisition/trial policies are documented in COMPLETION_LOCAL_RULES.
 use super::{add_modifiers, owned_material};
-use crate::state::{AppState, MapRoom};
+use crate::state::{AppState, MapRoom, PlayerRoomEntity};
 use crate::systems::inventory_smith::{
     character_level, hourly_linh_thach, insert_owned_item, pay_cost,
 };
 use crate::ws::{broadcast_room_packet, send_room_msg};
 use anyhow::{ensure, Context};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+#[cfg(test)]
+#[path = "progression_lightning_tests.rs"]
+mod lightning_tests;
 #[cfg(test)]
 #[path = "progression_liveops_progress_tests.rs"]
 mod liveops_progress_tests;
@@ -99,6 +103,17 @@ fn points(id: &str, lv: i64) -> i64 {
         lv
     }
 }
+/// Keep the server's passive-skill cap in lockstep with the public client.
+///
+/// The client raises ordinary skills to level 10 through the first three
+/// realms, then adds two levels per realm.  Tâm Pháp cores use that skill cap
+/// (rather than a separate `1 + realm * 2` cap), so a character in an early
+/// realm can still train the first three core ranks when the passive skill is
+/// unlocked.
+fn core_skill_cap(skill: &Value, realm: i64) -> i64 {
+    let realm_cap = 10 + 2 * (realm - 3).max(0);
+    skill["maxLevel"].as_i64().unwrap_or(20).min(realm_cap)
+}
 fn passive_ids(state: &AppState, ch: &Value) -> Vec<String> {
     let mut skills: Vec<_> = state
         .skills_catalog
@@ -180,10 +195,9 @@ fn validate_page(state: &AppState, ch: &Value, page: &Value) -> anyhow::Result<(
                 .and_then(|id| state.skills_catalog.get(id))
                 .context("Phái chưa có lõi kỹ năng này.")?;
             let required = [0, 1, 5, 10, 15, 20][lv as usize];
-            let cap = 1 + ch["realm"].as_i64().unwrap_or(0) * 2;
+            let cap = core_skill_cap(skill, ch["realm"].as_i64().unwrap_or(0));
             ensure!(
-                character_level(ch) >= skill["unlock"].as_i64().unwrap_or(0)
-                    && required <= cap.min(skill["maxLevel"].as_i64().unwrap_or(20)),
+                character_level(ch) >= skill["unlock"].as_i64().unwrap_or(0) && required <= cap,
                 "Chưa đủ cấp/cảnh giới để luyện lõi."
             );
         }
@@ -304,6 +318,7 @@ pub(super) fn action(
     // All callers mutate an isolated persisted candidate. Keep direct helpers atomic too.
     let mut next = ch.clone();
     action_inner(state, &mut next, msg, data, day, now, draw)?;
+    sync_progression_milestones(&mut next);
     *ch = next;
     Ok(true)
 }
@@ -342,11 +357,11 @@ fn action_inner(
                 cleared
             };
             let secs = [60, 64, 68, 72, 76, 80, 84, 88, 96][(k % 9) as usize];
-            ch["trial"] = json!({"lk":true,"k":k,"at":now,"ends":now+secs*1000,"next":now+3000,"map":ch["map"],"lastTick":now,"practice":cleared>=81||cleared>=cap,"maxHp":ch["stats"]["maxHp"]});
+            ch["trial"] = json!({"lk":{"k":k},"k":k,"at":now,"ends":now+secs*1000,"next":now+3000,"map":ch["map"],"lastTick":now,"practice":cleared>=81||cleared>=cap,"maxHp":ch["stats"]["maxHp"]});
             ch["action"] = json!("tribulation");
         }
         "lkQuit" => {
-            ensure!(ch["trial"]["lk"] == true, "Không ở trong Lôi Kiếp.");
+            ensure!(is_lightning_trial(&ch["trial"]), "Không ở trong Lôi Kiếp.");
             ch["trial"] = Value::Null;
             ch["action"] = json!("");
         }
@@ -706,6 +721,258 @@ pub(crate) fn gain_combat_energy(ch: &mut Value, now: i64) {
     }
 }
 
+fn own_permanent(ch: &mut Value, category: &str, id: &str) {
+    object(&mut ch[category]);
+    if !ch[category]["own"].is_array() {
+        ch[category]["own"] = json!([]);
+    }
+    let owned = ch[category]["own"].as_array_mut().unwrap();
+    if !owned.iter().any(|v| v == id) {
+        owned.push(json!(id));
+    }
+    if category == "titles" {
+        if let Some(expiry) = ch[category]["exp"].as_object_mut() {
+            expiry.remove(id);
+        }
+    }
+}
+
+/// activityDrops.ea/jr and maps.Xc: these are earned milestones, with no
+/// client claim command. Frames are also owned explicitly for collection UI.
+fn sync_progression_milestones(ch: &mut Value) {
+    let cleared = ch["lk"]["n"].as_i64().unwrap_or(0);
+    for (at, title, frame) in [
+        (9, "lkDanLoi", "khungLk9"),
+        (27, "lkTieuThanh", "khungLk27"),
+        (54, "lkDaiThanh", "khungLk54"),
+        (81, "lkLoiTon", "khungLk81"),
+    ] {
+        if cleared >= at {
+            own_permanent(ch, "titles", title);
+            own_permanent(ch, "cos", frame);
+        }
+    }
+    if FORMS
+        .iter()
+        .all(|id| ch["tt"]["n"][*id].as_i64().unwrap_or(0) >= 28)
+    {
+        own_permanent(ch, "titles", "ttTuTuong");
+    }
+    for (at, title) in [(10, "dao10"), (50, "dao50"), (100, "dao100")] {
+        if ch["dq"]["vi"].as_i64().unwrap_or(0) >= at {
+            own_permanent(ch, "titles", title);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum LightningKind {
+    Xich,
+    Mua,
+    Duoi,
+}
+impl LightningKind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Xich => "xich",
+            Self::Mua => "mua",
+            Self::Duoi => "duoi",
+        }
+    }
+    fn every(self) -> i64 {
+        match self {
+            Self::Xich => 7000,
+            Self::Mua => 8000,
+            Self::Duoi => 9000,
+        }
+    }
+    fn windup(self) -> i64 {
+        match self {
+            Self::Xich => 1300,
+            Self::Mua => 1200,
+            Self::Duoi => 1100,
+        }
+    }
+    fn radius(self) -> f64 {
+        match self {
+            Self::Xich => 1.1,
+            Self::Mua => 1.0,
+            Self::Duoi => 1.3,
+        }
+    }
+}
+
+fn lightning_pattern(stage: usize) -> (&'static [LightningKind], f64) {
+    use LightningKind::*;
+    match (stage / 9).min(8) {
+        0 => (&[Xich], 1.0),
+        1 => (&[Mua], 1.0),
+        2 => (&[Duoi], 1.0),
+        3 => (&[Xich, Mua], 1.1),
+        4 => (&[Mua, Duoi], 1.1),
+        5 => (&[Xich, Duoi], 1.05),
+        6 => (&[Xich, Mua, Duoi], 1.25),
+        7 => (&[Xich, Mua, Duoi], 1.15),
+        _ => (&[Xich, Mua, Duoi], 1.05),
+    }
+}
+
+fn is_lightning_trial(trial: &Value) -> bool {
+    // Older local trials used a boolean; the public renderer reads lk.k.
+    trial["lk"] == true || trial["lk"]["k"].as_u64().is_some_and(|k| k < 81)
+}
+
+pub(super) fn lightning_result(
+    ch: &Value,
+    trial: &Value,
+    now: i64,
+    won: bool,
+    left: bool,
+) -> Value {
+    let k = trial["lk"]["k"]
+        .as_i64()
+        .or_else(|| trial["k"].as_i64())
+        .unwrap_or(0)
+        .clamp(0, 80)
+        + 1;
+    let elapsed = now
+        .saturating_sub(trial["at"].as_i64().unwrap_or(now))
+        .max(0);
+    let practice = trial["practice"] == true;
+    let previous = &ch["lk"]["best"];
+    let week = crate::systems::quest_progress::periods(now).1;
+    let same_week = previous["wk"]
+        .as_str()
+        .is_some_and(|saved| saved == week || saved == week.trim_start_matches('W'));
+    let record = won
+        && (!same_week
+            || k > previous["k"].as_i64().unwrap_or(0)
+            || (k == previous["k"].as_i64().unwrap_or(0)
+                && elapsed < previous["ms"].as_i64().unwrap_or(i64::MAX)));
+    let mark = if won && !practice {
+        match k {
+            9 => Some("lkDanLoi"),
+            27 => Some("lkTieuThanh"),
+            54 => Some("lkDaiThanh"),
+            81 => Some("lkLoiTon"),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let max_hp = ch["stats"]["maxHp"].as_f64().unwrap_or(1.).max(1.);
+    json!({"act":"loiKiep","won":won,"left":left,"k":k,"luyen":practice,
+        "ms":elapsed,"hp":(ch["hp"].as_f64().unwrap_or(0.)/max_hp).clamp(0.,1.),
+        "res":(ch["lk"]["tl"].as_i64().unwrap_or(0).max(0) as f64*0.0015).min(0.4),
+        "rec":record,"tier":if won&&!practice&&k%9==0 {k/9}else{0},"mark":mark,
+        "items":if won {json!([{"id":"loiTuy","qty":if practice {6}else{10},"bound":true}])}else{json!([])}})
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LightningStrike {
+    kind: LightningKind,
+    warn_at: i64,
+    #[serde(default)]
+    hit_at: Option<i64>,
+    #[serde(default)]
+    x: Option<f64>,
+    #[serde(default)]
+    y: Option<f64>,
+}
+
+/// The public catalog supplies counts, radii, spacing and cadence. The
+/// server chooses chain direction and uniform rain positions; chasing bolts
+/// capture the actual room position only when their own warning begins.
+fn lightning_wave(
+    kind: LightningKind,
+    x: f64,
+    y: f64,
+    now: i64,
+    draw: &mut dyn FnMut() -> f64,
+) -> Vec<LightningStrike> {
+    let amount = match kind {
+        LightningKind::Xich => 5,
+        LightningKind::Mua => 7,
+        LightningKind::Duoi => 3,
+    };
+    let angle = draw().clamp(0.0, 1.0) * std::f64::consts::TAU;
+    (0..amount)
+        .map(|i| {
+            let (warn_at, position) = match kind {
+                LightningKind::Xich => {
+                    let distance = (i as f64 - 2.0) * 1.5;
+                    (
+                        now,
+                        Some((x + angle.cos() * distance, y + angle.sin() * distance)),
+                    )
+                }
+                LightningKind::Mua => {
+                    let direction = draw().clamp(0.0, 1.0) * std::f64::consts::TAU;
+                    let distance = draw().clamp(0.0, 1.0).sqrt() * 5.0;
+                    (
+                        now + i * 250,
+                        Some((
+                            x + direction.cos() * distance,
+                            y + direction.sin() * distance,
+                        )),
+                    )
+                }
+                LightningKind::Duoi => (now + i * 800, None),
+            };
+            LightningStrike {
+                kind,
+                warn_at,
+                hit_at: None,
+                x: position.map(|p| p.0),
+                y: position.map(|p| p.1),
+            }
+        })
+        .collect()
+}
+
+fn lightning_guardians(
+    ch: &Value,
+    player: &PlayerRoomEntity,
+    presence: &[(u64, String, f64, f64)],
+    characters: &HashMap<u64, Value>,
+) -> usize {
+    let mut seen = std::collections::HashSet::new();
+    presence
+        .iter()
+        .filter(|(aid, name, x, y)| {
+            if *aid == player.account_id
+                || !seen.insert(*aid)
+                || (player.x - x).hypot(player.y - y) > 12.0
+            {
+                return false;
+            }
+            let friend = ch["friends"].as_array().is_some_and(|friends| {
+                friends.iter().any(|f| {
+                    f.as_str() == Some(name)
+                        || f["aid"].as_u64() == Some(*aid)
+                        || f["name"].as_str() == Some(name)
+                })
+            });
+            let partner = ch["partner"]
+                .as_str()
+                .or_else(|| ch["partner"]["name"].as_str());
+            let party = ch["svParty"]["members"]
+                .as_array()
+                .is_some_and(|members| members.iter().any(|v| v.as_u64() == Some(*aid)))
+                || ch["party"].as_str().is_some_and(|party| {
+                    !party.is_empty()
+                        && characters
+                            .get(aid)
+                            .is_some_and(|other| other["party"] == party)
+                });
+            friend || partner == Some(name) || party
+        })
+        .take(3)
+        .count()
+}
+
 fn record_lightning_clear(ch: &mut Value, cleared: i64, started: i64, now: i64) {
     let week = crate::systems::quest_progress::periods(now).1;
     object(&mut ch["lk"]);
@@ -727,6 +994,39 @@ fn record_lightning_clear(ch: &mut Value, cleared: i64, started: i64, now: i64) 
     }
 }
 
+fn grant_lightning_clear(
+    state: &AppState,
+    ch: &mut Value,
+    trial: &Value,
+    qty: i64,
+    now: i64,
+) -> anyhow::Result<bool> {
+    match grant(state, ch, "loiTuy", qty) {
+        Ok(()) => Ok(false),
+        Err(error) if error.to_string() == "Túi đồ đã đầy." => {
+            if ch["mail"].is_null() {
+                ch["mail"] = json!([]);
+            }
+            let receipt = format!(
+                "lightning:{}:{}",
+                trial["at"].as_i64().unwrap_or(now),
+                trial["k"].as_i64().unwrap_or(0)
+            );
+            let mails = ch["mail"].as_array_mut().context("Hộp thư không hợp lệ.")?;
+            if !mails.iter().any(|mail| mail["id"] == receipt) {
+                mails.push(
+                    json!({"id":receipt,"from":"Lôi Kiếp","subject":"Lôi Kiếp — thưởng vượt kiếp",
+                    "body":"Túi đồ đầy, Lôi Tủy được giữ trong thư.","at":now,
+                    "expires":now.saturating_add(30*86_400_000),
+                    "items":[{"id":"loiTuy","qty":qty,"bound":true}],"claimed":false,"read":false}),
+                );
+            }
+            Ok(true)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 /// Runs under the world's existing character lock and save schedule.
 pub(crate) fn tick(
     state: &AppState,
@@ -734,8 +1034,46 @@ pub(crate) fn tick(
     characters: &mut HashMap<u64, Value>,
     now: i64,
 ) {
+    tick_with_draw(state, room, characters, now, &mut rand::random::<f64>);
+}
+
+fn tick_with_draw(
+    state: &AppState,
+    room: &mut MapRoom,
+    characters: &mut HashMap<u64, Value>,
+    now: i64,
+    draw: &mut dyn FnMut() -> f64,
+) {
     let mut packets = Vec::new();
+    let presence: Vec<_> = room
+        .players
+        .values()
+        .filter(|p| {
+            p.account_id > 0
+                && p.hp > 0
+                && p.dead_at == 0
+                && state
+                    .active_sessions
+                    .get(&p.account_id)
+                    .is_none_or(|s| s.value() == &p.session_id)
+                && characters
+                    .get(&p.account_id)
+                    .is_some_and(|ch| crate::ws::character_matches_room(ch, room))
+        })
+        .map(|p| (p.account_id, p.name.clone(), p.x, p.y))
+        .collect();
+    let mut player_patches = serde_json::Map::new();
     for player in room.players.values_mut().filter(|p| p.account_id > 0) {
+        if state
+            .active_sessions
+            .get(&player.account_id)
+            .is_some_and(|s| s.value() != &player.session_id)
+        {
+            continue;
+        }
+        let guards = characters.get(&player.account_id).map_or(0, |ch| {
+            lightning_guardians(ch, player, &presence, characters)
+        });
         let Some(ch) = characters.get_mut(&player.account_id) else {
             continue;
         };
@@ -784,68 +1122,167 @@ pub(crate) fn tick(
                 ch["dq"]["dn"] = json!(ch["dq"]["dn"].as_i64().unwrap_or(0) + earned);
             }
         }
-        if ch["trial"]["lk"] != true {
+        if !is_lightning_trial(&ch["trial"]) {
             continue;
         }
         let mut trial = ch["trial"].clone();
+        ch["hp"] = json!(player.hp);
         if player.hp <= 0
             || player.dead_at > 0
             || trial["map"] != room.map_id
             || now - trial["lastTick"].as_i64().unwrap_or(now) > 5000
         {
+            let result = lightning_result(ch, &trial, now, false, player.hp > 0);
             ch["trial"] = Value::Null;
             ch["action"] = json!("");
+            if player.hp > 0 {
+                player.action.clear();
+                player_patches.insert(player.session_id.clone(), json!({"action":""}));
+            }
             send_room_msg(&player.tx, "me", json!({"trial":null,"action":""}));
+            send_room_msg(&player.tx, "actResult", result);
             continue;
         }
         trial["lastTick"] = json!(now);
-        if now >= trial["ends"].as_i64().unwrap_or(i64::MAX) {
-            let practice = trial["practice"] == true;
-            let k = trial["k"].as_i64().unwrap_or(0).clamp(0, 80);
-            let mut won = ch.clone();
-            if grant(state, &mut won, "loiTuy", if practice { 6 } else { 10 }).is_ok() {
-                object(&mut won["lk"]);
-                if !practice {
-                    won["lk"]["n"] = json!((k + 1).max(won["lk"]["n"].as_i64().unwrap_or(0)));
-                }
-                record_lightning_clear(&mut won, k + 1, trial["at"].as_i64().unwrap_or(now), now);
-                won["trial"] = Value::Null;
-                won["action"] = json!("");
-                *ch = won;
-                state.recalculate_character_stats(ch);
-                send_room_msg(&player.tx, "me", ch.clone());
-            }
-            continue;
+        let ends = trial["ends"].as_i64().unwrap_or(i64::MAX);
+        let k = trial["lk"]["k"]
+            .as_u64()
+            .or_else(|| trial["k"].as_u64())
+            .unwrap_or(0)
+            .min(80) as usize;
+        trial["lk"] = json!({"k":k});
+        let (kinds, pace) = lightning_pattern(k);
+        let mut pending: Vec<LightningStrike> =
+            serde_json::from_value(trial["strikes"].clone()).unwrap_or_default();
+        // In-flight trials from the previous implementation keep their one
+        // already-issued strike; future waves use the full public pattern.
+        if let Some(at) = trial["hitAt"].as_i64() {
+            pending.push(LightningStrike {
+                kind: LightningKind::Duoi,
+                warn_at: at - 1100,
+                hit_at: Some(at),
+                x: Some(trial["x"].as_f64().unwrap_or(player.x)),
+                y: Some(trial["y"].as_f64().unwrap_or(player.y)),
+            });
+            trial.as_object_mut().unwrap().remove("hitAt");
         }
-        if trial["hitAt"].as_i64().is_some_and(|at| now >= at) {
-            let x = trial["x"].as_f64().unwrap_or(player.x);
-            let y = trial["y"].as_f64().unwrap_or(player.y);
-            if (player.x - x).hypot(player.y - y) <= 1.3 {
-                let k = trial["k"].as_u64().unwrap_or(0).min(80) as usize;
+        if now < ends {
+            object(&mut trial["waves"]);
+            for kind in kinds {
+                let next = trial["waves"][kind.name()]
+                    .as_i64()
+                    .unwrap_or_else(|| trial["next"].as_i64().unwrap_or(now + 3000));
+                if now >= next {
+                    pending.extend(lightning_wave(*kind, player.x, player.y, now, draw));
+                    trial["waves"][kind.name()] =
+                        json!(now + (kind.every() as f64 / pace).round() as i64);
+                }
+            }
+        }
+        let hp_before = player.hp;
+        let mut waiting = Vec::new();
+        for mut strike in pending {
+            if strike.warn_at > now {
+                waiting.push(strike);
+                continue;
+            }
+            if strike.hit_at.is_none() {
+                if now >= ends {
+                    continue;
+                }
+                let x = *strike.x.get_or_insert(player.x);
+                let y = *strike.y.get_or_insert(player.y);
+                strike.hit_at = Some(now + strike.kind.windup());
+                packets.push(json!({"k":"tele","from":player.session_id,"x":x,"y":y,
+                    "dir":0,"ms":strike.kind.windup(),"shape":{"kind":"circle","radius":strike.kind.radius()},
+                    "lk":strike.kind.name(),"el":"kim"}));
+            }
+            let hit_at = strike.hit_at.unwrap();
+            if hit_at > now {
+                waiting.push(strike);
+                continue;
+            }
+            if hit_at > ends {
+                continue;
+            }
+            let x = strike.x.unwrap_or(player.x);
+            let y = strike.y.unwrap_or(player.y);
+            packets.push(json!({"k":"boom","x":x,"y":y,"r":strike.kind.radius(),
+                "lk":strike.kind.name(),"el":"kim"}));
+            if (player.x - x).hypot(player.y - y) <= strike.kind.radius() {
                 let resist = (ch["lk"]["tl"].as_i64().unwrap_or(0).max(0) as f64 * 0.0015).min(0.4);
                 let damage = (player.max_hp.max(1) as f64
                     * [0.28, 0.29, 0.30, 0.31, 0.32, 0.33, 0.34, 0.35, 0.37][k % 9]
-                    * (1. - resist))
+                    * (1. - resist)
+                    * (1. - 0.03 * guards as f64))
                     .round() as i64;
-                player.hp = (player.hp - damage.max(1)).max(0);
+                let actual = damage.max(1).min(player.hp);
+                player.hp -= actual;
                 ch["hp"] = json!(player.hp);
+                packets.push(json!({"k":"hit","to":player.session_id,"dmg":actual,"crit":false}));
                 if player.hp == 0 {
-                    player.dead_at = now;
-                    player.action = "dead".into();
-                    ch["trial"] = Value::Null;
-                    ch["action"] = json!("dead");
-                    send_room_msg(&player.tx, "me", ch.clone());
-                    continue;
+                    break;
                 }
             }
-            trial.as_object_mut().unwrap().remove("hitAt");
         }
-        if now >= trial["next"].as_i64().unwrap_or(i64::MAX) {
-            trial["x"] = json!(player.x);
-            trial["y"] = json!(player.y);
-            trial["hitAt"] = json!(now + 1300);
-            trial["next"] = json!(now + 7000);
-            packets.push(json!({"_op":"msg","type":"fx","data":{"kind":"telegraph","x":player.x,"y":player.y,"radius":1.3,"durationMs":1300,"color":11163135,"owner":player.session_id}}));
+        trial["strikes"] = json!(waiting);
+        if player.hp != hp_before {
+            player_patches.insert(player.session_id.clone(), json!({"hp":player.hp}));
+        }
+        if player.hp == 0 {
+            let result = lightning_result(ch, &trial, now, false, false);
+            player.dead_at = now;
+            player.action = "dead".into();
+            ch["trial"] = Value::Null;
+            ch["action"] = json!("dead");
+            player_patches.insert(player.session_id.clone(), json!({"hp":0,"action":"dead"}));
+            send_room_msg(&player.tx, "me", ch.clone());
+            send_room_msg(&player.tx, "actResult", result);
+            continue;
+        }
+        if now >= ends {
+            let practice = trial["practice"] == true;
+            let mut won = ch.clone();
+            if let Ok(mailed) =
+                grant_lightning_clear(state, &mut won, &trial, if practice { 6 } else { 10 }, now)
+            {
+                let mut result = lightning_result(ch, &trial, now, true, false);
+                result["mail"] = json!(mailed);
+                object(&mut won["lk"]);
+                if !practice {
+                    won["lk"]["n"] =
+                        json!((k as i64 + 1).max(won["lk"]["n"].as_i64().unwrap_or(0)));
+                }
+                sync_progression_milestones(&mut won);
+                record_lightning_clear(
+                    &mut won,
+                    k as i64 + 1,
+                    trial["at"].as_i64().unwrap_or(now),
+                    now,
+                );
+                won["trial"] = Value::Null;
+                won["action"] = json!("");
+                *ch = won;
+                player.action.clear();
+                player_patches.insert(
+                    player.session_id.clone(),
+                    json!({"hp":player.hp,"action":""}),
+                );
+                state.recalculate_character_stats(ch);
+                send_room_msg(&player.tx, "me", ch.clone());
+                send_room_msg(&player.tx, "actResult", result);
+                if mailed {
+                    let list = ch["mail"].as_array().cloned().unwrap_or_default();
+                    let unread = list.iter().filter(|mail| mail["read"] != true).count();
+                    send_room_msg(&player.tx, "mail", json!({"list":list,"unread":unread}));
+                }
+            } else {
+                // Preserve the completed trial's updated checkpoint while an
+                // invalid reward/mail record is corrected; do not turn a
+                // retryable payout problem into a disconnect failure.
+                ch["trial"] = trial;
+            }
+            continue;
         }
         ch["trial"] = trial;
         send_room_msg(
@@ -854,8 +1291,11 @@ pub(crate) fn tick(
             json!({"trial":ch["trial"],"hp":player.hp,"tuLuyen":ch["tuLuyen"],"thanLuc":ch["thanLuc"]}),
         );
     }
-    for packet in packets {
-        broadcast_room_packet(room, &packet);
+    if !packets.is_empty() {
+        broadcast_room_packet(room, &json!({"_op":"msg","type":"fx","data":packets}));
+    }
+    if !player_patches.is_empty() {
+        broadcast_room_packet(room, &json!({"_op":"patch","players":player_patches}));
     }
 }
 
@@ -864,6 +1304,43 @@ mod tests {
     use super::*;
     fn character() -> Value {
         json!({"realm":10,"layer":9,"sect":"thaiHu","linhThach":1_000_000_000,"wallet":{"ngoc":2000},"inventory":[],"equipment":{},"stats":{"maxHp":1000},"hp":1000,"tuLuyen":{},"skills":{},"map":"lacPhong"})
+    }
+    #[test]
+    fn core_skill_cap_matches_client_realm_progression() {
+        let skill = json!({"maxLevel":20});
+        assert_eq!(core_skill_cap(&skill, 0), 10);
+        assert_eq!(core_skill_cap(&skill, 1), 10);
+        assert_eq!(core_skill_cap(&skill, 3), 10);
+        assert_eq!(core_skill_cap(&skill, 6), 16);
+        assert_eq!(core_skill_cap(&skill, 8), 20);
+        assert_eq!(core_skill_cap(&skill, 12), 20);
+        assert_eq!(core_skill_cap(&json!({"maxLevel":12}), 12), 12);
+    }
+
+    #[test]
+    fn early_realm_recommendation_accepts_first_core_ranks_and_syncs_passive() {
+        let state = crate::state::test_support::state();
+        // Realm 1 / layer 3 is character level 11: the client suggestion is
+        // core0:3 + kimThan:2 (12 total Tâm Pháp points).
+        let mut ch = json!({
+            "sect":"tinhLien", "realm":1, "layer":3,
+            "tamPhap":{"pages":[{}],"cur":0,"free":true},
+            "skills":{}
+        });
+        let mut draw = || 0.5;
+        assert!(action(
+            &state,
+            &mut ch,
+            "tpApply",
+            &json!({"add":{"core0":3,"kimThan":2}}),
+            "2026-11-29",
+            1_795_438_800_000,
+            &mut draw,
+        )
+        .is_ok());
+        assert_eq!(ch["tamPhap"]["pages"][0], json!({"core0":3,"kimThan":2}));
+        let passive = passive_ids(&state, &ch)[0].clone();
+        assert_eq!(ch["skills"][passive], 10);
     }
     #[test]
     fn lightning_weekly_best_uses_real_clear_stage_time_and_bounded_history() {

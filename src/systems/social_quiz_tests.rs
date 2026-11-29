@@ -15,6 +15,8 @@ async fn campfire_wine_bonus_uses_same_map_party_drinkers_and_stops_at_real_expi
                 username: format!("wine-{id}"),
                 password: "unused".into(),
                 token,
+                gamota_user_id: None,
+                gamota_real: false,
                 banned: false,
                 ban_reason: None,
                 created_at: 0,

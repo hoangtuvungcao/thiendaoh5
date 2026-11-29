@@ -5,6 +5,7 @@
  * Đồng bộ dữ liệu nhân vật đang chơi (cảnh giới, lực chiến, túi đồ, ví tiền) với React 18.
  */
 import { useState, useEffect } from "react";
+import { getRealtimeContext } from "../services/realtimeTransport.js";
 
 const REALM_NAMES = [
   "Luyện Khí",
@@ -39,8 +40,9 @@ export function useCharacterState() {
 }
 
 function extractCharacterSummary() {
-  const ch = window.TKL?.character || {};
-  const wallet = ch.wallet || {};
+  const context = getRealtimeContext();
+  const ch = context.character || window.TKL?.character || {};
+  const wallet = context.wallet || ch.wallet || {};
   const stats = ch.stats || {};
   const realm = ch.realm ?? 0;
   const layer = ch.layer ?? 1;

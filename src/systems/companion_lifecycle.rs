@@ -611,15 +611,14 @@ fn transaction(
                     ch["pets"]["list"][i]["look"] = json!(look);
                 }
                 "petFeed" => {
+                    ensure!(
+                        data.get("item")
+                            .is_none_or(|item| item.as_str() == Some("duongThuDan")),
+                        "Thức ăn linh thú không hợp lệ."
+                    );
                     let old = ch["pets"]["out"].clone();
                     ch["pets"]["out"] = json!(uid);
-                    use_item(
-                        state,
-                        ch,
-                        data["item"].as_str().unwrap_or("duongThuDan"),
-                        1,
-                        now,
-                    )?;
+                    use_item(state, ch, "duongThuDan", 1, now)?;
                     ch["pets"]["out"] = old;
                 }
                 _ => return Err(anyhow!("Thao tác linh thú không hợp lệ.")),
@@ -1001,6 +1000,11 @@ pub(super) fn tick_with_targets(
                         .map(|m| (id.clone(), m.x, m.y, m.hp as f64 / m.max_hp.max(1) as f64))
                 })
                 .or_else(|| {
+                    // Companions assist deliberate targets. Only an active
+                    // auto hunt may acquire a monster on the owner's behalf.
+                    if !p.auto_combat {
+                        return None;
+                    }
                     room.monsters
                         .iter()
                         .filter(|(_, m)| m.hp > 0 && (m.x - p.x).hypot(m.y - p.y) <= 8.0)
@@ -1177,7 +1181,67 @@ mod tests {
         monster.hp = monster.max_hp.max(1);
         room.monsters.insert("fallback".into(), monster);
         tick(&state, &mut room, &mut characters, 5000);
+        assert!(room.skill_pulses.is_empty());
+        room.players.get_mut("test").unwrap().auto_combat = true;
+        tick(&state, &mut room, &mut characters, 5000);
         assert_eq!(room.skill_pulses[0].target.as_deref(), Some("fallback"));
+    }
+
+    #[tokio::test]
+    async fn pets_and_allies_wait_for_owner_intent_and_stop_acquiring_after_cancellation() {
+        for companion in ["pet", "ally"] {
+            let state = crate::state::test_support::state();
+            let room = state.get_or_create_room("vanKhe", 1).await;
+            let mut room = room.write().await;
+            let (tx, _rx) = mpsc::unbounded_channel();
+            let source = crate::state::test_support::player(1, tx);
+            let mut monster = room.monsters.values().next().unwrap().clone();
+            monster.id = "nearby".into();
+            monster.x = source.x + 3.0;
+            monster.y = source.y;
+            monster.hp = monster.max_hp.max(1);
+            room.monsters.clear();
+            room.monsters.insert(monster.id.clone(), monster);
+            room.players.insert("test".into(), source);
+            let mut ch = state
+                .build_new_character(1, "Companion Intent", "thaiHu", &json!({}), "kim")
+                .await;
+            ch["map"] = json!("vanKhe");
+            ch["instance"] = Value::Null;
+            ch["pets"] = if companion == "pet" {
+                json!({"out":"pet","list":[{"uid":"pet","sp":"ngocTho",
+                    "lv":1,"apt":1,"star":0,"skills":[],"skillLv":{}}]})
+            } else {
+                json!({"out":"","list":[]})
+            };
+            ch["svAlly"] = if companion == "ally" {
+                json!({"ends":100_000,"sect":"thaiHu"})
+            } else {
+                Value::Null
+            };
+            let mut characters = HashMap::from([(1, ch)]);
+
+            tick(&state, &mut room, &mut characters, 1000);
+            assert!(room.skill_pulses.is_empty(), "{companion}: idle must not attack");
+            room.players.get_mut("test").unwrap().target_id = Some("nearby".into());
+            tick(&state, &mut room, &mut characters, 2000);
+            assert_eq!(room.skill_pulses.len(), 1, "{companion}: assist manual target");
+            room.skill_pulses.clear();
+            room.players.get_mut("test").unwrap().target_id = None;
+            tick(&state, &mut room, &mut characters, 4000);
+            assert!(room.skill_pulses.is_empty(), "{companion}: target cleared");
+
+            room.players.get_mut("test").unwrap().auto_combat = true;
+            tick(&state, &mut room, &mut characters, 5000);
+            assert_eq!(room.skill_pulses.len(), 1, "{companion}: explicit auto may acquire");
+            room.skill_pulses.clear();
+            room.players.get_mut("test").unwrap().auto_combat = false;
+            tick(&state, &mut room, &mut characters, 7000);
+            assert!(room.skill_pulses.is_empty(), "{companion}: auto disabled");
+            room.players.get_mut("test").unwrap().target_id = Some("missing".into());
+            tick(&state, &mut room, &mut characters, 9000);
+            assert!(room.skill_pulses.is_empty(), "{companion}: invalid target is not intent");
+        }
     }
 
     #[tokio::test]

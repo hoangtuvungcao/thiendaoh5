@@ -259,13 +259,14 @@ function ze(e2, t2, n2) {
   e2.set({ variant: `line`, iconSize: n2, dims: { w: t2, h: t2 } }), Q(e2, t2, t2), e2.icon.lay.w = e2.icon.lay.h = n2;
 }
 function Be(e2, t2, n2) {
-  let [r2, i2, a2, o2, s2] = n2, c2 = Math.max(1, (i2 - a2) / 2);
-  e2.set({ variant: `line`, round: true, text: t2, iconSize: o2, px: s2, dims: { w: r2, h: i2, pad: [0, c2 * 2, 0, c2 + (a2 - o2) / 2], gap: c2 * 2 + (a2 - o2) / 2 } }), Q(e2, r2, i2), e2.icon.lay.w = e2.icon.lay.h = o2, e2.lay.justify = `start`;
+  let [r2, i2, a2, o2, s2] = n2, c2 = Math.max(1, (i2 - a2) / 2), f2 = _.dev === `phone` && !_.short;
+  e2.set({ variant: `line`, round: true, text: f2 ? t2.trim().replace(/\s+/g, `\n`) : t2, iconSize: o2, px: s2, dims: { w: r2, h: i2, pad: [0, c2 * 2, 0, c2 + (a2 - o2) / 2], gap: c2 * 2 + (a2 - o2) / 2 } }), Q(e2, r2, i2), e2.icon.lay.w = e2.icon.lay.h = o2, e2.lay.justify = `start`;
   let l2 = e2.add(new A(e2.root, { abs: { x: c2, y: c2 }, w: a2, h: a2 }, `rail-pill-disc`, { ...re.white, r: N.pill }));
   e2.c.moveTo(l2.c, 1);
-  let u2 = 5 * c2 + a2, d2 = e2.measure.bind(e2);
+  let u2 = 5 * c2 + a2, d2 = e2.measure.bind(e2), p2 = e2.label.fontPx;
   e2.measure = () => {
-    d2(), e2.lay.w = e2.mw = Math.max(r2, Math.ceil(e2.label.mw + u2) + 1);
+    f2 ? (e2.icon.lay.w = e2.icon.lay.h = o2, e2.label.style({ px: p2, align: `center` }), P.prototype.measure.call(e2)) : d2(), e2.lay.w = e2.mw = Math.max(r2, Math.ceil(e2.label.mw + u2) + 1);
+    f2 && (e2.lay.h = e2.mh = Math.max(i2, e2.lay.minH ?? 0, e2.label.mh + 4 * c2), l2.lay.abs.y = (e2.mh - a2) / 2);
   };
 }
 var Ve = class extends P {

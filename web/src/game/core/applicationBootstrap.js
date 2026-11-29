@@ -19,7 +19,7 @@ import { a as D, i as O, o as k } from "../screens/bootSplash.js";
 import { t as A } from "./worldEntryBoot.js";
 import { t as j } from "../screens/handoff.js";
 import { n as M } from "../screens/screenView.js";
-import { o as N, t as P } from "./orientation.js";
+import { o as N, t as P, setMobilePlayScreen } from "./orientation.js";
 import { t as F } from "./art.v2.js";
 import "./pwa.js";
 function I(e2, t2) {
@@ -63,6 +63,7 @@ function z(l2) {
       d.volumes(m.musicVol, m.sfxVol, m.mute);
     }), i(() => {
       let e3 = v.screen;
+      setMobilePlayScreen(e3);
       (e3 === `boot` || e3 === `login` || e3 === `create`) && M(e3 === `boot` ? `boot_loading` : e3 === `login` ? `login_screen` : `role_creation`);
     }), i(() => {
       let e3 = v.screen;
@@ -102,7 +103,7 @@ function z(l2) {
     let T2 = null;
     i(() => {
       if (s.isNativePlatform() && v.screen === `game` && v.worldReady && !T2) return T2 = setTimeout(() => {
-        T2 = null, h(() => import("../shared/assetDownload.js").then((e3) => e3.startAssetDownload()), []);
+        T2 = null, h(() => import("../shared/assetDownload.js").then((e3) => e3.offerAssetDownload()), []);
       }, 4e3), () => {
         T2 &&= (clearTimeout(T2), null);
       };

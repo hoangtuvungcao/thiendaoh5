@@ -35,6 +35,7 @@ import { D as zt, E as Bt, O as Vt, S as Ht, T as Ut, b as Wt, c as Gt, d as Kt,
 import { a as nn, n as rn, o as an, r as on, t as G } from "../data/money.v2.js";
 import { r as sn } from "../core/palette.js";
 import { Dt as cn, M as ln, X as un, Y as dn, Z as fn, i as pn, kt as mn, mt as hn, q as gn, t as _n } from "../data/item.js";
+import { touchFont, touchRoleFont, touchUnits } from "./touchUiMetrics.js";
 var K = e(ze(), 1);
 function vn(e2) {
   let t2 = [], n2 = (e3) => {
@@ -349,6 +350,9 @@ function fr() {
   if (Y) return Y;
   let e2 = document.createElement(`div`), t2 = document.createElement(`span`), n2 = document.createElement(`button`);
   Object.assign(e2.style, { position: `fixed`, left: `0`, right: `0`, top: `0`, display: `none`, alignItems: `center`, gap: `8px`, zIndex: `60`, boxSizing: `border-box`, padding: `8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left))`, background: `#ffffff`, borderRadius: `10px 10px 0 0`, boxShadow: `0 -4px 14px ${j(0.18)}`, fontFamily: P, touchAction: `manipulation` }), Object.assign(t2.style, { flex: `0 1 auto`, maxWidth: `38%`, height: `30px`, lineHeight: `30px`, padding: `0 11px`, borderRadius: `999px`, background: `#ffffff`, color: M.navy900, fontSize: `11.5px`, fontWeight: `700`, whiteSpace: `nowrap`, overflow: `hidden`, textOverflow: `ellipsis`, boxShadow: `0 2px 0 ${M.navy200}, 0 1px 5px ${j(0.14)}` }), Object.assign(n2.style, { flex: `0 0 auto`, height: `40px`, minWidth: `76px`, padding: `0 4px`, color: M.navy900, fontFamily: P, fontSize: `13px`, fontWeight: `800`, whiteSpace: `nowrap`, background: `transparent`, borderStyle: `solid`, borderWidth: `0 14px`, borderImage: `url(${b(`ui/btn-primary`)}) 0 40 fill / 0 14px`, cursor: `pointer` }), n2.type = `button`, e2.append(t2, n2);
+  Object.assign(dr, { height: `44px`, minHeight: `44px`, boxSizing: `border-box`, minWidth: `min(160px, 42vw)` });
+  Object.assign(t2.style, { height: `44px`, lineHeight: `44px`, fontSize: `14px` });
+  Object.assign(n2.style, { height: `44px`, minHeight: `44px`, fontSize: `14px`, boxSizing: `border-box` });
   for (let t3 of [`pointerdown`, `mousedown`]) e2.addEventListener(t3, (e3) => {
     e3.target !== X && e3.preventDefault();
   });
@@ -458,13 +462,15 @@ var Tr = class extends R {
   };
   constructor(e2, t2, n2 = {}) {
     let r2 = n2.size ?? `md`, i2 = D.touch, a2 = D.narrow, o2 = r2 === `sm`, s2 = o2 ? a2 ? 30 : 36 : a2 ? 34 : 40, c2 = n2.h ?? (i2 && r2 !== `lg` ? s2 * Ue() * e2.tz / e2.k : o2 ? 28 : r2 === `lg` ? 48 : 38);
-    super(e2, { h: c2, minW: 40, ...t2 }), this.o = n2, Sr(this.scene), this.face = this.add(new Tr(e2, { abs: { x: 0, y: 0 } })), n2.bare && (this.face.shown = false);
+    if (i2) c2 = touchUnits(e2, 44, Re, Math.max(c2, t2.h ?? 0));
+    super(e2, { h: c2, minW: 40, ...t2, ...i2 ? { h: c2, minW: touchUnits(e2, 44, Re, t2.minW ?? 40), minH: touchUnits(e2, 44, Re, t2.minH ?? 0) } : {} }), this.o = n2, Sr(this.scene), this.face = this.add(new Tr(e2, { abs: { x: 0, y: 0 } })), n2.bare && (this.face.shown = false);
     let l2 = n2.icon ? this.add(new z(e2, gt(e2, o2 ? 13 : 16), n2.icon, M.navy400)) : null;
     if (this.padL = n2.padX ?? (l2 ? o2 ? i2 ? 30 : 28 : 34 : o2 ? i2 ? 10 : 8 : 12), this.padR = n2.padX ?? (o2 ? i2 ? 10 : 8 : 12), this.padEnd = this.padR, n2.count) {
       let t3 = n2.count.px ?? e2.fs(`xs`);
       this.cnt = this.scene.add.text(0, 0, ``, { fontFamily: P, fontSize: `${t3}px`, fontStyle: `700`, color: M.ink500 }).setOrigin(1, 0.5), this.padR += B(`700 ${t3}px ${P}`, `${n2.count.max}/${n2.count.max}`) / e2.k + 8;
     }
     l2 && (l2.lay.abs = { x: o2 ? 8 : 11, y: (c2 - l2.lay.h) / 2 }), this.px = n2.px ?? e2.fs(n2.fs ?? (o2 ? `sm` : r2 === `lg` ? `xl` : `md`)), this.weight = n2.weight ?? 700, this.font = `${this.weight} ${this.px}px ${P}`, this.tp = Math.ceil(2 * Ue());
+    if (i2 && a2) this.px = touchFont(14, Re, this.px), this.font = `${this.weight} ${this.px}px ${P}`;
     let u2 = this.scene, d2 = { fontFamily: P, fontSize: `${this.px}px`, fontStyle: String(this.weight), color: M.ink900, padding: { x: this.tp, y: this.tp } };
     this.sel = u2.add.image(0, 0, br).setOrigin(0, 0).setVisible(false), this.under = u2.add.image(0, 0, yr).setOrigin(0, 0).setVisible(false), this.txt = u2.add.text(0, 0, ``, d2).setOrigin(0, 0), this.selTxt = u2.add.text(0, 0, ``, { ...d2, color: `#ffffff` }).setOrigin(0, 0).setVisible(false), this.caret = u2.add.image(0, 0, yr).setOrigin(0, 0).setVisible(false), n2.ink && this.caret.setTexture(`__WHITE`).setTint(K.Display.Color.HexStringToColor(n2.ink[0]).color), this.c.add([this.sel, this.under, this.txt, this.selTxt, this.caret]), this.cnt && this.c.add(this.cnt), this.v = n2.value ?? ``, this.face.set(false, !!n2.invalid), this.c.setInteractive(new K.Geom.Rectangle(0, 0, 1, 1), K.Geom.Rectangle.Contains), this.c.on(K.Input.Events.GAMEOBJECT_POINTER_DOWN, (e3, t3, n3, r3) => {
       if (this.root.onPointerDown?.(), r3.stopPropagation(), this.o.disabled) return;
@@ -499,6 +505,7 @@ var Tr = class extends R {
     this.o.placeholder = e2, this.draw();
   }
   setPx(e2) {
+    if (D.touch && D.narrow) e2 = touchFont(14, Re, e2);
     if (!(Math.abs(e2 - this.px) < 0.05)) {
       this.px = e2, this.font = `${this.weight} ${e2}px ${P}`;
       for (let t2 of [this.txt, this.selTxt]) t2.setFontSize(`${e2}px`);
@@ -2299,6 +2306,7 @@ var Oo = class extends R {
   constructor(e2, t2, n2) {
     let r2 = D.narrow || D.short, i2 = n2.identity ? Mn[n2.identity] : void 0, a2 = !!i2, o2 = i2 ? Pn(i2, 960, r2) : jn(n2.identity, r2);
     super(e2, { dir: `row`, align: `center`, gap: 8, h: o2, pad: n2.identity ? [0, 10, 0, 12] : [0, 6, 0, 8], ...t2 }, n2.identity ? `win-title` : `win-hub-title`, n2.identity ? null : jo);
+    if (D.touch && !a2) this.lay.h = touchUnits(e2, 48, Re, this.lay.h ?? 0), this.lay.minH = touchUnits(e2, 48, Re, this.lay.minH ?? 0);
     let s2 = n2.identity ? this.add(new R(e2, { w: 30 })) : null;
     if (i2 && (this.plaque = { shell: i2, gap: s2, close: n2.onClose ? r2 ? `sm` : In(i2, o2) : null }), n2.icon && !n2.identity && this.add(Mo(e2, n2.icon)), this.tl = this.add(new L(e2, { grow: 1, shrink: 1 }, n2.identity ? { px: e2.fs(a2 ? r2 ? `xl` : `x2` : o2 > 38 ? `xl` : `lg`), weight: 900, color: M.gold100, halo: M.navy950, stroke: 2.5, shadowY: 0, align: `center` } : No(e2), n2.title)), this.tl.setLetterSpacing((n2.identity ? 0.04 : 0.01) * e2.fs(`lg`)), n2.onClose) {
       let t3 = this.add(new W(e2, {}, { variant: `seal`, size: this.plaque?.close ?? `xs`, icon: `cross-mark`, round: true, disc: a2 }, n2.onClose)).kids.find((e3) => e3 instanceof z);
@@ -2353,7 +2361,8 @@ var Io = class {
     this.scene = e2, this.o = t2;
   }
   fs(e2) {
-    return Je(e2) * this.tz;
+    let font = Je(e2) * this.tz;
+    return D.touch && D.narrow ? touchRoleFont(e2, Re, font) : font;
   }
   onPointerDown() {
     pe(this.o.id), this.locked = true, Sn();

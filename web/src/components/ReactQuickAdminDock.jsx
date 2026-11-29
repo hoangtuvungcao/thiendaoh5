@@ -21,7 +21,12 @@ export function subscribeToCanvasModal(onChange) {
   return createReactiveRoot(() => watchReactive(() => onChange(canvasModalIsOpen())));
 }
 
-export function ReactQuickAdminDock({ onOpenReactAdminModal }) {
+export function ReactQuickAdminDock({ onOpenReactAdminModal, enabled = false }) {
+  if (!enabled) return null;
+  return <EnabledReactQuickAdminDock onOpenReactAdminModal={onOpenReactAdminModal} />;
+}
+
+function EnabledReactQuickAdminDock({ onOpenReactAdminModal }) {
   const { screen, openGameWindow, openInGameCanvasAdmin } = useGameSession();
   const character = useCharacterState();
   const [showQuickWindows, setShowQuickWindows] = useState(false);

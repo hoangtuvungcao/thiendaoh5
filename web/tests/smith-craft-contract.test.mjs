@@ -39,7 +39,7 @@ function nativeFlow(character = { smithSerial: 7 }) {
   context.Ut = { sfx: (sound) => sounds.push(sound) };
   vm.runInNewContext(`globalThis.showMade = ${block(windowSource, '(e3) => {\n          t2.made = e3')};`, context);
   context.start(model, (at) => sends.push(at), context.showMade);
-  return { ...context, model, sends, sounds, waiting, character };
+  return { ...context, context, model, sends, sounds, waiting, character };
 }
 
 test('native smithResult receiver completes the actual smith UI only for its correlated result', () => {
@@ -78,6 +78,31 @@ test('a previously received result cannot satisfy a new craft wait', () => {
   flow.receive({ at: 7, ok: true });
   assert.equal(second.until(), true);
   second.then(true);
+});
+
+test('the actual transfer callback finishes only after its correlated durable smithResult', () => {
+  for (const ok of [true, false]) {
+    const flow = nativeFlow();
+    let waiting;
+    const model = { transferred: null, donor: 'owned-donor', transferStat: 'patk',
+      smithing: { run(send, options) { waiting = options; send(); } } };
+    flow.context.n2 = model;
+    flow.context.e2 = { uid: 'owned-target' };
+    vm.runInNewContext(`globalThis.transferDone = ${block(windowSource, '() => {\n          n2.transferred')};`, flow.context);
+    const serials = [];
+    flow.start(model, (at) => serials.push(at), flow.context.transferDone);
+    assert.deepEqual(serials, [7]);
+    flow.receive({ at: 6, ok: true, made: [] });
+    assert.equal(waiting.until(), false);
+    flow.character.smithSerial = ok ? 8 : 7;
+    flow.receive({ at: 7, ok, made: [] });
+    assert.equal(waiting.until(), true, 'both success and failure release the pending action');
+    waiting.then(true);
+    assert.equal(model.transferred, ok ? 'owned-target' : null);
+    assert.equal(model.donor, ok ? null : 'owned-donor');
+    assert.equal(model.transferStat, ok ? undefined : 'patk');
+    assert.deepEqual(flow.sounds, ok ? ['forge-ok'] : []);
+  }
 });
 
 test('the backend emits the exact event consumed by the public network registry', () => {

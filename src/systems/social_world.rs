@@ -154,7 +154,10 @@ fn mentor_board(db: &PersistentDb, now: i64, live_maps: &HashMap<u64, String>) -
                 .values()
                 .filter(|pupil| pupil["mentor"]["master"].as_u64() == Some(*id))
                 .count();
-            (ch["mentor"]["seek"] == true
+            (ch["mentorSeek"]
+                .as_bool()
+                .unwrap_or(ch["mentor"]["seek"] == true)
+                && live_maps.contains_key(id)
                 && level(ch) >= 18
                 && ch["mentor"]["master"].is_null()
                 && ch["mentor"]["cd"].as_i64().unwrap_or(0) <= now
@@ -187,40 +190,13 @@ fn mentor_board(db: &PersistentDb, now: i64, live_maps: &HashMap<u64, String>) -
 }
 
 fn partner_info(db: &PersistentDb, actor: &Value, live_maps: &HashMap<u64, String>) -> Value {
-    let partner = actor["partner"]
-        .as_str()
-        .and_then(|wanted| db.characters.values().find(|ch| ch["name"] == wanted));
-    let Some(partner) = partner else {
-        return json!({"partner":null});
-    };
-    let partner_id = db
-        .characters
+    db.characters
         .iter()
-        .find_map(|(id, ch)| (ch["name"] == partner["name"]).then_some(*id));
-    let map = partner_id.and_then(|id| live_maps.get(&id));
-    let mut public_partner = json!({
-        "name":partner["name"],
-        "sect":partner["sect"],
-        "gender":partner["appearance"]["gender"],
-        "realm":partner["realm"],
-        "layer":partner["layer"],
-        "online":map.is_some(),
-        "since":actor["svPartner"]["since"]
-    });
-    if let Some(map) = map {
-        public_partner["map"] = json!(map);
-    }
-    let love = actor["svPartner"]["love"].as_i64().unwrap_or(0).max(0);
-    json!({
-        "partner":public_partner,
-        "wedding":actor["svPartner"]["wedding"].as_i64().filter(|tier| (1..=3).contains(tier)).unwrap_or(0),
-        "love":love,
-        "loveLv":1 + love / 100,
-        "daily":actor["svPartner"]["daily"],
-        "gift":actor["svPartner"]["gift"],
-        "milestones":actor["svPartner"]["milestones"],
-        "day":actor["partnerDay"]
-    })
+        .find_map(|(id, ch)| {
+            (ch["name"] == actor["name"])
+                .then(|| super::super::social_bonds::partner_snapshot(db, *id, live_maps))
+        })
+        .unwrap_or_else(|| json!({"partner":null}))
 }
 
 fn strings(v: &Value) -> Vec<String> {
@@ -293,7 +269,7 @@ pub(super) fn guild_view(db: &PersistentDb, who: u64) -> Value {
     }
     g["me"] = g["members"][mi].clone();
     g["me"]["donateCap"] = json!(100000);
-    g["boss"] = json!({"live":false,"today":g["bossDay"]==today});
+    g["boss"] = super::activities::guild_boss_status(db, &g, chrono::Utc::now().timestamp_millis());
     g["tasks"] = json!([]);
     g
 }
@@ -303,9 +279,16 @@ pub(super) async fn publish(state: &Arc<AppState>, ids: &[u64]) {
     let snapshots: Vec<_> = ids
         .iter()
         .filter_map(|id| {
-            db.characters
-                .get(id)
-                .map(|c| (*id, c.clone(), guild_view(&db, *id)))
+            db.characters.get(id).map(|c| {
+                (
+                    *id,
+                    super::super::social_bonds::public_character(
+                        c,
+                        chrono::Utc::now().timestamp_millis(),
+                    ),
+                    guild_view(&db, *id),
+                )
+            })
         })
         .collect();
     drop(db);
@@ -318,6 +301,56 @@ pub(super) async fn publish(state: &Arc<AppState>, ids: &[u64]) {
                 send_room_msg(&p.tx, "me", ch.clone());
                 send_room_msg(&p.tx, "wallet", ch["wallet"].clone());
                 send_room_msg(&p.tx, "guild", guild.clone());
+            }
+        }
+    }
+}
+
+/// Emit the native views only after mutate_persisted has committed both sides.
+async fn publish_advanced(state: &Arc<AppState>, ids: &[u64], cmd: &str, now: i64) {
+    let maps = live_character_maps(state).await;
+    let db = state.db.read().await;
+    let packets = ids
+        .iter()
+        .map(|id| {
+            let mut packets = Vec::new();
+            if cmd == "bountyPost" {
+                packets.push(("bounties", bounty_board(&db, *id, now, &maps)));
+            }
+            if cmd.starts_with("mentor") || cmd.starts_with("partner") || cmd == "inviteReply" {
+                packets.push((
+                    "friends",
+                    super::super::social_relationships::friends_snapshot(&db, *id, &maps),
+                ));
+            }
+            if cmd.starts_with("partner") || cmd == "inviteReply" || cmd == "ringUp" {
+                packets.push((
+                    "partner",
+                    super::super::social_bonds::partner_snapshot(&db, *id, &maps),
+                ));
+            }
+            (*id, packets)
+        })
+        .collect::<Vec<_>>();
+    drop(db);
+    let rooms = state
+        .rooms
+        .iter()
+        .map(|r| r.value().clone())
+        .collect::<Vec<_>>();
+    for room in rooms {
+        let room = room.read().await;
+        for (id, packets) in &packets {
+            for player in room.players.values().filter(|p| {
+                p.account_id == *id
+                    && state
+                        .active_sessions
+                        .get(id)
+                        .is_some_and(|session| session.value() == &p.session_id)
+            }) {
+                for (kind, data) in packets {
+                    send_room_msg(&player.tx, kind, data.clone());
+                }
             }
         }
     }
@@ -720,6 +753,7 @@ fn advanced_transaction(
         ensure!(level(ch) >= 18, "Cần Kim Đan để thu đồ đệ.");
         object(&mut ch["mentor"]);
         ch["mentor"]["seek"] = json!(data["on"] == true);
+        ch["mentorSeek"] = json!(data["on"] == true);
         return Ok(vec![who]);
     }
     let target = if let Some(n) = data["name"].as_str().or_else(|| data["from"].as_str()) {
@@ -766,6 +800,14 @@ fn advanced_transaction(
                     "Cấp độ chưa đủ điều kiện sư đồ."
                 );
                 ensure!(
+                    master["mentor"]["master"].is_null(),
+                    "Sư phụ còn đang theo học."
+                );
+                ensure!(
+                    pupil["mentor"]["master"].is_null() && pupil["mentor"]["masterDone"].is_null(),
+                    "Đạo hữu đã có sư phụ hoặc đã xuất sư."
+                );
+                ensure!(
                     master["mentor"]["cd"].as_i64().unwrap_or(0) <= now
                         && pupil["mentor"]["cd"].as_i64().unwrap_or(0) <= now,
                     "Chưa hết thời gian rời sư môn."
@@ -797,17 +839,31 @@ fn advanced_transaction(
                         .iter()
                         .position(|s| {
                             s["uid"] == uid
-                                && s["id"].as_str().is_some_and(|s| {
-                                    s.contains("ring") || s.contains("nhan") || s.contains("Nhan")
-                                })
+                                && matches!(
+                                    s["id"].as_str(),
+                                    Some("nhanDongTam" | "nhanKimDuyen" | "nhanThienDuyen")
+                                )
+                                && s["qty"].as_i64().unwrap_or(1) > 0
                         })
                         .ok_or_else(|| anyhow!("Không sở hữu tín vật cầu duyên."))?;
-                    inv.remove(pos);
+                    let tier = match inv[pos]["id"].as_str() {
+                        Some("nhanKimDuyen") => 2,
+                        Some("nhanThienDuyen") => 3,
+                        _ => 1,
+                    };
+                    let qty = inv[pos]["qty"].as_i64().unwrap_or(1);
+                    if qty > 1 {
+                        inv[pos]["qty"] = json!(qty - 1);
+                    } else {
+                        inv.remove(pos);
+                    }
                     for (id, n) in [(who, name(&other)), (target, name(&actor))] {
                         let ch = db.characters.get_mut(&id).unwrap();
                         ch["partner"] = json!(n);
                         ch["svPartner"] = json!({"since":now,"love":0,"wedding":0,"milestones":0,"day":today,"daily":false,"gift":false});
-                        ch["ring"] = json!({"lv":1});
+                        ch["partnerDay"] = json!({"day":today,"kills":0,"gift":false,"done":false});
+                        ch["partnerMs"] = json!({"got":0});
+                        ch["ring"] = json!({"lv":1,"tier":tier});
                     }
                 } else {
                     let (master, pupil) = if level(&actor) > level(&other) {
@@ -825,6 +881,14 @@ fn advanced_transaction(
                         db.characters[&pupil]["mentor"]["master"].is_null(),
                         "Đã có sư phụ."
                     );
+                    ensure!(
+                        db.characters[&master]["mentor"]["master"].is_null(),
+                        "Sư phụ còn đang theo học."
+                    );
+                    ensure!(
+                        db.characters[&pupil]["mentor"]["masterDone"].is_null(),
+                        "Đạo hữu đã xuất sư."
+                    );
                     let count = db
                         .characters
                         .values()
@@ -837,6 +901,11 @@ fn advanced_transaction(
             }
         }
         "mentorLeave" => {
+            ensure!(
+                actor["mentor"]["master"].as_u64() == Some(target)
+                    || other["mentor"]["master"].as_u64() == Some(who),
+                "Không có quan hệ sư đồ này."
+            );
             let master = actor["mentor"]["master"]
                 .as_u64()
                 .or_else(|| (other["mentor"]["master"] == who).then_some(who))
@@ -854,32 +923,35 @@ fn advanced_transaction(
                 let ch = db.characters.get_mut(&id).unwrap();
                 ch["partner"] = Value::Null;
                 ch["svPartner"] = Value::Null;
+                ch["partnerDay"] = Value::Null;
+                ch["partnerMs"] = Value::Null;
                 ch["ring"] = Value::Null;
             }
         }
-        "partnerGift" | "partnerDaily" | "ringUp" | "partnerMilestone" | "partnerSkill"
-        | "partnerTp" => {
+        "partnerGift" | "partnerDaily" | "ringUp" | "partnerMilestone" | "partnerTp" => {
             ensure!(
                 actor["partner"] == other["name"] && other["partner"] == actor["name"],
                 "Không có đạo lữ."
             );
             let ch = db.characters.get_mut(&who).unwrap();
             object(&mut ch["svPartner"]);
-            if ch["svPartner"]["day"] != today {
-                ch["svPartner"]["day"] = json!(today);
-                ch["svPartner"]["daily"] = json!(false);
-                ch["svPartner"]["gift"] = json!(false);
-            }
+            ch["partnerDay"] = super::super::social_relationships::partner_day(ch, now);
+            ch["svPartner"]["day"] = json!(today);
+            ch["svPartner"]["daily"] = ch["partnerDay"]["done"].clone();
+            ch["svPartner"]["gift"] = ch["partnerDay"]["gift"].clone();
+            ch["partnerMs"] = json!({"got":ch["partnerMs"]["got"].as_u64()
+                .unwrap_or(ch["svPartner"]["milestones"].as_u64().unwrap_or(0))});
             match cmd {
                 "partnerGift" => {
                     ensure!(ch["svPartner"]["gift"] != true, "Hôm nay đã tặng lễ.");
                     charge(ch, "linhThach", 1000)?;
                     ch["svPartner"]["gift"] = json!(true);
-                    add(&mut ch["svPartner"], "love", 20);
+                    ch["partnerDay"]["gift"] = json!(true);
+                    add(&mut ch["svPartner"], "love", 10);
                     add(
                         &mut db.characters.get_mut(&target).unwrap()["svPartner"],
                         "love",
-                        20,
+                        10,
                     );
                 }
                 "partnerDaily" => {
@@ -887,17 +959,23 @@ fn advanced_transaction(
                         ch["svPartner"]["daily"] != true,
                         "Đã nhận thưởng đạo lữ hôm nay."
                     );
+                    ensure!(
+                        ch["partnerDay"]["kills"].as_i64().unwrap_or(0) >= 30,
+                        "Cần hoàn thành 30 lượt hạ quái hộ đạo."
+                    );
                     ch["svPartner"]["daily"] = json!(true);
+                    ch["partnerDay"]["done"] = json!(true);
+                    add(&mut ch["svPartner"], "love", 30);
                     reward(
                         state,
                         ch,
-                        &json!({"linhThach":2000,"items":[{"id":"duyenThach","qty":1,"bound":true}]}),
+                        &json!({"items":[{"id":"duyenThach","qty":2,"bound":true}]}),
                     )?;
                 }
                 "ringUp" => {
                     let lv = ch["ring"]["lv"].as_i64().unwrap_or(1);
-                    ensure!(lv < 20, "Duyên giới đã tối đa.");
-                    super::super::inventory_smith::pay_cost(ch, 0, &[("duyenThach", lv * 2)])?;
+                    ensure!(lv < 10, "Duyên giới đã tối đa.");
+                    super::super::inventory_smith::pay_cost(ch, 0, &[("duyenThach", lv)])?;
                     ch["ring"]["lv"] = json!(lv + 1);
                 }
                 "partnerMilestone" => {
@@ -910,22 +988,22 @@ fn advanced_transaction(
                             >= [7, 30, 100, 365][i as usize] * 86400000,
                         "Chưa đến ngày kỷ niệm."
                     );
-                    let got = ch["svPartner"]["milestones"].as_u64().unwrap_or(0);
+                    let got = ch["partnerMs"]["got"].as_u64().unwrap_or(0);
                     ensure!(got & (1 << i) == 0, "Đã nhận quà kỷ niệm.");
                     reward(
                         state,
                         ch,
                         &json!({"linhThach":([20000,50000,100000,300000][i as usize]),"items":[{"id":"duyenThach","qty":([3,8,15,30][i as usize])}]}),
                     )?;
+                    if i >= 2 {
+                        reward(
+                            state,
+                            ch,
+                            &json!({"items":[{"id":"cuuCuuHong","qty":if i == 2 {1} else {3}}]}),
+                        )?;
+                    }
                     ch["svPartner"]["milestones"] = json!(got | (1 << i));
-                }
-                "partnerSkill" => {
-                    ensure!(
-                        ch["songKiemAt"].as_i64().unwrap_or(0) <= now,
-                        "Song Kiếm chưa hồi phục."
-                    );
-                    ch["songKiemAt"] = json!(now + 600000);
-                    ch["hp"] = ch["stats"]["maxHp"].clone();
+                    ch["partnerMs"]["got"] = json!(got | (1 << i));
                 }
                 "partnerTp" => {
                     ensure!(
@@ -1015,6 +1093,12 @@ pub(super) async fn handle(
     cmd: &str,
     data: &Value,
 ) -> bool {
+    if cmd == "partnerSkill" {
+        if let Err(error) = super::super::partner_combat::activate(state, who, tx).await {
+            reject_action(tx, &error.to_string());
+        }
+        return true;
+    }
     let guild = matches!(
         cmd,
         "guildCreate"
@@ -1053,7 +1137,6 @@ pub(super) async fn handle(
             | "partnerDaily"
             | "ringUp"
             | "partnerMilestone"
-            | "partnerSkill"
             | "partnerTp"
     ) || (cmd == "inviteReply"
         && matches!(data["kind"].as_str(), Some("mentor" | "partner" | "guild")));
@@ -1092,6 +1175,9 @@ pub(super) async fn handle(
         match result {
             Ok(ids) => {
                 publish(state, &ids).await;
+                if advanced {
+                    publish_advanced(state, &ids, cmd, now).await;
+                }
                 if matches!(
                     cmd,
                     "guildInvite" | "mentorAsk" | "mentorInvite" | "mentorRequest" | "partnerAsk"
@@ -1153,9 +1239,19 @@ pub(super) async fn handle(
             send_room_msg(tx, "bounties", bounty_board(&db, who, now, &live_maps));
         }
         "mentorBoard" => {
+            send_room_msg(
+                tx,
+                "me",
+                json!({"mentorSeek":actor["mentorSeek"].as_bool().unwrap_or(actor["mentor"]["seek"] == true)}),
+            );
             send_room_msg(tx, "mentorBoard", mentor_board(&db, now, &live_maps));
         }
         "partnerInfo" => {
+            send_room_msg(
+                tx,
+                "me",
+                super::super::social_bonds::public_character(actor, now),
+            );
             send_room_msg(tx, "partner", partner_info(&db, actor, &live_maps));
         }
         _ => return false,
@@ -1364,21 +1460,27 @@ mod social_views_tests {
         });
         actor["partnerDay"] = json!({"day":"2026-11-27","kills":8,"gift":true,"done":false});
         db.characters.insert(1, actor.clone());
-        db.characters.insert(2, character("Beta", 1, 3));
+        let mut beta = character("Beta", 1, 3);
+        beta["partner"] = json!("Alpha");
+        db.characters.insert(2, beta);
 
         let packet = partner_info(&db, &actor, &HashMap::new());
         assert_eq!(packet["partner"]["name"], "Beta");
         assert_eq!(packet["partner"]["online"], false);
         assert_eq!(packet["partner"]["since"], 1_000);
         assert_eq!(packet["wedding"], 2);
-        assert_eq!(packet["loveLv"], 3);
-        assert_eq!(packet["day"]["kills"], 8);
+        assert_eq!(packet["loveLv"], 2);
+        assert!(packet["day"]["day"].is_string());
 
         let connected = partner_info(&db, &actor, &HashMap::from([(2, "vanKhe".to_owned())]));
         assert_eq!(connected["partner"]["online"], true);
         assert_eq!(connected["partner"]["map"], "vanKhe");
     }
 }
+
+#[cfg(test)]
+#[path = "social_world_contract_tests.rs"]
+mod native_contract_tests;
 
 #[cfg(test)]
 mod advanced_lifecycle_tests {

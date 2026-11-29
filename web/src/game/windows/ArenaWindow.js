@@ -153,6 +153,7 @@ var Ze = () => [[`sword-clash`, o(`ui.arena.rule`, { n: 5, d: 2 })], [`laurels`,
 }, $e = { mid: [0.523, 0.6], left: [0.29, 0.545], right: [0.745, 0.545] }, et = { mid: [0.496, 0.499], left: [0.173, 0.459], right: [0.813, 0.459] }, tt = { mid: $e.mid, left: [0.2, 0.545], right: [0.82, 0.545] }, nt = (e2) => $() ? Math.min(1, e2.inner() / Y(e2.root, 375)) : 1;
 function rt(e2, t2, r2, i2, a2) {
   let d2 = e2.root, p2 = $(), h2 = (e3) => Y(d2, e3), g2 = (e3) => Ne(d2, e3), _2 = (e3, t3, n2) => De(d2, e3, t3, n2), y2 = !p2 && l.dev === `tablet` && e2.inner() < h2(860), b2 = t2.add(new Fe(d2, {}, Qe(), { full: true, halo: false, fillH: () => Math.min(e2.bodyMax(b2), h2(p2 ? 527 : 601.5)) })), x2 = b2.add(new Z(d2, {}));
+  let arenaStatsCaption = null;
   R(x2, () => JSON.stringify([m.msg?.pts, m.msg?.win, m.msg?.lose, p2]), () => {
     let e3 = m.msg, t3 = e3?.pts ?? 0, r3 = n(t3), i3 = r3.next ? o(`ui.arena.toTier`, { n: s(r3.next - t3), tier: J(r3.i + 1) }) : o(`ui.arena.topTier`), a3 = e3 ? `${e3.win} ${o(`ui.arena.winShort`)} · ${e3.lose} ${o(`ui.arena.loseShort`)}` : `—`;
     if (p2) {
@@ -163,7 +164,7 @@ function rt(e2, t2, r2, i2, a2) {
       let u3 = x2.put(new T(d2, { dir: `row`, align: `end`, gap: h2(6) }), c3(21.5, 66));
       u3.add(new w(d2, {}, _2(24, Pe, 900), e3 ? s(e3.pts) : `—`)), u3.add(new w(d2, { pad: [0, 0, h2(5), 0] }, _2(13.5), o(`ui.arena.pts`))), x2.put(new w(d2, {}, _2(12), a3), c3(40.5, 68));
       let f3 = x2.put(new se(d2, { w: h2(139) }, h2(8.5)), c3(58, 66));
-      f3.value = r3.next ? Math.min(1, Math.max(0, (t3 - r3.min) / (r3.next - r3.min))) : 1, x2.put(new w(d2, {}, _2(11), i3), c3(73, 66));
+      f3.value = r3.next ? Math.min(1, Math.max(0, (t3 - r3.min) / (r3.next - r3.min))) : 1, arenaStatsCaption = x2.put(new w(d2, {}, _2(11), i3), c3(73, 66));
       return;
     }
     let c2 = x2.put(new G(d2, {}, r3.i, Math.round(h2(81))), () => [h2(18), h2(16.5)]);
@@ -182,7 +183,7 @@ function rt(e2, t2, r2, i2, a2) {
       let r4 = n2.add(new T(d2, { dir: `row`, align: `center`, gap: h2(8) }));
       r4.add(new ie(d2, `calendar`, Math.round(h2(25)))), r4.add(new w(d2, {}, _2(20), o(`ui.arena.weekOf`, { w: t3.week, n: 4 }))), r4.onTap(() => M(e2.scene, N(r4), o(`ui.arena.seasonChip`, { s: ye(), w: t3.week, n: 4 }), [t3.best ? o(`ui.arena.seasonBest`, { tier: J(t3.best) }) : ``, t3.best >= 2 ? o(`ui.arena.seasonNext`, { tier: J(t3.best - 1) }) : ``].filter(Boolean).join(` · `)));
     }
-    let r3 = n2.add(new w(d2, { pad: [0, h2(p2 ? 7.4 : 0), 0, 0] }, _2(p2 ? 16.5 : 26), ``)), i3 = n2.add(new w(d2, {}, _2(p2 ? 10.5 : 17), ``));
+    let r3 = n2.add(new w(d2, { pad: [0, h2(p2 ? 7.4 : 0), 0, 0] }, _2(p2 ? 16.5 : 26), ``)), i3 = p2 && l.touch ? S2.put(new w(d2, {}, _2(10.5), ``), (e3, t4, n3) => [e3 - E2 - n3.mw, (arenaStatsCaption?.y ?? 0) + (arenaStatsCaption?.h ?? 0) + h2(4)]) : n2.add(new w(d2, {}, _2(p2 ? 10.5 : 17), ``));
     for (let e3 of [r3, i3]) e3.onTap(() => M(e3.scene, N(e3), Je)), e3.tapMin = p2 ? 40 : 28;
     U(S2, () => {
       let e3 = Ee();

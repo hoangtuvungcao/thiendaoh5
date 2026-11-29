@@ -36,6 +36,8 @@ async fn craft_over_real_socket_requires_actual_nearby_smith_and_commits_the_cli
                 username: "smith".into(),
                 password: "test".into(),
                 token: "smith-token".into(),
+                gamota_user_id: None,
+                gamota_real: false,
                 banned: false,
                 ban_reason: None,
                 created_at: 0,

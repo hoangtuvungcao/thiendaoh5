@@ -3,7 +3,7 @@ import { link, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
-import { assetVariantInventory, headMotionInventory, screenArtInventory } from '../web/build/screenArtPlugin.mjs';
+import { assetVariantInventory, headMotionInventory, screenArtInventory } from '../web/tooling/screen-art-plugin.mjs';
 
 const webRoot = fileURLToPath(new URL('../web/', import.meta.url));
 const publicOrigin = 'https://thiendaoh5.fun';

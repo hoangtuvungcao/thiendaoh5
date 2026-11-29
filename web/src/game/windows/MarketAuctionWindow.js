@@ -15,7 +15,7 @@ import { g as te, o as T, qo as E, ti as D, xa as O } from "../network/net.js";
 import { h as k } from "../hud/PartyAndTargetFramesHud.js";
 import "../core/assets.js";
 import { t as A } from "../engine/phaser.js";
-import { $ as j, G as M, Q as N, ct as P, dt as F, i as I, n as L, r as R, rt as z, tt as B } from "../ui/canvasFlexLayoutNode.js";
+import { $ as j, G as M, Q as N, ct as P, dt as F, i as I, n as L, r as R, rt as z, tt as B, z as devicePixelRatio } from "../ui/canvasFlexLayoutNode.js";
 import { r as ne, t as re } from "../ui/parts.js";
 import { D as V, I as ie } from "../ui/layout.js";
 import { F as ae, I as H, M as U, N as oe, _ as se, c as ce, m as le } from "../ui/pop.js";
@@ -36,6 +36,12 @@ function Lt() {
   return O.sellPick = null, t({ tab: e2 ? `sell` : `buy`, q: ct(), pg: { more: [], last: 0 }, view: 0, sel: e2?.uid ?? null, unit: 100, unitEditedFor: ``, qty: 1, lots: 1, hours: `24`, cur: e2?.cur ?? `ngoc` });
 }
 var Rt = e(A(), 1), zt = () => b.narrow && !b.short, Bt = () => Q() && !b.narrow, Vt = (e2, t2, n2) => Math.ceil(2 * t2 * n2 / e2.k) + 1, Ht = 9.6, Ut = 1.15, Wt = 13;
+function marketTouchTabCamera(e2) {
+  if (!b.touch || !zt() || !e2.sc) return;
+  let t2 = e2.row.lay.pad ?? 0, n2 = typeof t2 === `number` ? t2 * 2 : t2[0] + t2[t2.length === 2 ? 0 : 2];
+  // Compact artwork still needs its complete native touch area inside the camera.
+  e2.sc.lay.minH = Math.ceil(46 * devicePixelRatio() / e2.root.k + n2);
+}
 function Gt(e2, t2) {
   let n2 = t2;
   for (e2.style({ px: t2 }); e2.clipped && n2 > t2 * 0.76; ) n2 = Math.max(t2 * 0.75, n2 * 0.92), e2.style({ px: n2 });
@@ -89,7 +95,7 @@ var Kt = (e2, t2) => Math.round(Math.min(ke(48, e2), t2 - 10) / V()), qt = (e2, 
   constructor(e2, t2, n2, r2, i2, a2 = false, o2) {
     super(e2, { dir: `row`, align: `center`, gap: o2 ? o2.gap : b.narrow ? 8 : 10, pad: o2 ? [o2.pad, 6, o2.pad, 0] : [6, 6, 6, 0] }), this.it = t2, this.quote = n2, this.hov = this.add(new I(e2, { abs: { x: -4, y: 1 } }, `mk-sug-hov`, { r: z.md, fill: P(N.sky700, 7, `#ffffff`) })), this.hov.shown = false, this.dash = this.add(new jt(e2, $t)), this.dash.shown = r2 && !o2, o2 && (this.lineX = o2.icon + o2.gap - 5, this.line = this.add(new I(e2, { abs: { x: this.lineX, b: 0 }, h: 1 }, `mk-sug-line`, { r: 0, fill: `#eaeaea` })), this.line.shown = r2);
     let s2 = this.add(new J(e2, {}, { size: o2 ? o2.icon / V() : 42, noPin: true, onselect: i2 }));
-    s2.item = t2, o2 && !a2 && (this.tapFloor = s2.tapFloor = false), this.short = a2, a2 && o2 && zt() && (this.fitName = [o2.name, o2.icon + o2.gap * 2 + 12 + 6]);
+    s2.item = t2, o2 && !a2 && (this.tapFloor = s2.tapFloor = false, b.touch && (this.lay.minH = 44 * devicePixelRatio() / e2.k)), this.short = a2, a2 && o2 && zt() && (this.fitName = [o2.name, o2.icon + o2.gap * 2 + 12 + 6]);
     let c2 = this.add(new R(e2, { dir: `col`, align: `start`, gap: o2 ? a2 ? $(e2, 2) : 0 : 2, grow: 1, shrink: 1 }));
     if (this.name = c2.add(new L(e2, { shrink: 1 }, { px: o2 ? o2.name : e2.fs(`sm`), weight: o2 ? 800 : 700, color: Mt(t2) }, Ct(t2.id, t2.qty))), n2 && a2) {
       let t3 = zt(), r3 = (t3 ? c2 : this).add(new I(e2, t3 ? { dir: `row`, align: `center`, gap: $(e2, 3), pad: [0, $(e2, 6)], h: $(e2, 16), shrink: 0 } : { dir: `col`, align: `center`, gap: 0, pad: [3, 12], shrink: 0 }, `mk-sug-pill`, { r: z.lg, fill: [[0, `#fff3c4`], [1, `#ffd977`]], drop: [[2, 0, `rgba(150,100,20,0.18)`]] }));
@@ -208,7 +214,7 @@ function ln(e2, t2) {
       if (m2) {
         for (let [e3, t3] of ie2) if (e3 !== `new`) for (let e4 of t3.kids) e4 instanceof ne && (e4.shown = false);
       }
-      H2.lay.h = g2.h, H2.label.style({ px: g2.px, weight: 800 }), ht(y2, g2.catPx, g2.cat, { icon: g2.catIcon, gap: g2.catGap, pad: [g2.catPad, g2.catPad], between: g2.row, exact: true }), fe2();
+      H2.lay.h = g2.h, H2.label.style({ px: g2.px, weight: 800 }), ht(y2, g2.catPx, g2.cat, { icon: g2.catIcon, gap: g2.catGap, pad: [g2.catPad, g2.catPad], between: g2.row, exact: true }), marketTouchTabCamera(y2), fe2();
     }
   };
   me2(), _2 && !Q() && (_2.measure(), _2.mw > Tt(n2) && (_2.lay.dir = `col`, _2.lay.align = `stretch`, x2.lay.grow = 0));
@@ -390,6 +396,9 @@ function dn(e2, t2, n2, r2, i2) {
     e3.add(Ae(t3, i3, v(`ui.market.buyNote`)));
   } });
 }
+function sellBagCellSize(e2) {
+  return b.touch ? Math.max(42, Math.ceil(44 * devicePixelRatio() / e2.k / V())) : 42;
+}
 var fn = 0.5, pn = class extends Oe {
   blanks = 0;
   items = [];
@@ -400,7 +409,8 @@ var fn = 0.5, pn = class extends Oe {
   size;
   roomAt = -1;
   constructor(e2, t2, n2, r2) {
-    super(e2, { grow: 1 }, r2 ? { cols: () => Math.max(1, Math.floor((t2() + r2.gap) / (r2.size * V() + r2.gap))), gap: r2.gap, width: t2, stretch: false } : b.narrow ? { cols: () => Math.max(1, Math.floor((t2() + 4) / (42 * V() + 4))), gap: 4, width: t2, stretch: false } : { min: 42 * V(), gap: 4, width: t2, stretch: false }), this.pick = n2, this.geo = r2, this.size = r2?.size ?? 42;
+    let i2 = r2?.size ?? sellBagCellSize(e2);
+    super(e2, { grow: 1 }, r2 ? { cols: () => Math.max(1, Math.floor((t2() + r2.gap) / (i2 * V() + r2.gap))), gap: r2.gap, width: t2, stretch: false } : b.narrow ? { cols: () => Math.max(1, Math.floor((t2() + 4) / (i2 * V() + 4))), gap: 4, width: t2, stretch: false } : { min: i2 * V(), gap: 4, width: t2, stretch: false }), this.pick = n2, this.geo = r2, this.size = i2;
   }
   fill(e2, t2) {
     let n2 = e2.length === this.items.length && e2.every((e3, t3) => e3 === this.items[t3]);
@@ -430,7 +440,7 @@ var fn = 0.5, pn = class extends Oe {
   }
 };
 function mn(e2, t2) {
-  let { w: n2, r: r2, st: i2 } = e2, a2 = Tt(n2), o2 = a2 <= 560 || b.narrow && !b.short, s2 = b.narrow ? 10 : 14, c2 = b.short ? 6 : 10, l2 = !o2 || !i2.sel, f2 = () => l2, p2 = () => l2 ? (a2 - s2) / 2 : a2, m2 = t2.add(new R(r2, { dir: f2() ? `row` : `col`, align: `stretch`, gap: s2, grow: 1 })), h2 = m2.add(new R(r2, { dir: `col`, align: `stretch`, gap: 8, ...f2() ? { w: p2(), shrink: 0 } : {} })), g2 = o2 && b.narrow && Q(), _2 = $(r2, 3.6), y2 = () => g2 && l2 ? 0 : c2, x2 = () => g2 && l2 ? $(r2, 7) : 8, C2 = 3, w2 = (e3) => {
+  let { w: n2, r: r2, st: i2 } = e2, a2 = Tt(n2), o2 = a2 <= 720 || b.narrow && !b.short, s2 = b.narrow ? 10 : 14, c2 = b.short ? 6 : 10, l2 = !o2, f2 = () => l2, p2 = () => l2 ? (a2 - s2) / 2 : a2, m2 = t2.add(new R(r2, { dir: f2() ? `row` : `col`, align: `stretch`, gap: s2, grow: 1 })), h2 = m2.add(new R(r2, { dir: `col`, align: `stretch`, gap: 8, ...f2() ? { w: p2(), shrink: 0 } : {} })), g2 = o2 && b.narrow && Q(), _2 = $(r2, 3.6), y2 = () => g2 && l2 ? 0 : c2, x2 = () => g2 && l2 ? $(r2, 7) : 8, C2 = 3, w2 = (e3) => {
     let t3 = F2?.sugFit(e3);
     t3 && t3 !== C2 && (C2 = t3, n2.scene.time.delayedCall(0, () => {
       if (E2.c.active) try {
@@ -439,7 +449,7 @@ function mn(e2, t2) {
         n2.crash(e4);
       }
     }));
-  }, ee2 = we(h2, v(`ui.market.pickItem`), void 0, g2 ? { px: Z(r2, 12), pip: $(r2, 9) } : void 0).kids.find((e3) => e3 instanceof L), te2 = h2.add(new pn(r2, () => p2(), (e3) => M2(e3), g2 ? { size: Math.floor(((a2 - s2) / 2 - _2 * 3) / 4 / V()), gap: _2, fill: () => l2, room: (e3) => w2(te2.y + e3) } : void 0)), T2 = h2.add(new ye(r2, {}, { icon: `knapsack`, title: v(`ui.market.nothingTitle`), hint: v(`ui.market.nothingSellable`) })), E2 = m2.add(new I(r2, { dir: `col`, align: `stretch`, gap: x2(), pad: y2(), ...f2() ? { w: p2(), shrink: 0 } : {} }, `mk-side`, { r: z.lg, fill: `rgba(255,255,255,0.72)` })), D2 = () => {
+  }, ee2 = we(h2, v(`ui.market.pickItem`), void 0, g2 ? { px: Z(r2, 12), pip: $(r2, 9) } : void 0).kids.find((e3) => e3 instanceof L), te2 = h2.add(new pn(r2, () => p2(), (e3) => M2(e3), g2 ? { size: sellBagCellSize(r2), gap: _2, fill: () => l2, room: (e3) => w2(te2.y + e3) } : void 0)), T2 = h2.add(new ye(r2, {}, { icon: `knapsack`, title: v(`ui.market.nothingTitle`), hint: v(`ui.market.nothingSellable`) })), E2 = m2.add(new I(r2, { dir: `col`, align: `stretch`, gap: x2(), pad: y2(), ...f2() ? { w: p2(), shrink: 0 } : {} }, `mk-side`, { r: z.lg, fill: `rgba(255,255,255,0.72)` })), D2 = () => {
     m2.lay.dir = l2 ? `row` : `col`;
     for (let e3 of [h2, E2]) e3.lay.w = l2 ? p2() : void 0, e3.lay.shrink = l2 ? 0 : void 0;
     E2.lay.pad = y2(), E2.lay.gap = x2();
@@ -470,7 +480,7 @@ function mn(e2, t2) {
       let e3 = mt(t3, i2.cur).ref;
       i2.unit !== e3 && (i2.unit = e3);
     }
-    n3 !== P2 && (P2 = n3, o2 && (l2 = !t3, D2()), E2.clear(), F2 = new hn(e2, E2, t3, p2() - y2() * 2, N2, M2, () => C2)), o2 && t3 && t3.uid !== B2 && F2?.revealPrice(), B2 = t3?.uid, F2?.sync();
+    n3 !== P2 && (P2 = n3, D2(), E2.clear(), F2 = new hn(e2, E2, t3, p2() - y2() * 2, N2, M2, () => C2)), o2 && t3 && t3.uid !== B2 && F2?.revealPrice(), B2 = t3?.uid, F2?.sync();
   });
 }
 var hn = class {
@@ -508,7 +518,7 @@ var hn = class {
   headKey = ``;
   constructor(e2, t2, n2, r2, i2, a2, o2 = () => 3) {
     this.c = e2, this.it = n2, this.post = i2, this.pick = a2, this.host = t2, this.colW = r2, this.sugN = o2;
-    let s2 = e2.r, c2 = e2.st;
+    let s2 = e2.r, c2 = e2.st, compactForm = r2 < 420;
     if (this.full = new U(s2, {}, { px: s2.fs(`xs`), weight: 500, color: B.down }, 1.45), this.full.setWrap(r2), !n2) {
       let n3 = b.narrow && Q(), i3 = !Q(), a3 = (e3) => $(s2, e3), o3 = this.hd = t2.add(n3 ? new R(s2, { dir: `col`, align: `stretch`, gap: a3(6), minH: a3(98), pad: [a3(16), a3(8), a3(6), a3(8)] }) : i3 ? new Ke(s2, { dir: `row`, align: `end`, gap: 8, minH: 64, pad: b.narrow ? [8, 10] : [10, 14] }) : new R(s2, { dir: `row`, align: `center`, gap: 8, pad: [2, 0, 2, 0] }));
       if (i3 && o3.add(new Ne(s2, { abs: { x: 0, y: 0 } }, { url: _(`art/win-market`), r: z.lg, key: `mk-sell-head`, focus: [0.5, 0.45] })), n3) {
@@ -534,7 +544,7 @@ var hn = class {
     let g2 = h2.add(new R(s2, { dir: `row`, align: `center`, gap: 4 }));
     this.refL = g2.add(new U(s2, { shrink: 1 }, { px: s2.fs(`xs`), weight: 500, color: B.sub }, 1.45)), this.refP = g2.add(new q(s2, {}, { amount: 0, ...X(c2.cur), size: `sm` })), this.medRow = h2.add(new R(s2, { dir: `row`, align: `center`, gap: 4 })), this.medRow.add(new U(s2, { shrink: 1 }, { px: s2.fs(`xs`), weight: 500, color: B.sub }, 1.45, 0, ``)), this.medP = this.medRow.add(new q(s2, {}, { amount: 0, ...X(c2.cur), size: `sm` }));
     let y2 = (e3) => {
-      let n3 = t2.add(new R(s2, { dir: `row`, align: `center`, justify: `between`, gap: 8 })), r3 = n3.add(At(s2, e3(), { shrink: 1 }));
+      let n3 = t2.add(new R(s2, { dir: compactForm ? `col` : `row`, align: compactForm ? `stretch` : `center`, justify: `between`, gap: 8 })), r3 = n3.add(At(s2, e3(), { shrink: 1 }));
       return this.copy.push(() => {
         r3.text = e3();
       }), { f: n3, l: r3 };
@@ -544,7 +554,7 @@ var hn = class {
     })), this.lots = y2(() => v(`ui.market.splitLots`)).f.add(new Be(s2, {}, { value: c2.lots, min: 1, max: 1, showMax: true }, (e3) => {
       c2.lots = e3;
     })));
-    let x2 = lt(), S2 = (e3) => lt().find(([t3]) => t3 === e3)?.[2] ?? ``, C2 = t2.add(new R(s2, { dir: `row`, align: `center`, gap: 6 }));
+    let x2 = lt(), S2 = (e3) => lt().find(([t3]) => t3 === e3)?.[2] ?? ``, C2 = t2.add(new R(s2, { dir: compactForm ? `col` : `row`, align: compactForm ? `stretch` : `center`, gap: 6 }));
     C2.shown = x2.length > 1;
     let ee2 = C2.add(At(s2, v(`ui.market.payCur`))), T2 = C2.add(new U(s2, { grow: 1, shrink: 1 }, { px: s2.fs(`xs`), weight: 700, color: B.title }, 1.45, 0, S2(c2.cur)));
     this.copy.push(() => {
@@ -559,7 +569,7 @@ var hn = class {
     }
     let O2 = y2(() => ``);
     this.priceLabel = O2.l;
-    let k2 = O2.f.add(new R(s2, { dir: `row`, align: `center`, gap: 4 })), A2 = mt(n2, c2.cur).band, j2 = () => {
+    let k2 = O2.f.add(new R(s2, { dir: compactForm ? `col` : `row`, align: compactForm ? `stretch` : `center`, gap: 4 })), A2 = mt(n2, c2.cur).band, j2 = () => {
       c2.unitEditedFor = `${n2.uid}|${c2.cur}`;
     }, M2 = (e3) => {
       c2.unit = e3, j2();
@@ -570,7 +580,7 @@ var hn = class {
         e3.text = v(`ui.market.danhBand`, { lo: A2[0], hi: A2[1] });
       });
     }
-    let P2 = y2(() => v(`ui.market.duration`)).f.add(new R(s2, { dir: `row`, align: `center`, gap: 4 }));
+    let P2 = y2(() => v(`ui.market.duration`)).f.add(new R(s2, { dir: r2 < 260 ? `col` : `row`, align: r2 < 260 ? `stretch` : `center`, gap: 4 }));
     this.hours = p.map((e3) => [String(e3), P2.add(new G(s2, {}, { size: `sm`, text: v(`ui.market.hours`, { n: e3 }), on: c2.hours === String(e3) }, () => {
       c2.hours = String(e3);
     }))]);
@@ -703,6 +713,7 @@ function yn(e2) {
     p2.gapX = $(t2, xt() ? 3.6 : 6.5);
     let e3 = p2.kids.find((e4) => e4 instanceof ue);
     e3 && (e3.content.lay.pad = [2, 2, 0, 2]);
+    marketTouchTabCamera(p2);
   }
   let m2 = O.mine.loaded;
   e2.watch(() => {

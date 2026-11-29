@@ -34,6 +34,39 @@ fn nonnegative(value: f64) -> f64 {
     }
 }
 
+/// Bỉ Ngạn's borrowed life is a directed heal, distinct from the owner's
+/// lifesteal stat. Public biNgan.js exposes 6% + .3% per learned level,
+/// plus five percentage points from a learned Vạn Hồn. Its skill drain
+/// (Hoàng Sa/Nhiếp Phách) goes to that same weakest ally, not the owner.
+pub(crate) fn bi_ngan_amount(owner: &Value, def: &Value, damage: i64, dot: bool) -> i64 {
+    if dot
+        || damage <= 0
+        || owner["sect"] != "biNgan"
+        || def["sect"] != "biNgan"
+        || def["_companion"] == true
+        || def["_petNoDrain"] == true
+    {
+        return 0;
+    }
+    let level = owner["skills"]["bn_muonMenh"]
+        .as_i64()
+        .unwrap_or(0)
+        .clamp(0, 20);
+    let passive = if level > 0 {
+        0.06 + 0.003 * level as f64
+            + if owner["skills"]["bn_vanHon"].as_i64().unwrap_or(0) > 0 {
+                0.05
+            } else {
+                0.0
+            }
+    } else {
+        0.0
+    };
+    ((damage as f64) * (passive + nonnegative(def["drain"].as_f64().unwrap_or(0.0))))
+        .round()
+        .max(0.0) as i64
+}
+
 /// Charge actual eligible HP damage once, regardless of healing headroom.
 /// Merging old entries at the newer timestamp only delays budget release.
 fn limited_basis(owner: &mut Value, damage: i64, max_hp: i64, now: i64) -> i64 {
@@ -73,7 +106,12 @@ pub(crate) fn apply(owner: &mut Value, def: &Value, input: Input, now: i64) -> O
         return Outcome::default();
     }
     let owner_rate = nonnegative(input.owner_lifesteal).min(OWNER_RATE_CAP);
-    let extra_rate = nonnegative(def["drain"].as_f64().unwrap_or(0.0));
+    let extra_rate =
+        if owner["sect"] == "biNgan" && def["sect"] == "biNgan" && def["_companion"] != true {
+            0.0
+        } else {
+            nonnegative(def["drain"].as_f64().unwrap_or(0.0))
+        };
     if owner_rate == 0.0 && extra_rate == 0.0 {
         return Outcome::default();
     }
@@ -126,6 +164,30 @@ mod tests {
             max_hp: 10_000,
             ..Input::default()
         }
+    }
+
+    #[test]
+    fn bi_ngan_borrow_keeps_public_passive_bonus_and_skill_drain_distinct_from_lifesteal() {
+        let mut owner = json!({"sect":"biNgan","skills":{"bn_muonMenh":1,"bn_vanHon":0}});
+        let mut def = json!({"sect":"biNgan"});
+        assert_eq!(bi_ngan_amount(&owner, &def, 1000, false), 63);
+        owner["skills"]["bn_vanHon"] = json!(1);
+        assert_eq!(bi_ngan_amount(&owner, &def, 1000, false), 113);
+        def["drain"] = json!(0.1);
+        assert_eq!(bi_ngan_amount(&owner, &def, 1000, false), 213);
+        owner["skills"]["bn_muonMenh"] = json!(0);
+        assert_eq!(bi_ngan_amount(&owner, &def, 1000, false), 100);
+        assert_eq!(bi_ngan_amount(&owner, &def, 1000, true), 0);
+        assert_eq!(bi_ngan_amount(&owner, &def, 0, false), 0);
+        let out = apply(&mut owner, &def, input(), 5000);
+        assert_eq!(out.healed, 300, "skill drain cannot also heal the owner");
+        for key in ["_companion", "_petNoDrain"] {
+            let mut leaf = def.clone();
+            leaf[key] = json!(true);
+            assert_eq!(bi_ngan_amount(&owner, &leaf, 1000, false), 0);
+        }
+        owner["sect"] = json!("thaiHu");
+        assert_eq!(bi_ngan_amount(&owner, &def, 1000, false), 0);
     }
 
     #[test]

@@ -54,6 +54,19 @@ curl --fail http://127.0.0.1:3000/readyz
 
 `docker compose down` dừng/xóa container và network, giữ volume PostgreSQL và secret trên host. `docker compose down --volumes` xóa database của stack; chỉ dùng cho DB bỏ đi sau khi đã sao lưu và kiểm tra đúng project. Khi đổi mật khẩu PostgreSQL của DB đã tồn tại, cần đổi trong PostgreSQL rồi cập nhật secret tương ứng; sửa file secret đơn thuần không đổi password trong volume cũ.
 
+## Sao lưu và diễn tập khôi phục
+
+Sao lưu khi PostgreSQL của đúng Compose project đang chạy; chỉ định thư mục lưu trữ đã được tạo và bảo vệ quyền truy cập, không lưu archive trong repo. Archive custom-format chứa tài khoản, trạng thái chơi và cấu hình thanh toán nhạy cảm. Lệnh từ thư mục repo:
+
+```sh
+./scripts/backup-compose-db.sh /secure/backups/h5-2026-11-29.dump
+./scripts/restore-rehearsal.sh /secure/backups/h5-2026-11-29.dump
+```
+
+Backup script từ chối ghi đè file đã tồn tại, ghi file tạm mode `0600`, xác minh archive bằng `pg_restore --list` trong container PostgreSQL rồi mới công bố nguyên tử; đầu ra gồm SHA-256 để lưu cùng hồ sơ backup. Bảo vệ bản sao khỏi truy cập trái phép, mã hóa khi chuyển/lưu off-host và kiểm tra checksum sau khi chuyển. Không gửi file này vào Git, ticket hay kênh chat.
+
+Restore rehearsal không đọc `.env`, không gọi Compose, không mount volume/host path, không publish port và chạy PostgreSQL 16 mới với `--network none`, RAM/CPU giới hạn cùng filesystem tạm. Nó chỉ khôi phục vào database cố định vừa tạo trong container disposable, xác nhận có bảng ứng dụng rồi xóa container. Vì vậy đây là kiểm tra khả năng đọc và khôi phục archive trong môi trường cách ly, không phải quy trình cutover, không xác nhận backup off-host, TLS, VPS hay khôi phục production. Khi khôi phục vận hành, hãy dùng một máy/staging riêng và database mới đã xác minh; không khôi phục đè lên volume hoặc database đang phục vụ người chơi. Không xóa bản backup cũ cho đến khi có bản sao off-host và diễn tập phục hồi theo RPO/RTO vận hành.
+
 ## Chia VPS 2 vCPU / 2 GiB với Pixel
 
 Áp dụng thêm `compose.vps-small.yaml` cho từng repo để giới hạn mỗi game ở 0,75 CPU/512 MiB và mỗi PostgreSQL ở 0,25 CPU/256 MiB, không swap. Tổng hai stack là 2 CPU/1.536 MiB, để lại 512 MiB cho hệ điều hành và reverse proxy. PostgreSQL dùng 64 MiB shared buffers, tối đa 32 connection và work memory 2 MiB. Giữ database, user, secret, network và volume riêng ở cả hai repo.

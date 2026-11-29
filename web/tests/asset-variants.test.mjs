@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { assetVariantInventory, headMotionInventory, screenArtInventory } from '../build/screenArtPlugin.mjs';
+import { assetVariantInventory, headMotionInventory, screenArtInventory } from '../tooling/screen-art-plugin.mjs';
 import { constrainArtVariants, constrainHeadMotion } from '../src/game/shared/assetVariants.js';
 
 test('sprite optimizations require existing images and complete atlas pairs', () => {

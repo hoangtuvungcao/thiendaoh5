@@ -5,9 +5,25 @@ export async function refreshTestCalendar() {
   pending = (async () => {
     try {
       const { a: target } = await import("../network/api.v2.js");
-      const response = await fetch((target.url || "") + "/api/test-calendar", { cache: "no-store" });
-      if (!response.ok) return;
-      const data = await response.json();
+      const controller = new AbortController();
+      let timeout, data;
+      try {
+        // Keep optional calendar refreshes from holding the initial boot open.
+        const deadline = new Promise((_, reject) => {
+          timeout = setTimeout(() => {
+            controller.abort();
+            reject(new Error("Test calendar request timed out"));
+          }, 3e3);
+        });
+        const response = await Promise.race([
+          fetch((target.url || "") + "/api/test-calendar", { cache: "no-store", signal: controller.signal }),
+          deadline,
+        ]);
+        if (!response.ok) return;
+        data = await Promise.race([response.json(), deadline]);
+      } finally {
+        clearTimeout(timeout);
+      }
       const snapshot = JSON.stringify(data);
       if (snapshot === previousCalendar) return;
       const { ao: professionEvents } = await import("../data/tongVan.js");

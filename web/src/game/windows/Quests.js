@@ -256,10 +256,10 @@ var wt = class extends Fe {
     z(y2, () => JSON.stringify(Pe(t2, J(), f)), () => {
       y2.add(new Dt(e2, Pe(t2, J(), f), s2));
     });
-    let b2 = v2.add(new A(e2, { dir: `row`, align: `center`, gap: 8 }));
+    let b2 = v2.add(new A(e2, { dir: d.touch && m2 ? `col` : `row`, align: d.touch && m2 ? `stretch` : `center`, gap: 8 }));
     return z(b2, () => JSON.stringify([Ke(t2), this.acts.drop.on]), () => {
       let n3 = Ke(t2), r2 = this.acts.drop.on;
-      t2.type !== `main` && b2.add(new I(e2, {}, { size: d.ctl, variant: `line`, busy: r2, text: l(`ui.quest.abandon`), confirm: l(`ui.quest.abandonConfirm`) }, () => this.acts.abandon(t2))), b2.add(new A(e2, { grow: 1 })), b2.add(new R(e2, {}, { size: d.ctl, variant: `gold`, busy: r2, icon: n3.icon, text: n3.label }, () => this.acts.go(t2)));
+      t2.type !== `main` && b2.add(new I(e2, {}, { size: d.ctl, variant: `line`, busy: r2, text: l(`ui.quest.abandon`), confirm: l(`ui.quest.abandonConfirm`) }, () => this.acts.abandon(t2))), d.touch && m2 || b2.add(new A(e2, { grow: 1 })), b2.add(new R(e2, {}, { size: d.ctl, variant: `gold`, busy: r2, icon: n3.icon, text: n3.label }, () => this.acts.go(t2)));
     }), c2;
   }
 }, Tt = class extends Fe {

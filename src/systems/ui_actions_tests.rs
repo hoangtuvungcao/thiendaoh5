@@ -31,6 +31,8 @@ async fn fixture() -> (
                 username: "ui-owner".into(),
                 password: String::new(),
                 token: "test-token".into(),
+                gamota_user_id: None,
+                gamota_real: false,
                 banned: false,
                 ban_reason: None,
                 created_at: 1,

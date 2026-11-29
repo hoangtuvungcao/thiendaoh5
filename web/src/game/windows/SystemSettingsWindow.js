@@ -8,7 +8,7 @@ import { S as l, _ as u, b as d, d as f, v as p } from "../core/i18nTranslator.j
 import { r as m } from "../core/gameSessionStore.js";
 import { n as h } from "../core/phaserSceneBridge.js";
 import { g, h as _ } from "../core/responsiveUiScaler.js";
-import { b as ee, c as te, g as v, m as ne, x as y } from "../screens/gamota.js";
+import { b as ee, c as te, g as v, m as ne } from "../screens/gamota.js";
 import { n as b } from "../core/worldEntryBoot.js";
 import { a as x, i as S, n as C, r as w } from "../core/orientation.js";
 import { n as T, t as E } from "../core/pwa.js";
@@ -28,7 +28,8 @@ import { O as Ce, T as we, _ as Te, f as Ee, g as De, i as Oe, t as P } from "..
 import { F as ke, K as Ae, _t as je, k as Me, zt as Ne } from "../ui/window.js";
 import { di as Pe, mi as F, xi as Fe } from "../data/itemsAndEquipmentCatalog.js";
 import { _ as Ie, g as Le, m as Re } from "../ui/itemAndSkillTooltipBuilder.js";
-import { i as ze, n as Be, r as Ve, t as He } from "../core/community.js";
+import { i as ze, n as Be, r as Ve, t as He, a as HasDiscord } from "../core/community.js";
+import { communityVisibilityKey } from "../core/communityLinks.js";
 import { d as Ue, l as We, t as Ge } from "../core/changelog.js";
 import { n as Ke, r as qe } from "../core/nav.js";
 import { a as Je, c as Ye, d as I, l as Xe, n as L, o as Ze, r as R, s as z, u as B } from "../hud/autoCfg.js";
@@ -38,6 +39,21 @@ import { t as Et } from "./CharacterEquipmentWindow.js";
 import { t as V } from "../ui/chipPick.js";
 import { a as Dt, c as H, d as Ot, i as kt, l as U, n as W, o as At, r as jt, s as Mt, t as Nt, u as Pt } from "../shared/parts.v2.js";
 import { o as Ft, t as It } from "../core/info.js";
+import { u as settingsPixelRatio } from "../core/assets.js";
+import { touchUnits } from "../ui/touchUiMetrics.js";
+
+function reservePortraitSettingsSwitch(row, control) {
+  if (!p.touch || !p.narrow || p.short || !(control instanceof Pe)) return control;
+  const slot = touchUnits(row.root, 44, settingsPixelRatio);
+  control.lay.h = Math.max(control.lay.h ?? 0, slot);
+  control.lay.minH = Math.max(control.lay.minH ?? 0, slot);
+  control.lay.minW = Math.max(control.lay.minW ?? 0, slot);
+  control.tapFloor = true;
+  control.tapMin = Math.max(control.tapMin ?? 0, 44);
+  row.lay.minH = Math.max(row.lay.minH ?? 0, slot);
+  return control;
+}
+
 var G = e(A(), 1), Lt = class {
   m = new L();
   stops = [];
@@ -48,7 +64,7 @@ var G = e(A(), 1), Lt = class {
       te2?.done(), te2 = null;
     }, ne2 = (e3, t3, n3, r2) => {
       let i2 = g2 && r2.pair, a2 = new W(o2, { minH: g2 ? H(o2, 28) : 30, pad: g2 ? i2 ? [H(o2, 2), H(o2, 3), H(o2, 2), H(o2, 3)] : [H(o2, 2), H(o2, 8), H(o2, 2), H(o2, 8)] : [2, 0, 2, 0], ...i2 && { gap: H(o2, 5) } }, { title: t3, sub: r2.sub, tip: r2.tip, icon: r2.icon, iconSize: i2 ? H(o2, 17) : ee2, below: g2 && r2.wide && !(n3 instanceof F) });
-      return a2.title.style({ px: U(o2, i2 ? 9.6 : g2 ? 10.1 : 12.5) }), a2.sub.style({ px: U(o2, g2 ? 9 : 10.6) }), r2.pair ? (te2 ||= e3.rows.add(new jt(o2, e3.sepColor, true)), te2.addRow(a2)) : (v2(), e3.rows.add(a2)), a2.ctl(n3), a2;
+      return a2.title.style({ px: U(o2, i2 ? 9.6 : g2 ? 10.1 : 12.5) }), a2.sub.style({ px: U(o2, g2 ? 9 : 10.6) }), r2.pair ? (te2 ||= e3.rows.add(new jt(o2, e3.sepColor, true)), te2.addRow(a2)) : (v2(), e3.rows.add(a2)), a2.ctl(n3), reservePortraitSettingsSwitch(a2, n3), a2;
     }, y2 = (e3, t3) => {
       if (e3 instanceof je) {
         e3.set(t3);
@@ -62,7 +78,7 @@ var G = e(A(), 1), Lt = class {
         let t4 = e3.rows.add(new It(o2, 0, d2));
         return t4.lay.dir = `col`, t4.lay.align = `stretch`, t4.lay.pad = [4, 0, 5, 0], t4.add(a2), t4.add(n3), a2;
       }
-      return e3.rows.add(a2).trail.add(n3), n3 instanceof V && (a2.trail.lay.maxWPct = 0.62), a2;
+      return e3.rows.add(a2).trail.add(n3), reservePortraitSettingsSwitch(a2, n3), n3 instanceof V && (a2.trail.lay.maxWPct = 0.62), a2;
     }, S2 = () => {
       this.timer && clearTimeout(this.timer), this.timer = setTimeout(() => {
         this.timer = null, s2.flush();
@@ -161,7 +177,7 @@ function Gt(e2) {
   });
   function an(n2 = false) {
     K = gt(), q = K.find((e3) => e3.id === rt.cat) ?? K[0];
-    let i3 = q.id === `account` ? `${O2.open}|${E.installed}|${v()}|${le(m.name) ?? ``}` : ``, o2 = [q.id, l.locale, K.map((e3) => e3.id).join(), q.id === `notify` ? `${c.notify}|${ut().join()}` : ``, i3].join(`#`);
+    let i3 = q.id === `account` ? `${O2.open}|${E.installed}|${v()}|${le(m.name) ?? ``}` : ``, o2 = [q.id, l.locale, K.map((e3) => e3.id).join(), q.id === `notify` ? `${c.notify}|${ut().join()}` : ``, i3, communityVisibilityKey(ze(), HasDiscord())].join(`#`);
     if (o2 === qt && !n2) return;
     let s2 = !qt.startsWith(`${q.id}#`);
     qt = o2, t(() => {
@@ -216,6 +232,7 @@ function Gt(e2) {
     let [s2, l2] = un(t2), u2 = sn(e3, o2, new W(r2, {}, { title: s2, sub: l2, tip: i3 ? [s2, i3] : void 0, icon: Vt[n2], iconSize: Z })), d2 = u2.ctl(V2(new Pe(r2, {}, { text: ``, checked: c[n2], ...(z2 || R2) && { k: Ft2 } }, (e4) => {
       c[n2] = e4, a3?.();
     })));
+    reservePortraitSettingsSwitch(u2, d2);
     return J.push(() => {
       d2.checked = c[n2];
     }), u2;
@@ -318,6 +335,7 @@ function Gt(e2) {
         for (let e5 of ut()) {
           let n3 = u(`ui.settings.push.${e5}`), a3 = [e5 === `events` ? u(`ui.settings.push.events.sub`) : ``, i3].filter(Boolean).join(`
 `), o2 = ln(t2).addRow(new W(r2, {}, { title: n3, tip: a3 ? [n3, a3] : void 0, icon: Wt[e5], iconSize: Z })), s2 = o2.ctl(V2(new Pe(r2, {}, { text: ``, checked: !c.pushOff.includes(e5), disabled: !c.notify, reason: i3, ...(z2 || R2) && { k: Ft2 } }, () => $e(e5))));
+          reservePortraitSettingsSwitch(o2, s2);
           o2.muted = !c.notify, J.push(() => {
             s2.checked = !c.pushOff.includes(e5);
           });
@@ -410,11 +428,11 @@ function Gt(e2) {
     let g2 = X({ label: u(`ui.settings.account`), icon: `padlock` });
     if (te()) {
       let e3 = xt(), t3 = v();
-      g2.rows.add(new W(r2, {}, { title: u(e3 ? `ui.settings.gamota` : `ui.settings.gamotaLink`), sub: u(t3 ? `ui.settings.gamotaSub` : e3 ? `ui.settings.gamotaGuestSub` : `ui.settings.gamotaLinkSub`), chevron: true }, () => {
-        t3 ? ne() : e3 ? y() : ee();
+      g2.rows.add(new W(r2, {}, { title: u(e3 || t3 ? `ui.settings.gamota` : `ui.settings.gamotaLink`), sub: u(t3 ? `ui.settings.gamotaSub` : `ui.settings.gamotaLinkSub`), chevron: true }, () => {
+        t3 ? ne() : ee();
       })).trail.add(new Te(r2, {}, { text: u(t3 ? `ui.settings.linkedYes` : `ui.settings.linkedNo`), tone: t3 ? `success` : `warn`, soft: true }));
     }
-    let _2 = !xt() && !(te() && v());
+    let _2 = !xt();
     if (_2 && g2.rows.add(new W(r2, {}, { title: u(`ui.settings.password`), chevron: true, highlight: O2.open === `pw`, icon: R2 || z2 ? `padlock` : void 0, iconSize: Z }, () => {
       O2.open = O2.open === `pw` ? `` : `pw`;
     })), _2 && O2.open === `pw`) {
@@ -449,7 +467,7 @@ function Gt(e2) {
       }));
     }
     let w2 = X({ label: u(`ui.settings.grp.community`), icon: `chat-bubble` });
-    if (ze() && w2.rows.add(new W(r2, {}, { icon: `zalo`, title: u(`ui.changelog.zaloJoin`), chevron: true, ...x2(`zalo`) }, () => Ve(Be))), w2.rows.add(new W(r2, {}, { icon: `discord`, title: u(`ui.changelog.discordJoin`), chevron: true, ...x2(`discord`) }, () => Ve(He))), R2) for (let e3 of [g2, b2, w2]) for (let t3 of e3.rows.kids) t3 instanceof W && !t3.sub.shown && (t3.lay.minH = 32, t3.lay.pad = [1, 6, 1, 6]);
+    if (ze() && w2.rows.add(new W(r2, {}, { icon: `zalo`, title: u(`ui.changelog.zaloJoin`), chevron: true, ...x2(`zalo`) }, () => Ve(Be()))), HasDiscord() && w2.rows.add(new W(r2, {}, { icon: `discord`, title: u(`ui.changelog.discordJoin`), chevron: true, ...x2(`discord`) }, () => Ve(He()))), R2) for (let e3 of [g2, b2, w2]) for (let t3 of e3.rows.kids) t3 instanceof W && !t3.sub.shown && (t3.lay.minH = 32, t3.lay.pad = [1, 6, 1, 6]);
   }
   e2.watch(() => {
     an();

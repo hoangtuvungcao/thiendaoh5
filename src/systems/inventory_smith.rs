@@ -44,6 +44,22 @@ pub(crate) fn character_level(ch: &Value) -> i64 {
     ch["realm"].as_i64().unwrap_or(0).max(0) * 9 + ch["layer"].as_i64().unwrap_or(1).clamp(1, 9) - 1
 }
 
+pub(crate) fn equip_owned_item(
+    state: &AppState,
+    ch: &mut Value,
+    data: &Value,
+) -> anyhow::Result<()> {
+    gear_sets::equip(state, ch, data)
+}
+
+pub(crate) fn unequip_owned_item(
+    state: &AppState,
+    ch: &mut Value,
+    data: &Value,
+) -> anyhow::Result<()> {
+    gear_sets::unequip(state, ch, data)
+}
+
 /// Public Jade migration initializes the wash tab once, preserving existing
 /// rolls and extending them when the jade's rarity opens an additional line.
 pub(crate) fn initialize_jade_glyphs(_state: &AppState, ch: &mut Value) {
@@ -911,6 +927,10 @@ fn inventory_action(
                     data["qty"].as_i64().unwrap_or(own)
                 };
                 anyhow::ensure!(qty > 0 && qty <= own, "Số lượng không hợp lệ.");
+                anyhow::ensure!(
+                    def["kind"] != "gear" || (own == 1 && qty == 1),
+                    "Trang bị phải là một vật phẩm riêng biệt."
+                );
                 item["qty"] = json!(qty);
                 // Reuse the same checked insertion for banks without changing
                 // the character's purchased bag capacity.
@@ -923,7 +943,12 @@ fn inventory_action(
                         "Kho đã đầy."
                     );
                 }
-                insert_owned_item(state, &mut holder, item).map_err(anyhow::Error::msg)?;
+                if def["kind"] == "gear" {
+                    gear_sets::unique_owned_uid(ch, item["uid"].as_str().unwrap_or(""))?;
+                    gear_sets::insert_existing_gear(state, &mut holder, item)?;
+                } else {
+                    insert_owned_item(state, &mut holder, item).map_err(anyhow::Error::msg)?;
+                }
                 let moved = holder["inventory"].as_array().unwrap();
                 anyhow::ensure!(moved.len() <= target_cap, "Kho hoặc túi đã đầy.");
                 *target = moved.clone();
@@ -1519,8 +1544,24 @@ pub async fn handle_inventory_smith_message(
             Ok(ch) => {
                 send_room_msg(tx, "wallet", ch["wallet"].clone());
                 send_room_msg(tx, "me", ch);
+                if msg_type == "smithTransfer" {
+                    send_room_msg(
+                        tx,
+                        "smithResult",
+                        json!({"at":data["at"],"ok":true,"made":[]}),
+                    );
+                }
             }
-            Err(err) => reject_action(tx, &err.to_string()),
+            Err(err) => {
+                reject_action(tx, &err.to_string());
+                if msg_type == "smithTransfer" {
+                    send_room_msg(
+                        tx,
+                        "smithResult",
+                        json!({"at":data["at"],"ok":false,"made":[],"error":err.to_string()}),
+                    );
+                }
+            }
         }
         return true;
     }

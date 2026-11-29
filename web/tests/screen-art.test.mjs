@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import test from 'node:test';
-import { screenArtBootstrap, screenArtInventory } from '../build/screenArtPlugin.mjs';
+import { screenArtBootstrap, screenArtInventory } from '../tooling/screen-art-plugin.mjs';
 import { loginSects, resolveScreenArtKey, selectScreenArt } from '../src/game/shared/screenArt.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));

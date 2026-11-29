@@ -10,7 +10,7 @@ import "../data/shared.v2.js";
 import { c as u, d, f, l as p, n as m, o as h, r as g, u as _ } from "./theme.js";
 import { n as v, t as y } from "../engine/motion.js";
 import { h as b } from "../hud/faces.js";
-import "../core/assets.v2.js";
+import { u as controlPixelRatio } from "../core/assets.v2.js";
 import { t as x } from "../engine/phaser.js";
 import { B as S, F as C, H as w, I as T, M as E, N as D, O, R as ee, i as k, j as te, n as A, r as j, z as ne } from "./node.js";
 import { a as re, o as ie, r as M, t as ae } from "./parts.v2.js";
@@ -18,6 +18,7 @@ import { F as oe, p as N } from "./layout.v2.js";
 import { M as se, _ as ce, g as P, j as F, l as le, n as ue, o as de, r as fe, t as pe, x as I } from "./pop.v2.js";
 import { a as L, r as R, t as me } from "./scroll.v2.js";
 import { f as he, m as z, t as ge } from "./portrait.v2.js";
+import { touchFont, touchUnits } from "./touchUiMetrics.js";
 var B = e(x(), 1), _e = /* @__PURE__ */ new Map(), ve = new Intl.Segmenter(void 0, { granularity: `word` }), ye = new Intl.Segmenter(void 0, { granularity: `grapheme` }), V = null;
 function H(e2) {
   let t2 = _e.get(e2);
@@ -363,7 +364,7 @@ var Be = { default: { top: `#ffffff`, mid: m.sky200, bot: m.sky300, edge: m.sky7
 function Y(e2, t2) {
   if (!o.touch) return { xs: 24, sm: 27, md: 32, lg: 42 }[t2];
   let [n2, r2] = { xs: [24, 32], sm: [26, 36], md: [29, 40], lg: [33, 44] }[t2];
-  return G(e2, n2, r2);
+  return touchUnits(e2, t2 === `lg` ? 48 : 44, controlPixelRatio, G(e2, n2, r2));
 }
 var Ke = (e2, t2) => {
   let n2 = Y(e2, `lg`), r2 = Math.round(n2 * 1.8), i2 = [Y(e2, `xs`), Y(e2, `sm`), Y(e2, `md`), n2, Math.round(n2 * 1.2), r2].reduce((e3, n3) => Math.abs(n3 - t2) < Math.abs(e3 - t2) ? n3 : e3);
@@ -375,7 +376,9 @@ var Ke = (e2, t2) => {
 };
 function Je(e2, t2) {
   let n2 = Y(e2, `lg`), r2 = t2 / n2;
-  return { px: t2 * (r2 <= 0.8 ? 0.48 : r2 <= 1 ? 0.48 - (r2 - 0.8) * 0.25 : r2 < 1.75 ? 0.43 - (r2 - 1) * 0.04 / 0.75 : 0.39), icon: Math.round(t2 * 0.64), gap: Math.max(4, Math.round(t2 * 0.14)), pill: t2 >= n2 * 1.15 };
+  let px = t2 * (r2 <= 0.8 ? 0.48 : r2 <= 1 ? 0.48 - (r2 - 0.8) * 0.25 : r2 < 1.75 ? 0.43 - (r2 - 1) * 0.04 / 0.75 : 0.39);
+  if (o.touch) px = Math.min(t2 * 0.36, touchFont(14, controlPixelRatio, px * e2.k) / e2.k);
+  return { px, icon: Math.round(t2 * 0.64), gap: Math.max(4, Math.round(t2 * 0.14)), pill: t2 >= n2 * 1.15 };
 }
 var X = class extends j {
   get variant() {
@@ -402,7 +405,7 @@ var X = class extends j {
   ownH = false;
   pillShape = false;
   constructor(e2, t2, n2, r2) {
-    let i2 = n2.size === `lg` && o.narrow ? `md` : n2.size ?? o.ctl;
+    let i2 = n2.size === `lg` && o.narrow && !o.touch ? `md` : n2.size ?? o.ctl;
     super(e2, { dir: `row`, align: `center`, justify: `center`, gap: 6, ...t2 }), this.o = { variant: `default`, ...n2, size: i2 }, this.face = this.add(new k(e2, { abs: { x: 0, y: 0 } }, ``, null));
     let a2 = N(e2, n2.iconSize ?? Ge[i2]);
     n2.variant === `seal` && (this.xMark = this.add(new I(e2, { w: a2, h: a2, abs: { x: 0, y: 0 } }, (e3, t3, n3, r3) => {
@@ -440,7 +443,8 @@ var X = class extends j {
     let t2 = this.label, n2 = this.lay.pad, [r2, i2] = n2 === void 0 ? [0, 0] : typeof n2 == `number` ? [n2, n2] : n2.length === 2 ? [n2[1], n2[1]] : [n2[3], n2[1]], a2 = this.lay.dir === `col` ? [] : this.kids.filter((e3) => e3 !== t2 && e3.shown && !e3.lay.abs), o2 = e2 - r2 - i2 - a2.reduce((e3, t3) => e3 + t3.mw + (this.lay.gap ?? 0), 0) - 1;
     if (o2 <= 0 || !t2.text.trim()) return;
     let s2 = t2.t.width / t2.k;
-    s2 > o2 + 1 ? (se(t2, this.basePx, o2, 0.6), t2.measure()) : t2.fontPx < this.basePx && s2 * this.basePx / t2.fontPx <= o2 - 1 && (t2.style({ px: this.basePx }), t2.measure());
+    let floor = o.touch && o.narrow ? Math.min(1, touchFont(14, controlPixelRatio) / this.basePx) : 0.6;
+    s2 > o2 + 1 ? (se(t2, this.basePx, o2, floor), t2.measure()) : t2.fontPx < this.basePx && s2 * this.basePx / t2.fontPx <= o2 - 1 && (t2.style({ px: this.basePx }), t2.measure());
   }
   armTip() {
     let e2 = !!this.o.tip || !!this.o.disabled && !!this.o.reason;
@@ -465,6 +469,13 @@ var X = class extends j {
       let t3 = this.o.dims, n3 = t3.h === void 0 || o.short ? void 0 : Ke(e2, t3.h), r3 = this.ownH ? this.lay.h : void 0;
       Object.assign(this.lay, t3, n3 === void 0 ? {} : { h: n3, ...t3.w === t3.h ? { w: n3 } : {} }), r3 !== void 0 && (this.lay.h = r3);
     }
+    if (n2 && !this.o.free) {
+      let target = t2 === `lg` ? 48 : 44;
+      this.lay.h = touchUnits(e2, target, controlPixelRatio, this.lay.h ?? 0);
+      this.lay.minH = touchUnits(e2, target, controlPixelRatio, this.lay.minH ?? 0);
+      this.lay.minW = touchUnits(e2, target, controlPixelRatio, this.lay.minW ?? 0);
+      if (this.square) this.lay.w = touchUnits(e2, target, controlPixelRatio, this.lay.w ?? 0);
+    }
     let s2 = this.look(), c2 = !!this.o.disabled && !this.o.offLive, l2 = !!this.o.busy, u2 = this.o.ink ?? m.ink900, d2 = null, f2 = this.ownSkin(s2), p2 = this.o.skin && s2 !== `softOn` ? Ue[this.o.skin.key] : void 0, g2 = f2 ? void 0 : p2 ?? We[s2], _2 = g2 ? Object.keys(T).find((e3) => T[e3] === g2) : ``;
     if (f2) d2 = f2.spec;
     else if (g2) d2 = g2, u2 = this.o.ink ?? (s2 === `danger` ? `#ffffff` : s2 === `grey` ? m.ink900 : m.navy950);
@@ -479,6 +490,7 @@ var X = class extends j {
     this.pillShape = C2, d2 && s2 === `seal` ? x2 && (d2 = { ...d2, r: h.pill }) : d2 &&= g2 ? S(d2, v2, C2, r2) : { ...d2, r: C2 ? h.pill : Math.round(v2 * 0.3), ...!C2 && { tall: Math.round(v2) } };
     let w2 = f2 ? f2.key : ``;
     this.face.setSkin(`btn-${w2 || (g2 ? `mau-${_2}` : s2)}${s2 === `seal` ? x2 ? `-round` : `` : `${C2 ? `-pill` : ``}-h${Math.round(v2 * 10)}${r2 ? `-n` : ``}`}${c2 ? `-off` : ``}`, d2 && c2 ? Re(d2) : d2), b2 || (this.icon.lay.w = this.icon.lay.h = this.spin.lay.w = this.spin.lay.h = y2.icon, this.square || (this.lay.gap = y2.gap)), this.label.style({ color: c2 ? d2 ? m.ink700 : m.ink500 : u2, ...b2 ? this.o.px && { px: this.o.px, weight: 800 } : { px: this.autoH && this.o.dims?.h === void 0 && !this.ownH ? Math.min(y2.px * this.k, this.o.px ?? 1 / 0, qe(e2, v2)) : Math.min(y2.px * this.k * te(y2.px), this.o.px ?? 1 / 0), weight: 900 } }), this.basePx = this.label.fontPx, s2 === `seal` ? this.icon.img.setTint(16777215).setTintMode(B.TintModes.FILL) : this.icon.img.clearTint();
+    if (o.touch && o.narrow) this.label.style({ px: touchFont(14, controlPixelRatio, this.label.fontPx) }), this.basePx = this.label.fontPx;
     let E2 = this.plateOf(s2), D2 = !this.square && !w2 && E2 ? `ui:btn-${E2}` : ``;
     D2 && this.loadPlate(D2, E2), this.plate && (!D2 || !this.plate.texture.key.startsWith(D2)) && (this.plate.destroy(), this.plate = null), this.c.setAlpha(1), this.iconA = c2 ? 0.6 : 1, this.sound = !this.o.disabled && !l2, this.fadeBusy(l2), this.root.dirty();
   }
@@ -649,14 +661,14 @@ var X = class extends j {
   scale(e2) {
     if (e2 === 1 && !this.s0) return;
     let t2 = this.s0 ??= { px: this.tx.fontPx, gap: this.lay.gap ?? 0 }, n2 = this.lay.pad;
-    n2[1] = this.base[1] * e2, n2[3] = this.base[3] * e2, this.lay.gap = t2.gap * e2, this.glyph && (this.glyph.lay.w = this.glyph.lay.h = this.glyphW * e2), this.tx.style({ px: t2.px * e2 }), e2 === 1 && (this.s0 = null), this.root.dirty();
+    n2[1] = this.base[1] * e2, n2[3] = this.base[3] * e2, this.lay.gap = t2.gap * e2, this.glyph && (this.glyph.lay.w = this.glyph.lay.h = this.glyphW * e2), this.tx.style({ px: o.touch && o.narrow ? touchFont(14, controlPixelRatio, t2.px * e2) : t2.px * e2 }), e2 === 1 && (this.s0 = null), this.root.dirty();
   }
   big;
   art = false;
   constructor(e2, t2, n2, r2, i2 = false, a2 = false, s2 = `scroll`, c2 = false, l2, u2 = false) {
     let [d2, f2, p2] = t2, g2 = n2 === `ribbon` && c2 && o.narrow, _2 = n2 === `folder` && !i2 && !o.narrow, v2 = n2 === `folder` && o.narrow && !o.short, y2 = _2 ? [6, 13, 5, 12] : v2 ? [3, Z.pad, 3, Z.pad] : n2 === `folder` ? r2 === `sm` ? [3, 8, 3, 8] : r2 === `lg` ? [9, 12, 8, 12] : [6, 10, 5, 10] : n2 === `line` ? r2 === `sm` ? [3, 7, 5, 7] : r2 === `lg` ? [6, 14, 9, 14] : [4, 8, 6, 8] : [0, o.touch ? 9 : 10, 0, o.touch ? 9 : 10];
     p2 && `badge` in p2 && !v2 && (y2[1] = Math.max(y2[1], 20));
-    let b2 = [...y2], x2 = o.short ? 24 : 28, S2 = o.touch ? x2 * E() / e2.k : 0, C2 = n2 === `ribbon` ? G(e2, g2 ? 54 : 44, 52) : Math.max(S2, n2 === `seg` || n2 === `chip` ? o.touch ? G(e2, 24, 32) - 4 : 24 : o.touch ? G(e2, x2, 36) : 0);
+    let b2 = [...y2], x2 = o.short ? 24 : 28, S2 = o.touch ? touchUnits(e2, 44, controlPixelRatio, x2 * E() / e2.k) : 0, C2 = Math.max(S2, n2 === `ribbon` ? G(e2, g2 ? 54 : 44, 52) : n2 === `seg` || n2 === `chip` ? o.touch ? G(e2, 24, 32) - 4 : 24 : o.touch ? G(e2, x2, 36) : 0);
     super(e2, { dir: `row`, align: `center`, justify: `center`, gap: _2 ? 8 : v2 ? Z.ig : 4, pad: y2, minH: C2, ...S2 ? { minW: S2 } : {} }), this.id = d2, this.v = n2, this.size = r2, this.base = b2, this.big = _2, this.band = s2, this.art = u2 && n2 === `folder`, this.face = this.add(new k(e2, { abs: { x: 0, y: 0 } }, ``, null)), a2 && n2 === `chip` && (this.paper = this.add(new z(e2, `tabOn`, false))), this.ribIcon = G(e2, g2 ? 32 : 26, 32), p2?.icon && (this.glyph = this.add(new M(e2, n2 === `ribbon` ? this.ribIcon : v2 ? Z.icon : N(e2, _2 ? 20 : { sm: 13, md: 15, lg: 18 }[r2]), p2.icon))), p2?.turn && this.glyph?.img.setAngle(p2.turn), this.glyphW = this.glyph?.lay.w ?? 0;
     let w2 = v2 ? `lg` : n2 === `folder` && !o.short ? `md` : _2 ? `lg` : n2 === `seg` || n2 === `chip` || r2 === `sm` ? `xs` : r2 === `lg` ? `lg` : `sm`;
     n2 === `ribbon` && (this.titleBand = this.add(new j(e2, { dir: `row`, align: `start`, justify: `center`, gap: G(e2, 3, 3) })));
@@ -668,6 +680,10 @@ var X = class extends j {
     this.badge = this.add(new ae(e2, { abs: n2 === `ribbon` ? { r: G(e2, 3, 4), y: G(e2, 2, 3) } : v2 ? { r: -2, y: -2 } : { r: n2 === `folder` ? 1 : -4, y: n2 === `folder` ? 1 : -4 } })), this.badge.count = p2?.badge ?? 0, this.dimmed = !!p2?.dim, this.dimmed && this.c.setAlpha(0.45), this.setLock(p2?.lock), n2 === `line` && (this.line = this.add(new k(e2, { abs: { x: 0, b: 0 }, h: 2 }, `tab-line`, { r: 0, fill: m.blue500 }))), n2 === `ribbon` && (this.line = this.add(new k(e2, { abs: { x: 0, b: 0 }, h: G(e2, 3, 3) }, `tab-ribbon-line`, { r: h.sm, fill: m.navy800 })), this.divider = this.add(new k(e2, { abs: { r: 0, y: 0 }, w: G(e2, 1, 1) }, `tab-ribbon-divider`, { r: 0, fill: m.sky600 }))), this.sel(false);
   }
   sel(e2) {
+    if (o.touch && o.narrow) {
+      this.tx.style({ px: touchFont(14, controlPixelRatio, this.tx.fontPx) });
+      this.sx?.style({ px: touchFont(14, controlPixelRatio, this.sx.fontPx) });
+    }
     this.on = e2;
     let t2 = this.v, n2 = Math.max(1, this.h), r2 = null, i2 = m.ink700, a2 = 700;
     t2 === `folder` ? (r2 = this.art && !e2 ? null : Qe(h.lg, e2, n2), i2 = this.art && !e2 ? `#ffffff` : m.navy950, a2 = 900) : t2 === `seg` || t2 === `chip` ? (r2 = this.paper ? w(h.pill, e2 ? ne : ee) : Qe(h.md, e2, n2), i2 = this.paper ? e2 ? m.gold900 : m.ink700 : m.navy950, a2 = this.paper ? 700 : e2 ? 900 : 800) : t2 === `ribbon` ? (i2 = e2 ? m.navy950 : this.band === `line` ? m.ink500 : m.navy950, a2 = e2 ? 900 : 800, this.glyph?.c.setAlpha(e2 ? 1 : 0.78)) : i2 = e2 ? m.ink900 : m.ink500, this.face.setSkin(`tab-${t2}-${e2 ? `on` : `off`}${this.paper ? `-p` : ``}${t2 === `folder` || (t2 === `seg` || t2 === `chip`) && !this.paper ? `@${n2.toFixed(1)}${o.narrow ? `n` : ``}` : ``}`, r2), this.paper && (this.paper.shown = e2, this.face.shown = !e2), this.tx.style(this.art ? { color: i2, weight: a2, halo: e2 ? void 0 : m.navy900, stroke: 3.5, shadowY: 0 } : { color: i2, weight: a2 }), this.line && (this.line.shown = e2), this.root.dirty();
@@ -926,6 +942,12 @@ var it = { ...T.white, r: h.md }, at = { ...T.goldSoft, r: h.md }, ot = class ex
       }
       r2?.();
     }), this.set(n2);
+    if (o.touch) {
+      this.lay.h = touchUnits(e2, 44, controlPixelRatio, this.lay.h ?? 0);
+      this.lay.minH = touchUnits(e2, 44, controlPixelRatio, this.lay.minH ?? 0);
+      this.lay.minW = touchUnits(e2, 44, controlPixelRatio, this.lay.minW ?? 0);
+      if (o.narrow) this.tx.style({ px: touchFont(14, controlPixelRatio, this.tx.fontPx) });
+    }
   }
   set(e2) {
     this.o = { ...this.o, ...e2 }, e2.text !== void 0 && e2.text !== this.tx.text && (this.textPads && (this.lay.pad = this.textPads[+!!e2.text]), this.tx.text = e2.text);

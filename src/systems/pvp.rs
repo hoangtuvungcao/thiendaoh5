@@ -256,7 +256,7 @@ pub async fn execute_pvp_skill(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn execute_pvp_skill_in_db(
+pub(super) fn execute_pvp_skill_in_db(
     state: &AppState,
     mut room: &mut MapRoom,
     db: &mut crate::state::PersistentDb,
@@ -268,6 +268,7 @@ fn execute_pvp_skill_in_db(
     target_arg: Option<String>,
     now: i64,
 ) -> bool {
+    super::partner_combat::refresh_pair_effects(state, db, room, now);
     let Some(p) = room.players.get(sid).filter(|p| p.account_id == account_id) else {
         return true;
     };
@@ -508,7 +509,7 @@ fn execute_pvp_skill_in_db(
         }
     }
     combat::schedule_skill_zone(
-        &mut room, sid, account_id, skill_id, def, skill_lv, cx, cy, now,
+        &mut room, sid, account_id, skill_id, def, skill_lv, cx, cy, now, &source_ch,
     );
     let mut payload_def = def.clone();
     payload_def["_learnedSummons"] = source_ch["skills"].clone();
@@ -812,6 +813,7 @@ pub(crate) fn apply_pvp_hits_with_policy_in_transaction(
     now: i64,
     pvp_enabled: bool,
 ) -> bool {
+    super::partner_combat::refresh_pair_effects(state, db, room, now);
     let protected = protected_map(state, room);
     let source_spar = db
         .characters
@@ -965,6 +967,7 @@ pub(crate) fn apply_pvp_hits_with_policy_in_transaction(
     let mut reflection_sources = Vec::new();
     let mut reflection_killer = None;
     let mut applied_player_hits = Vec::new();
+    let mut borrowed_hits = Vec::new();
     let mut changed = Vec::new();
     let mut pet_primary_landed = false;
     let mut actual_pet_drained = 0;
@@ -977,6 +980,7 @@ pub(crate) fn apply_pvp_hits_with_policy_in_transaction(
         let Some(p) = room.players.get_mut(&id) else {
             continue;
         };
+        let before_hit = p.hp;
         let target_stat =
             |key: &str| number(&ch["stats"], key) + effects::modifier(state, &p.effects, key, now);
         let (dodged, critical, variance) = {
@@ -1216,8 +1220,12 @@ pub(crate) fn apply_pvp_hits_with_policy_in_transaction(
                     "el":combat::normalize_base_element(element),"elem":element}));
             }
         }
+        borrowed_hits.push((id.clone(), before_hit.saturating_sub(p.hp).max(0)));
         if !super::ui_spar::active(&ch, now) {
             mark_dead(p, &source_name, now, &mut events);
+            if p.dead_at == now {
+                combat::bi_ngan::record_death(db, p, "player", now);
+            }
         }
         let target_account = p.account_id;
         if target_reflected > 0 {
@@ -1240,6 +1248,57 @@ pub(crate) fn apply_pvp_hits_with_policy_in_transaction(
         changed.push(id);
     }
     room.players.insert(sid.into(), source_player);
+    for (id, damage) in borrowed_hits {
+        let borrowed = combat::bi_ngan::borrow_life(state, db, room, sid, def, damage, now)
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "Cannot apply Mượn Mệnh healing");
+                0
+            });
+        if borrowed <= 0 {
+            continue;
+        }
+        let Some(ch) = super::arena::fighter_character(room, &id)
+            .or_else(|| room.players.get(&id).and_then(|p| db.characters.get(&p.account_id).cloned()))
+        else {
+            continue;
+        };
+        let Some(p) = room.players.get_mut(&id).filter(|p| p.hp > 0 && p.dead_at == 0) else {
+            continue;
+        };
+        let residual = effects::absorb_with_base(state, &mut p.effects, borrowed,
+            number(&ch["stats"], "dmgTakenPct"), now);
+        let before_hp = p.hp;
+        p.hp = p.hp.saturating_sub(residual.min(p.hp).max(0));
+        if super::ui_spar::note_hit(db, account_id, p.account_id, before_hp, p.hp, now)
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "Cannot record Mượn Mệnh sparring hit");
+                super::ui_spar::active(&ch, now)
+            })
+        {
+            p.hp = p.hp.max(1);
+        }
+        let lost = before_hp.saturating_sub(p.hp).max(0);
+        if lost > 0 {
+            applied_player_hits.push((account_id, p.account_id, lost));
+            if !super::ui_spar::active(&ch, now) {
+                super::soul::player_damage(db, p);
+            }
+            if room.map_id != super::arena::MAP {
+                if let Some(character) = db.characters.get_mut(&p.account_id) {
+                    character["lastHurtAt"] = json!(now);
+                }
+            }
+        }
+        events.push(json!({"k":"hit","from":sid,"to":id,"dmg":lost,
+            "absorbed":borrowed.saturating_sub(residual).max(0),"crit":false,"by":"muonMenh",
+            "el":combat::normalize_base_element(element),"elem":element}));
+        if !super::ui_spar::active(&ch, now) {
+            mark_dead(p, &source_name, now, &mut events);
+            if p.dead_at == now {
+                combat::bi_ngan::record_death(db, p, "player", now);
+            }
+        }
+    }
     if source_jade_character["jadeProc"] != source_ch["jadeProc"] {
         let character = if room.map_id == super::arena::MAP {
             super::arena::fighter_character_mut(room, sid)
@@ -1349,6 +1408,9 @@ pub(crate) fn apply_pvp_hits_with_policy_in_transaction(
                 events.push(json!({"k":"hit","to":sid,"dmg":residual,"by":"reflect"}));
                 if !source_spar {
                     mark_dead(p, "Phản đòn", now, &mut events);
+                    if p.dead_at == now {
+                        combat::bi_ngan::record_death(db, p, "player", now);
+                    }
                 }
             }
         }
@@ -1382,6 +1444,17 @@ pub(crate) fn apply_pvp_hits_with_policy_in_transaction(
     changed.push(sid.into());
     changed.sort();
     changed.dedup();
+    let fallen: Vec<_> = room
+        .players
+        .iter()
+        .filter(|(id, player)| player.dead_at == now && changed.contains(id))
+        .map(|(id, player)| (id.clone(), player.x, player.y))
+        .collect();
+    for (id, x, y) in fallen {
+        if let Err(error) = combat::bi_ngan::enemy_fell(state, db, room, x, y, Some(&id), now) {
+            tracing::warn!(%error, "Cannot apply Vạn Hồn enemy-death healing");
+        }
+    }
     let mut patches = serde_json::Map::new();
     for (attacker, victim, applied) in applied_player_hits {
         if let Err(error) =

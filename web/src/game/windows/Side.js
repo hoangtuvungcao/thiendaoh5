@@ -21,7 +21,7 @@ import { A as de, Bt as fe, Dt as pe, F as me, Kt as he, Mo as ge, Ot as _e, St 
 import { h as je, i as A } from "../hud/PartyAndTargetFramesHud.js";
 import "../core/assets.js";
 import { t as Me } from "../engine/phaser.js";
-import { M as Ne, Q as j, U as Pe, a as Fe, ct as Ie, dt as Le, i as M, n as N, nt as Re, r as P, rt as F, tt as I } from "../ui/canvasFlexLayoutNode.js";
+import { M as Ne, Q as j, U as Pe, a as Fe, ct as Ie, dt as Le, i as M, n as N, nt as Re, r as P, rt as F, tt as I, z as density } from "../ui/canvasFlexLayoutNode.js";
 import { n as ze, r as L, t as Be } from "../ui/parts.js";
 import { I as R, M as Ve, _ as He, j as Ue, l as We, v as z, w as Ge } from "../ui/layout.js";
 import { M as B, S as V, _ as H, c as Ke, d as qe, i as U, k as W, m as Je, s as Ye, t as Xe, u as Ze, y as Qe } from "../ui/pop.js";
@@ -62,6 +62,61 @@ function Vn() {
 var Hn = () => {
   k.on ? De() : Ce();
 }, Un = () => we(`partySummon`, { on: !C.party?.summon }), Wn = () => we(`partyLeave`, {});
+const partyTouchSize = (root, size) => _.touch ? Math.max(size, 44 * density() / root.k) : size;
+function partyNameLabel(root, lay, style) {
+  if (!_.touch) return new N(root, lay, style);
+  let px = Math.max(style.px, 14 * density());
+  return new B(root, { ...lay, h: Math.max(lay.h ?? 0, px * 1.3 / root.k) }, { ...style, px }, 1.3, 1);
+}
+function bindTouchPartyRow(row) {
+  row.onTap(() => {
+    if (!row.m) return;
+    let canvas = row.scene.game.canvas, bounds = canvas.getBoundingClientRect(), scale = bounds.width / (canvas.width || 1), rect = $e(row);
+    ae(row.m.name, { clientX: bounds.left + (rect.x + rect.w / 2) * scale, clientY: bounds.top + (rect.y + rect.h) * scale });
+  }, () => {
+    row.m && H(row.scene, $e(row), row.m.name, [g(`ui.party.nameTip`), `${An(row.m)} %`, kn(row.m)].filter(Boolean).join(` · `));
+  });
+  row.act.onTap(() => {
+    let member = row.m;
+    if (!member) return;
+    let line = On(member), nearby = Pn(member.name);
+    !kn(member) && nearby ? Te({ map: b.mapId, x: nearby.x, y: nearby.y, label: member.name }) : line && we(`lineGo`, { line });
+  }, () => {
+    row.m && H(row.scene, $e(row.act), ``, On(row.m) ? g(`ui.line.go`, { line: On(row.m) }) : g(`ui.party.goTo`, { name: row.m.name }));
+  });
+}
+function addTouchPartyList(parent, root, cleanups) {
+  let list = parent.add(new P(root, { dir: `col`, align: `stretch`, gap: 6 * density() / root.k })), rows = new Map(), signature = ``;
+  cleanups.push(R(() => {
+    let members = Cn().map((member) => ({ ...member })), leader = C.party?.leader, nearby = Nn();
+    t(() => {
+      if (!list.c.active) return;
+      let next = members.map((member) => member.name).join(`|`);
+      if (next !== signature) {
+        signature = next, list.clear(), rows.clear();
+        for (let member of members) {
+          let row = list.add(new ri(root));
+          bindTouchPartyRow(row), rows.set(member.name, row);
+        }
+      }
+      for (let member of members) {
+        let row = rows.get(member.name), away = kn(member);
+        row.set(member, { leader: member.name === leader, away, at: !away && nearby.includes(`|${member.name}|`), line: On(member), pct: true, healed: 0 }), row.tick(1000);
+      }
+      list.shown = members.length > 0, root.dirty();
+    });
+  }));
+}
+function trackerBottom(root, height, layout, cluster, joystick, chatTop) {
+  // Chat and the joystick sit beside each other in landscape. Reserve the
+  // taller obstruction once, rather than adding the stick above the chat.
+  return height / root.k * cluster - Math.max(layout.stickBottom + (joystick ? 148 : 0), chatTop + 4) - 16;
+}
+function trackerHeaderTop(root, height, requested, layout, headerHeight, cluster, joystick, chatTop) {
+  if (!_.touch || !_.short) return requested;
+  let top = Math.max(0, layout.edgeTop ?? 0), bottom = trackerBottom(root, height, layout, cluster, joystick, chatTop);
+  return Math.max(top, Math.min(requested, bottom - headerHeight * cluster));
+}
 function Gn(e3, t2, n2) {
   let r2 = Ne(), i2 = e3.scale.width / r2, a2 = _.narrow ? Math.min(420, i2 * 0.82) : n2, o2 = t2.x / r2, s2 = t2.w / r2, c2 = o2 + s2 + 8;
   return c2 + a2 > i2 - 8 && (c2 = o2 - a2 - 8), c2 < 8 && (c2 = Math.max(8, Math.min(i2 - a2 - 8, o2 + s2 / 2 - a2 / 2))), { x: (c2 + a2 / 2) * r2, y: t2.y - 6 * r2, w: 0, h: 0 };
@@ -111,7 +166,9 @@ function Zn(e3, n2, r2) {
     n3.lay.minW = s3;
     let l2 = n3.add(new P(o3, { dir: `row`, align: `center`, gap: 6, pad: [0, 34, 0, 0] }));
     if (l2.add(new N(o3, {}, { px: o3.fs(_.short ? r2 === `add` ? `x3` : `x2` : `xl`), weight: 800, color: j.navy900 }, g(r2 === `add` ? `ui.party.inviteTitle` : `ui.party.options`))), r2 === `menu`) {
-      let e4 = l2.add(new vt(o3, {}, g(`ui.party.options`), [[`person`, g(`ui.party.kickHow`)]], _.narrow ? 24 : 30)), r3 = n3.add(new P(o3, { dir: `col`, align: `stretch`, gap: 6 }));
+      let e4 = l2.add(new vt(o3, {}, g(`ui.party.options`), [[`person`, g(`ui.party.kickHow`)]], _.narrow ? 24 : 30));
+      _.touch && addTouchPartyList(n3, o3, i2);
+      let r3 = n3.add(new P(o3, { dir: `col`, align: `stretch`, gap: 6 }));
       i2.push(Jn(o3, r3));
       let a4 = n3.add(new P(o3, { dir: `col`, align: `stretch`, gap: _.narrow ? 6 : 8, pad: [4, 0, 0, 0] })), s4 = ``;
       i2.push(R(() => {
@@ -1121,7 +1178,7 @@ var Zr = class extends Fe {
   cloud;
   baseMin;
   constructor(e3, t2, n2) {
-    let r2 = _.narrow, i2 = _.touch && !r2, a2 = r2 ? n2(26) : i2 ? n2(36) : 35;
+    let r2 = _.narrow, i2 = _.touch && !r2, a2 = partyTouchSize(e3, r2 ? n2(26) : i2 ? n2(36) : 35);
     super(e3, { dir: `row`, align: `center`, justify: `center`, gap: r2 || i2 ? 4 : 5, h: a2, minW: r2 ? n2(84) : i2 ? n2(88) : 116, pad: 0 }, `tabOff`, Y()), this.baseMin = this.lay.minW, this.padX = r2 ? 5 : i2 || _.dev === `laptop` ? 4 : 6, this.cloud = Math.round(a2 * 0.26), this.label = this.add(new N(e3, {}, { px: e3.fs(r2 ? `sm` : i2 ? `md` : `lg`), weight: 800, color: j.navy800 }, t2)), this.n = this.add(new M(e3, { dir: `row`, justify: `center`, align: `center`, minW: r2 ? 16 : 20, pad: [1, r2 ? 4 : 5], h: cn(e3, r2 ? `sm` : `md`, 1.3) }, `chip-n-b`, { r: F.md, fill: `#d6e6f8` })), this.nT = this.n.add(new N(e3, {}, { px: e3.fs(r2 ? `sm` : `md`), weight: 900, color: j.navy700, align: `center` }));
   }
   set(e3, t2) {
@@ -1136,7 +1193,7 @@ var Zr = class extends Fe {
   }
 };
 function $r(e3, t2) {
-  let n2 = _.narrow ? t2(26) : _.touch ? t2(32) : 30;
+  let n2 = partyTouchSize(e3, _.narrow ? t2(26) : _.touch ? t2(32) : 30);
   return new M(e3, { w: n2, h: n2, dir: `row`, align: `center`, justify: `center` }, rn(`side-mini-b`), Jr());
 }
 var ei = class extends it {
@@ -1221,7 +1278,7 @@ var ni = 1, ri = class extends it {
   rowH;
   medal;
   constructor(e3, t2) {
-    let n2 = _.narrow, r2 = _.short, i2 = r2 ? 0.72 : n2 ? 0.66 : _.dev === `tablet` ? 0.8 : 1, a2 = n2 && !r2 ? 0.92 : _.dev === `tablet` ? 0.94 : i2, o2 = n2 && !r2 ? 0.86 : _.dev === `tablet` ? 0.87 : i2, s2 = Math.round(54 * o2), c2 = Math.round(66 * a2), l2 = G(c2), u2 = Math.round(8 * i2);
+    let n2 = _.narrow, r2 = _.short, i2 = r2 ? 0.72 : n2 ? 0.66 : _.dev === `tablet` ? 0.8 : 1, a2 = n2 && !r2 ? 0.92 : _.dev === `tablet` ? 0.94 : i2, o2 = n2 && !r2 ? 0.86 : _.dev === `tablet` ? 0.87 : i2, s2 = partyTouchSize(e3, Math.round(54 * o2)), c2 = Math.round(66 * a2), l2 = G(c2), u2 = Math.round(8 * i2);
     super(e3, { dir: `row`, gap: Math.round(8 * i2), align: `center`, minH: s2, pad: [0, Math.round(14 * i2), 0, u2] }, `rowWin`, Y()), this.plateLeft = u2 + Math.round(c2 / 2 - c2 * 0.575), this.med = l2, this.M = c2, this.rowH = s2, this.heal = this.add(new M(e3, { abs: { x: u2 + Math.round(c2 * 0.6) - 2, y: -2 } }, `side-heal`, { r: F.lg, fill: `rgba(249,201,95,0.28)` })), this.heal.shown = false;
     let d2 = this.add(new P(e3, { w: c2, h: s2, shrink: 0, ...i2 === 1 ? { dx: -2, dy: 1 } : {} }));
     this.pt = d2.add(new st(e3, { abs: { x: (c2 - l2) / 2, y: (s2 - l2) / 2 } }, { size: l2, ring: `none`, bare: true, under: true, bust: ni })), this.medal = d2.add(nt(e3, c2, c2 / 2, s2 / 2, false));
@@ -1230,9 +1287,14 @@ var ni = 1, ri = class extends it {
     let p2 = Math.round(23 * Math.max(0.7, a2));
     this.skull = d2.add(new M(e3, { abs: { x: c2 * 0.84 - p2 / 2, y: s2 / 2 + c2 * 0.31 - p2 / 2 }, w: p2, h: p2, dir: `row`, align: `center`, justify: `center` }, `side-skull${p2}`, { r: F.pill, border: [1.5, `#ffffff`], fill: [[0, `#f0564c`], [1, `#c8242c`]] })), this.skull.add(new tt(e3, Math.round(p2 * 0.74)));
     let m2 = this.add(new P(e3, { dir: `col`, gap: Math.round(5 * i2), grow: 1, shrink: 1, align: `stretch` })), h2 = m2.add(new P(e3, { dir: `row`, gap: 4, align: `center`, justify: `between` }));
-    this.nameBox = h2.add(new P(e3, { dir: `row`, gap: 5, align: `center`, grow: 1, shrink: 1 })), this.crown = this.nameBox.add(new L(e3, z(12), `crown`, j.gold500)), this.nameL = this.nameBox.add(new N(e3, { h: cn(e3, `md`, 1.3), shrink: 1 }, { px: e3.fs(`md`), weight: 800, ...X() })), this.flag = this.nameBox.add(new yn(e3, Math.max(8, Math.round(cn(e3, `md`, 0.72))))), this.whereBox = h2.add(new P(e3, { dir: `row`, gap: 3, align: `center`, shrink: 1, maxWPct: n2 ? 0.5 : 0.62 })), this.pin = this.whereBox.add(new ot(e3, Math.round(16 * Math.max(0.8, i2)))), this.whereIc = this.whereBox.add(new L(e3, z(14), `portal`)), this.where = this.whereBox.add(new N(e3, { shrink: 1 }, { px: e3.fs(`xs`), weight: 700, ...X(), align: `right` })), this.offL = m2.add(new N(e3, { shrink: 0 }, { px: e3.fs(n2 ? `xs` : `sm`), weight: 700, ...X(), color: Z() }, g(`ui.party.offline`))), this.hpBox = m2.add(new P(e3, { dir: `row`, align: `center`, gap: Math.round(8 * i2) })), m2.detach(this.offL), m2.add(this.offL);
+    this.nameBox = h2.add(new P(e3, { dir: `row`, gap: 5, align: `center`, grow: 1, shrink: 1 })), this.crown = this.nameBox.add(new L(e3, z(12), `crown`, j.gold500)), this.nameL = this.nameBox.add(partyNameLabel(e3, { h: cn(e3, `md`, 1.3), shrink: 1 }, { px: e3.fs(`md`), weight: 800, ...X() })), this.flag = this.nameBox.add(new yn(e3, Math.max(8, Math.round(cn(e3, `md`, 0.72))))), this.whereBox = h2.add(new P(e3, { dir: `row`, gap: 3, align: `center`, shrink: 1, maxWPct: n2 ? 0.5 : 0.62 })), this.pin = this.whereBox.add(new ot(e3, Math.round(16 * Math.max(0.8, i2)))), this.whereIc = this.whereBox.add(new L(e3, z(14), `portal`)), this.where = this.whereBox.add(new N(e3, { shrink: 1 }, { px: e3.fs(`xs`), weight: 700, ...X(), align: `right` })), this.offL = m2.add(new N(e3, { shrink: 0 }, { px: e3.fs(n2 ? `xs` : `sm`), weight: 700, ...X(), color: Z() }, g(`ui.party.offline`))), this.hpBox = m2.add(new P(e3, { dir: `row`, align: `center`, gap: Math.round(8 * i2) })), m2.detach(this.offL), m2.add(this.offL);
     let v2 = n2;
     this.flowPct = v2, this.hpW = Math.round(v2 ? r2 ? 100 : 114 : 166 * i2), this.hp = this.hpBox.add(new ze(e3, { h: r2 ? 13 : n2 ? 10 : Math.max(10, Math.round(14 * i2)), w: this.hpW, shrink: 1 }, `hp`, false, !Y())), this.pctL = v2 ? lt(e3, this.hpBox, { px: e3.fs(`md`), weight: 800, ...X() }) : this.hpBox.add(new N(e3, { abs: { x: 0, y: 0 } }, { px: e3.fs(_.short && i2 === 1 ? `microSm` : `xs`), weight: 800, ...X() })), this.pctGap = i2 === 1 ? 15 : 4, v2 && (h2.detach(this.whereBox), this.hpBox.add(this.whereBox), Object.assign(this.whereBox.lay, { grow: 1, justify: `end`, maxWPct: void 0 })), this.act = this.add(new pn(e3, { shrink: 0 }, `ghost`, _.row, ``, `footprint`)), this.body = [this.hpBox, this.whereBox];
+    if (_.touch) {
+      let target = partyTouchSize(e3, 0);
+      Object.assign(this.act.lay, { w: target, h: target, minW: target, minH: target });
+      this.pctL.style({ px: Math.max(e3.fs(`md`), 12 * density()) }), this.where.style({ px: Math.max(e3.fs(`xs`), 12 * density()) }), this.offL.style({ px: Math.max(e3.fs(`xs`), 12 * density()) });
+    }
   }
   set(e3, t2) {
     let n2 = _.narrow, r2 = this.root, a2 = !e3.online || e3.dead;
@@ -1261,6 +1323,10 @@ var ni = 1, ri = class extends it {
       e4 <= t3 !== this.whereFits && (this.whereFits = e4 <= t3, this.where.shown = this.whereFits, this.root.dirty());
     }
     let i2 = this.nameL, a2 = [...i2.text].length - 1, o2 = this.nameBox.lay.gap ?? 0, s2 = this.nameBox.w - (this.crown.shown ? this.crown.mw + o2 : 0) - (this.flag.shown ? this.flag.mw + o2 : 0), c2 = `${i2.text}|${s2}`;
+    if (_.touch) {
+      i2.setWrap(Math.max(1, s2));
+      return;
+    }
     if (a2 > 0 && s2 > 0 && c2 !== this.nameFit) {
       this.nameFit = c2;
       let e4 = i2.fontCtx().measureText(i2.text).width + 1 - s2 * i2.k;
@@ -1294,7 +1360,7 @@ function ii(e3) {
     T2 === e4 ? E2 = !E2 : (T2 = e4, E2 = true, D2 = false), O2 = 0, ht2();
   };
   ve2.onTap(() => Oe2(`quest`)), k2.onTap(() => Oe2(`team`)), be2.onTap(() => {
-    E2 = true, ht2(), se2(be2, `menu`);
+    E2 = true, ht2(), se2(be2, C.party ? `menu` : `add`);
   }, () => w2(be2, g(`ui.party.options`))), Se2.onTap(() => re(`quests`, true), () => w2(Se2, g(`ui.side.book`))), Ce2.onTap(() => {
     E2 = !E2, ht2();
   });
@@ -1313,7 +1379,7 @@ function ii(e3) {
   tt2.detail = ti;
   let nt2 = et2.add(new N(d2, {}, { px: d2.fs(`xs`), weight: 700, ...X(), color: tn(), wrap: x2 - 20, lineSpacing: 2 })), rt2 = /* @__PURE__ */ new Map(), at2 = A2.add(new it(d2, { dir: `col`, gap: 4, align: `start`, pad: [6, 18, 5, 11] }, `qcard`, Y()));
   for (let e4 of [V2, W2, Je2, Ze2, Qe2, et2, tt2, at2]) e4.shown = false;
-  let ot2 = [at2.add(new P(d2, { dir: `row`, gap: r2 ? 5 : 6, align: `center` })), at2.add(new P(d2, { dir: `row`, align: `center` }))], st2 = jn(), ct2 = Array.from({ length: 4 }, () => {
+  let ot2 = [at2.add(new P(d2, { dir: `row`, gap: _.touch ? 6 * density() / d2.k : r2 ? 5 : 6, align: `center` })), at2.add(new P(d2, { dir: `row`, align: `center` }))], st2 = partyTouchSize(d2, jn()), ct2 = Array.from({ length: 4 }, () => {
     let e4 = ot2[0].add(new M(d2, { w: st2, h: st2, dir: `row`, align: `center`, justify: `center` }, rn(`side-seat`), { ...an(), r: F.pill, dash: [1, Z(), 3, 2] }));
     return e4.add(new N(d2, {}, { px: d2.fs(`xl`), weight: 800, ...X() }, `+`)), e4.onTap(() => {
       Dn() ? se2(e4, `add`) : w2(e4, ``, n({ k: `msg.party.leaderOnlyInvite` }));
@@ -1337,13 +1403,23 @@ function ii(e3) {
     t2 >= 0 && A2.kids.splice(t2, 1), G2 = G2.filter((t3) => t3 !== e4), e4.destroy(), d2.dirty();
   };
   function pt2() {
-    let t2 = T2 === `quest`;
+    let t2 = T2 === `quest`, mobileTracker = i2 && _.touch;
+    if (mobileTracker) {
+      ge2.measure(), u2 = trackerHeaderTop(d2, e3.scale.height, u2, o2, ge2.mh, a2, Ue(), $t.landTop);
+    }
     ke2.shown = E2;
     let n2 = (e4) => e4 === I2 ? ze2() : 1, c3 = G2.reduce((e4, t3) => e4 + n2(t3), 0), l3 = t2 ? Math.max(0, c3 - 2) : 0, f3 = t2 && !D2, p2 = f3 ? 2 : 1 / 0, m3 = G2.map((e4) => {
       let t3 = n2(e4);
       return !t3 || p2 <= 0 ? false : (p2 -= t3, true);
-    }), h3 = e3.scale.height / d2.k * a2, g2 = h3 - 10 - (r2 && !i2 && Ue() ? Math.max(o2.stickBottom, $t.landTop + 4) + 148 : $t.landTop), _2 = (s2 ? 6 : 0) + (ge2.mh + 4 + 3 + Ne2) * a2, v3 = f3 ? 1 / 0 : i2 ? Math.max(110, h3 - u2 - o2.stickBottom - 148 - 64) / a2 : Math.max(120, g2 - u2 - _2) / a2, y2 = A2.lay.gap ?? 0, b2 = A2.lay.pad, x3 = b2[0] + b2[2], ee2 = G2.map((e4, t3) => m3[t3] ? (e4.measure(), e4.mh) : 0), S2 = G2.map((e4, t3) => t3).filter((e4) => m3[e4]), te3 = (e4) => e4.reduce((e5, t3, n3) => e5 + ee2[t3] + (n3 ? y2 : 0), 0) + x3, C2 = false;
-    if (S2.length && te3(S2) - v3 >= 12) {
+    }), h3 = e3.scale.height / d2.k * a2, g2 = h3 - 10 - (r2 && !i2 && Ue() ? Math.max(o2.stickBottom, $t.landTop + 4) + 148 : $t.landTop), _2 = (s2 ? 6 : 0) + (ge2.mh + 4 + 3 + Ne2) * a2, mobileBottom = trackerBottom(d2, e3.scale.height, o2, a2, Ue(), $t.landTop), v3 = mobileTracker ? Math.max(0, (mobileBottom - u2) / a2 - ge2.mh - 4) : f3 ? 1 / 0 : i2 ? Math.max(110, h3 - u2 - o2.stickBottom - 148 - 64) / a2 : Math.max(120, g2 - u2 - _2) / a2, y2 = A2.lay.gap ?? 0, b2 = A2.lay.pad, x3 = b2[0] + b2[2], ee2 = G2.map((e4, t3) => m3[t3] ? (e4.measure(), e4.mh) : 0), S2 = G2.map((e4, t3) => t3).filter((e4) => m3[e4]), te3 = (e4) => e4.reduce((e5, t3, n3) => e5 + ee2[t3] + (n3 ? y2 : 0), 0) + x3, C2 = false;
+    if (mobileTracker) {
+      // Header actions keep the full quest book or party list accessible
+      // when the joystick leaves no room for tracker cards.
+      let fits = [];
+      for (let index of S2) te3([...fits, index]) <= v3 && fits.push(index);
+      for (let index of S2) m3[index] = fits.includes(index);
+      O2 = 0;
+    } else if (S2.length && te3(S2) - v3 >= 12) {
       O2 = Math.max(0, Math.min(O2, S2.length - 1));
       let e4 = [];
       for (let t3 = O2; t3 < S2.length && !(e4.length && te3([...e4, S2[t3]]) > v3); t3++) e4.push(S2[t3]);
@@ -1354,7 +1430,8 @@ function ii(e3) {
       e4.shown = m3[t3];
     });
     let ne3 = l3 && !D2 ? `+${l3}` : ``;
-    Ie2.text = ne3, Ie2.shown = !!ne3, Me2.shown = E2 && (!!l3 || C2 || O2 > 0), Fe2.up = !C2 && (D2 || !l3), Le2 = l3 && !D2 ? () => {
+    ke2.shown = E2 && (!mobileTracker || m3.some(Boolean));
+    Ie2.text = ne3, Ie2.shown = !!ne3, Me2.shown = E2 && !mobileTracker && (!!l3 || C2 || O2 > 0), Fe2.up = !C2 && (D2 || !l3), Le2 = l3 && !D2 ? () => {
       D2 = true, O2 = 0, K2 = true;
     } : l3 && D2 && !C2 ? () => {
       D2 = false, O2 = 0, K2 = true;
@@ -1367,8 +1444,8 @@ function ii(e3) {
   function ht2() {
     let e4 = !!C.party, t2 = T2 === `team` && e4;
     ve2.set(T2 === `quest` && E2, xe() ? 0 : Object.keys(y.quests?.active ?? {}).length), k2.set(T2 === `team` && E2, C.party?.members.length ?? 0);
-    let n2 = T2 === `team` && !r2 && _.dev !== `tablet`;
-    A2.lay.gap = T2 === `team` ? r2 ? 8 : n2 ? 13 : 12 : je2, A2.lay.pad = n2 ? [v2[0] + 4, v2[1], v2[2], v2[3]] : v2, be2.shown = t2, Se2.shown = !t2 && !xe() && !r2, Ce2.shown = !(r2 && t2), ve2.lay.w = k2.lay.w = void 0, ve2.measure(), k2.measure();
+    let n2 = T2 === `team` && !r2 && _.dev !== `tablet`, mobileTracker = i2 && _.touch, mobileQuest = T2 === `quest` && mobileTracker, mobileTeam = T2 === `team` && mobileTracker;
+    A2.lay.gap = T2 === `team` ? r2 ? 8 : n2 ? 13 : 12 : je2, A2.lay.pad = n2 ? [v2[0] + 4, v2[1], v2[2], v2[3]] : v2, be2.shown = t2 || mobileTeam, Se2.shown = !t2 && !mobileTeam && !xe() && (!r2 || mobileQuest), Ce2.shown = !(r2 && t2) && !mobileTracker, ve2.lay.w = k2.lay.w = void 0, ve2.measure(), k2.measure();
     let i3 = [be2, Se2, Ce2].filter((e5) => e5.shown), a3 = ge2.lay.gap, o3 = ge2.lay.pad;
     i3.forEach((e5) => e5.measure());
     let s3 = (c2 - o3[1] - o3[3] - i3.reduce((e5, t3) => e5 + t3.mw, 0) - a3 * (i3.length + 1)) / 2, l3 = Math.min(Math.ceil(Math.max(ve2.mw, k2.mw)), s3);
@@ -1436,7 +1513,10 @@ function ii(e3) {
       let e5 = rt2.get(a4.name);
       if (!e5) {
         let r4 = e5 = A2.add(new ri(d2, st2));
-        r4.shown = false, r4.nameBox.onTap(() => {
+        r4.shown = false;
+        if (_.touch) bindTouchPartyRow(r4);
+        else {
+        r4.nameBox.onTap(() => {
           if (!r4.m) return;
           let e6 = te2(r4.nameBox);
           ae(r4.m.name, { clientX: e6.left + e6.width / 2, clientY: e6.bottom });
@@ -1449,7 +1529,9 @@ function ii(e3) {
         r4.whereBox.onTap(i4, i4), r4.flag.onTap(() => r4.nameBox.tapNow(), () => {
           let e6 = r4.m?.vuc;
           e6 && w2(r4.flag, g(`ui.win.tinhVucHall`, { vuc: ce(e6) }), oe(e6));
-        }), r4.act.onTap(() => {
+        });
+        }
+        r4.act.onTap(() => {
           let e6 = r4.m;
           if (!e6) return;
           let t2 = On(e6), n3 = Pn(e6.name);
@@ -1465,9 +1547,10 @@ function ii(e3) {
     let a3 = Tn(), o3 = Dn();
     if (a3 > 0) {
       ct2.forEach((e6, t2) => {
-        e6.shown = t2 < a3, e6.c.setAlpha(o3 ? 1 : 0.45);
+        e6.shown = _.touch ? t2 === 0 : t2 < a3, e6.c.setAlpha(o3 ? 1 : 0.45);
+        _.touch && (e6.kids[0].text = `+${a3}`);
       }), lt2[0].measure();
-      let e5 = x2 - 16 - a3 * (st2 + (ot2[0].lay.gap ?? 0)) >= lt2[0].mw + 2;
+      let e5 = x2 - 16 - (_.touch ? 1 : a3) * (st2 + (ot2[0].lay.gap ?? 0)) >= lt2[0].mw + 2;
       lt2[0].shown = !r3 && e5, lt2[1].shown = !r3 && !e5, ot2[1].shown = !r3 && !e5, i3.push(at2);
     }
     dt2 = i3, T2 === `team` && ft2();
@@ -1501,7 +1584,7 @@ function ii(e3) {
   e3.input.on(`wheel`, Rt2);
   let zt2 = ``;
   return { root: d2, hideIn: [`story`, `decor`, `covered`], tick: (t2) => {
-    let n2 = Math.max(o2.sideTop, We() + l2() + 6);
+    let n2 = trackerHeaderTop(d2, e3.scale.height, Math.max(o2.sideTop, We() + l2() + 6), o2, ge2.mh, a2, Ue(), $t.landTop);
     n2 !== u2 && (u2 = n2, K2 = true, d2.dirty());
     let r3 = `${e3.scale.width}x${e3.scale.height}|${ze2()}|${Math.round(Re2.node.mh)}|${$t.landTop}|${Ue()}`;
     r3 !== zt2 && (zt2 = r3, K2 = true), K2 && (K2 = false, pt2()), Re2.tick?.(t2);

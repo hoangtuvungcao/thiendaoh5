@@ -20,6 +20,8 @@ pub(crate) use zones::schedule_skill_zone;
 #[path = "combat_payloads.rs"]
 mod payloads;
 pub(crate) use payloads::schedule as schedule_skill_payloads;
+#[path = "combat_bi_ngan.rs"]
+pub(crate) mod bi_ngan;
 #[path = "jade_combat.rs"]
 pub(crate) mod jade;
 
@@ -76,6 +78,7 @@ pub struct DotKillReward {
     pub account_id: u64,
     pub character: Value,
     pub drops: Vec<(String, i64)>,
+    pub awarded_tu_vi: i64,
 }
 
 /// Validate only accounts that actually dealt HP damage during this monster
@@ -119,6 +122,18 @@ pub(crate) fn monster_respawn_at(
     }
     now.saturating_add(((monster.respawn_ms as f64) * multiplier).round() as i64)
         .max(now.saturating_add(1500))
+}
+
+/// All death consumers must identify the same actual monster life. Ordinary
+/// monsters already have a scheduled next spawn; domain-owned bosses may not.
+pub(crate) fn monster_death_receipt(
+    room_id: &str,
+    monster_id: &str,
+    respawn_at: i64,
+    now: i64,
+) -> String {
+    let life = if respawn_at > 0 { respawn_at } else { now };
+    format!("{room_id}:{monster_id}:{life}")
 }
 
 /// Domain-owned health must be applied once. Caravan carts and contest bosses
@@ -248,7 +263,7 @@ pub(crate) fn grant_dot_kill_with_credits_in_db(
     cfg: &ServerConfig,
     credited: &[u64],
 ) -> anyhow::Result<Option<DotKillReward>> {
-    grant_dot_kill_with_wine_in_db(state, db, kill, cfg, credited, 0)
+    grant_dot_kill_with_wine_in_db(state, db, kill, cfg, credited, 0, 0.)
 }
 
 pub(crate) fn grant_dot_kill_with_room_credits_in_db(
@@ -259,14 +274,36 @@ pub(crate) fn grant_dot_kill_with_room_credits_in_db(
     cfg: &ServerConfig,
     credited: &[u64],
 ) -> anyhow::Result<Option<DotKillReward>> {
+    let now = Utc::now().timestamp_millis();
+    let present = super::consumables::room_reward_presence(state, db, room);
+    let mentor = super::mentor_combat::kill_bonus(db, kill.killer_account_id, &present);
+    let mentor_snapshot = super::mentor_combat::shared_kill_snapshot(db, credited, &present, now);
+    let death = room.monsters.get(&kill.monster_id)
+        // Unscheduled summons and domain bosses are credited at their actual
+        // death transition, where the exact death timestamp is available.
+        .filter(|monster| monster.hp <= 0 && monster.respawn_at > 0)
+        .map(|monster| monster_death_receipt(&room.room_id, &kill.monster_id, monster.respawn_at, now))
+        .unwrap_or_default();
+    let near_partners = super::partner_combat::nearby(state, db, room, now);
+    let killer = kill.killer_account_id;
     let wine = super::consumables::room_wine_pct(
         state,
         db,
         room,
         kill.killer_account_id,
-        Utc::now().timestamp_millis(),
+        now,
     );
-    grant_dot_kill_with_wine_in_db(state, db, kill, cfg, credited, wine)
+    let mut reward = grant_dot_kill_with_wine_in_db(state, db, kill, cfg, credited, wine, mentor)?;
+    if let Some(reward) = reward.as_mut() {
+        let ready = super::mentor_combat::record_shared_kill_snapshot(db, &mentor_snapshot, now, &death,
+            reward.awarded_tu_vi)?;
+        super::mentor_combat::notify_transmission(state, db, room, &ready);
+        super::partner_combat::grant_hunt_kill(db, room, near_partners.get(&killer), &death, now);
+        if let Some(ch) = db.characters.get(&reward.account_id) {
+            reward.character = ch.clone();
+        }
+    }
+    Ok(reward)
 }
 
 fn grant_dot_kill_with_wine_in_db(
@@ -276,6 +313,7 @@ fn grant_dot_kill_with_wine_in_db(
     cfg: &ServerConfig,
     credited: &[u64],
     wine: i64,
+    mentor: f64,
 ) -> anyhow::Result<Option<DotKillReward>> {
     if crate::ws::sect_stage::is_training_dummy(&kill.monster_id)
         || super::tide::is_monster(&kill.monster_id)
@@ -314,7 +352,8 @@ fn grant_dot_kill_with_wine_in_db(
             .max(1.0) as i64,
     );
     let tv = (tv as f64
-        * (1.0 + super::social_bonds::shared_kill_bonus(db, kill.killer_account_id, credited)))
+        * (1.0 + super::social_bonds::shared_kill_bonus(db, kill.killer_account_id, credited))
+        * (1.0 + mentor))
     .round() as i64;
     let (lt, drops) = {
         let mut rng = rand::thread_rng();
@@ -372,11 +411,12 @@ fn grant_dot_kill_with_wine_in_db(
     };
 
     let extra_rate = db.tu_vi_rate.max(1.0);
+    let awarded_tu_vi = (tv as f64 * extra_rate).round() as i64;
     ch["tuVi"] = json!(ch
         .get("tuVi")
         .and_then(Value::as_i64)
         .unwrap_or(0)
-        .saturating_add((tv as f64 * extra_rate).round() as i64));
+        .saturating_add(awarded_tu_vi));
     ch["linhThach"] = json!(ch
         .get("linhThach")
         .and_then(Value::as_i64)
@@ -406,6 +446,7 @@ fn grant_dot_kill_with_wine_in_db(
         account_id: kill.killer_account_id,
         character: ch,
         drops,
+        awarded_tu_vi,
     }))
 }
 
@@ -544,10 +585,13 @@ pub(crate) fn apply_support_skill(
     base_healing: &std::collections::HashMap<String, f64>,
     now: i64,
 ) {
+    let zone_tick = def["_zonePulse"].is_string();
+    if !zone_tick && (def["heal"].as_f64().unwrap_or(0.0) > 0.0 || def["revive"] == true) {
+        zones::water_owned_altar(room, source, now);
+    }
     let Some(caster) = room.players.get(source) else {
         return;
     };
-    let zone_tick = def["_zonePulse"].is_string();
     let (x, y, max_hp, pk, guild) = (
         def["_zoneX"].as_f64().unwrap_or(caster.x),
         def["_zoneY"].as_f64().unwrap_or(caster.y),
@@ -648,7 +692,10 @@ pub(crate) fn apply_support_skill(
                 "ally" => id == lowest,
                 _ => false,
             };
-            if applies {
+            if applies
+                && rand::thread_rng()
+                    .gen_bool(spec["chance"].as_f64().unwrap_or(1.0).clamp(0.0, 1.0))
+            {
                 let mut spec = spec.clone();
                 if let Some(pct) = spec["shieldPct"].as_f64() {
                     spec["shieldPct"] = json!(pct * (1.0 + heal_out).max(0.0));
@@ -2510,6 +2557,75 @@ pub async fn execute_skill_cast(
     .await;
 }
 
+/// A world-tick repeat may wait behind client input. Revalidate its intent
+/// under the damage lock so an accepted cancel cannot revive an old target.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn execute_repeated_skill_cast(
+    state: &Arc<AppState>,
+    room_arc: &Arc<RwLock<MapRoom>>,
+    session_id: &str,
+    account_id: u64,
+    tx: &mpsc::UnboundedSender<String>,
+    skill_id: &str,
+    target: String,
+    is_auto: bool,
+) {
+    let cfg = state.config.read().await.clone();
+    let mut room = room_arc.write().await;
+    let active_intent = room.players.get(session_id).is_some_and(|p| {
+        p.account_id == account_id
+            && !p.meditate
+            && p.auto_combat == is_auto
+            && p.target_id.as_deref() == Some(target.as_str())
+    });
+    let target_alive = room.monsters.get(&target).is_some_and(|m| m.hp > 0)
+        || room.players.get(&target).is_some_and(|p| p.hp > 0 && p.dead_at == 0);
+    if !active_intent || !target_alive {
+        return;
+    }
+    let committed = crate::ws::commit_room_change(state, &mut room, |db, pending| {
+        let pending_tx = pending.players[session_id].tx.clone();
+        let now = Utc::now().timestamp_millis();
+        let handled_pvp = skill_id != super::dao_vuc::SKILL_ID
+            && pending.players.contains_key(&target)
+            && super::pvp::execute_pvp_skill_in_db(
+                state,
+                pending,
+                db,
+                cfg.combat.pvp_enabled,
+                session_id,
+                account_id,
+                &pending_tx,
+                skill_id,
+                Some(target.clone()),
+                now,
+            );
+        if handled_pvp {
+            super::ui_spar::checkpoint_room(state, db, pending, now)?;
+        } else {
+            resolve_skill_cast_in_db(
+                state,
+                pending,
+                db,
+                &cfg,
+                session_id,
+                account_id,
+                &pending_tx,
+                skill_id,
+                Some(target),
+                None,
+            )?;
+        }
+        super::arena::checkpoint_in_db(db, pending, now);
+        Ok(())
+    })
+    .await;
+    if let Err(error) = committed {
+        tracing::error!(%error, account_id, skill_id, "Could not commit repeated skill cast");
+        reject_action(tx, "Không thể lưu chiến đấu. Vui lòng thử lại.");
+    }
+}
+
 pub async fn execute_pending_pulses(
     state: &Arc<AppState>,
     room_arc: &Arc<RwLock<MapRoom>>,
@@ -2639,6 +2755,7 @@ fn resolve_skill_cast_in_db(
     {
         return Ok(());
     }
+    super::partner_combat::refresh_pair_effects(state, db, room, now_ms);
     let (px, py, p_sect, cur_target) = match room.players.get(session_id) {
         Some(p) if p.account_id == account_id && p.hp > 0 && p.dead_at == 0 => (
             p.x,
@@ -2982,6 +3099,7 @@ fn resolve_skill_cast_in_db(
             primary_x,
             primary_y,
             now_ms,
+            &source_character,
         );
         let mut payload_def = def.clone();
         payload_def["_learnedSummons"] = source_character["skills"].clone();
@@ -3014,6 +3132,9 @@ fn resolve_skill_cast_in_db(
             &base_healing,
             now_ms,
         );
+        if pulse.is_none() && def["revive"] == true {
+            bi_ngan::hoan_duong(state, db, room, session_id, def, now_ms)?;
+        }
         for (target, before) in before_heal {
             if let Some(after) = room.players.values().find(|p| p.account_id == target) {
                 super::vault::record_heal(
@@ -3032,7 +3153,7 @@ fn resolve_skill_cast_in_db(
     let mut combo_step = 0_u32;
     let mut player_name = "Đạo Hữu".to_string();
     if let Some(p) = room.players.get_mut(session_id) {
-        if !mid.is_empty() {
+        if pulse.is_none() && !mid.is_empty() {
             p.target_id = Some(mid.clone());
         }
         if pulse.is_none() {
@@ -3236,8 +3357,11 @@ fn resolve_skill_cast_in_db(
     let mut limited_drain_damage = 0_i64;
     let mut pet_primary_landed = false;
     let mut productive_damage = false;
+    let mut fallen_enemies = Vec::new();
+    let mut shared_hunt_deaths = Vec::new();
     let mut arena_jade_character = super::arena::fighter_character(&room, session_id);
     let event_map = crate::ws::guild_events::is_event_map(&room.map_id);
+    let room_id = room.room_id.clone();
     let map_id = room.map_id.clone();
     let event_instance = crate::ws::room_garden_instance(&room)
         .unwrap_or("")
@@ -3481,13 +3605,34 @@ fn resolve_skill_cast_in_db(
             }
         }
 
-        let applied = hp_before.saturating_sub(m.hp).max(0);
+        let direct_applied = hp_before.saturating_sub(m.hp).max(0);
+        let borrowed = bi_ngan::borrow_life(state, db, room, session_id, def, direct_applied, now_ms)?;
+        if borrowed > 0 {
+            if let Some(m) = room.monsters.get_mut(&target_mid).filter(|m| m.hp > 0) {
+                let residual = effects::absorb(state, &mut m.effects, borrowed, now_ms);
+                let dealt = resolve_monster_damage_with_presence(
+                    state, db, &map_id, &event_instance, account_id, m, residual, now_ms,
+                    &reward_presence,
+                )?;
+                total_dealt = total_dealt.saturating_add(dealt);
+                productive_damage |= dealt > 0 && !training_dummy;
+                if dealt > 0 {
+                    m.damage_contributors.insert(account_id, now_ms);
+                }
+                fx_events.push(json!({"k":"hit","from":session_id,"to":target_mid,
+                    "dmg":dealt,"absorbed":borrowed.saturating_sub(residual).max(0),
+                    "crit":false,"by":"muonMenh","el":normalize_base_element(&attacker_elem),
+                    "elem":attacker_elem}));
+            }
+        }
+        let applied = room.monsters.get(&target_mid)
+            .map(|m| hp_before.saturating_sub(m.hp).max(0)).unwrap_or(direct_applied);
         // Direct and Jade leaf damage share one actual-HP-loss basis. DOT
         // ticks use their separate effect path and never enter drain.
         if limited_drain_target {
-            limited_drain_damage = limited_drain_damage.saturating_add(applied);
+            limited_drain_damage = limited_drain_damage.saturating_add(direct_applied);
         } else {
-            ordinary_drain_damage = ordinary_drain_damage.saturating_add(applied);
+            ordinary_drain_damage = ordinary_drain_damage.saturating_add(direct_applied);
         }
         crate::ws::guild_events::record_monster_damage(
             state,
@@ -3535,9 +3680,17 @@ fn resolve_skill_cast_in_db(
         }
 
         if m.hp == 0 {
+            if !training_dummy && !super::tong_van::is_cart(&m.kind) {
+                fallen_enemies.push((m.x, m.y));
+            }
             m.action = "dead".to_string();
             if !event_map && !super::tong_van::is_cart(&m.kind) && !m.is_world_boss {
                 m.respawn_at = monster_respawn_at(m, now_ms, cfg.combat.monster_respawn_multiplier);
+            }
+            if !training_dummy && !super::tong_van::is_cart(&m.kind) {
+                shared_hunt_deaths.push(monster_death_receipt(
+                    &room_id, &target_mid, m.respawn_at, now_ms,
+                ));
             }
             m.target_session = None;
             m.pending_telegraph = None;
@@ -3564,6 +3717,8 @@ fn resolve_skill_cast_in_db(
                 m.damage_contributors.clear();
             } else {
                 kills_info.push((
+                    target_mid.clone(),
+                    m.respawn_at,
                     m.kind.clone(),
                     m.is_boss,
                     m.is_world_boss,
@@ -3581,6 +3736,17 @@ fn resolve_skill_cast_in_db(
     if let Some(character) = arena_jade_character {
         if let Some(fighter) = super::arena::fighter_character_mut(&mut room, session_id) {
             fighter["jadeProc"] = character["jadeProc"].clone();
+        }
+    }
+    for (x, y) in fallen_enemies {
+        bi_ngan::enemy_fell(state, db, room, x, y, None, now_ms)?;
+    }
+    if !shared_hunt_deaths.is_empty() {
+        let near_partners = super::partner_combat::nearby(state, db, room, now_ms);
+        for death in shared_hunt_deaths {
+            super::partner_combat::grant_hunt_kill(
+                db, room, near_partners.get(&account_id), &death, now_ms,
+            );
         }
     }
 
@@ -3691,10 +3857,13 @@ fn resolve_skill_cast_in_db(
 
     // Process monster kill rewards, drops, and quest progress
     if !kills_info.is_empty() {
+        let near_partners = super::partner_combat::nearby(state, db, room, now_ms);
+        super::partner_combat::mark_daily_near(db, room, &near_partners, now_ms);
         let wine = super::consumables::room_wine_pct(state, db, &room, account_id, now_ms);
         let bonuses =
             RewardBonuses::from_character(&source_character, now_ms).with_party_wine(wine);
         let drop_bonus_map = state.maps.get(&room.map_id).is_some_and(eligible_drop_map);
+        let mentor = super::mentor_combat::kill_bonus(db, account_id, &reward_presence);
         let mut total_tv_gain = 0_i64;
         let mut total_lt_gain = 0_i64;
         let mut all_dropped_items: Vec<(String, i64)> = Vec::new();
@@ -3702,15 +3871,20 @@ fn resolve_skill_cast_in_db(
 
         {
             let mut rng = rand::thread_rng();
-            for (kind, is_boss, is_world_boss, mon_tv, mon_lt, drops, gear_drop, contributors) in
+            for (monster_id, respawn_at, kind, is_boss, is_world_boss, mon_tv, mon_lt, drops, gear_drop, contributors) in
                 kills_info
             {
                 let tv = ((mon_tv as f64) * cfg.rates.tu_vi_kill_multiplier).round() as i64;
                 let credited = credited_accounts(state, db, &room, &contributors);
                 let sworn = super::social_bonds::shared_kill_bonus(db, account_id, &credited);
-                let tv = (bonuses.tu_vi_gain(tv.max(1)) as f64 * (1.0 + sworn)).round() as i64;
+                let tv = (bonuses.tu_vi_gain(tv.max(1)) as f64 * (1.0 + sworn) * (1.0 + mentor))
+                    .round() as i64;
                 total_tv_gain = total_tv_gain.saturating_add(tv);
-
+                let death = monster_death_receipt(&room.room_id, &monster_id, respawn_at, now_ms);
+                let awarded_xp = ((tv as f64)*db.tu_vi_rate.max(1.)).round() as i64;
+                let ready = super::mentor_combat::record_shared_kill(db, &credited, &reward_presence, now_ms,
+                    &death, awarded_xp)?;
+                super::mentor_combat::notify_transmission(state, db, room, &ready);
                 let raw_lt = rng.gen_range(mon_lt.0..=mon_lt.1.max(mon_lt.0));
                 let lt = ((raw_lt as f64) * cfg.rates.linh_thach_drop_multiplier).round() as i64;
                 total_lt_gain =

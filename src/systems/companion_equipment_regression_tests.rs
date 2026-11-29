@@ -295,6 +295,7 @@ async fn tc_pet_attack_pulses_consume_power_and_speed_bonuses_including_innate_s
         let mut player = crate::state::test_support::player(1, tx);
         player.x = x;
         player.y = y;
+        player.auto_combat = true;
         room.players.clear();
         room.players.insert("test".into(), player);
         room.skill_pulses.clear();

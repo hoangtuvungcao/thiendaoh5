@@ -129,6 +129,8 @@ async fn reconnect_reclaim_is_atomic_authenticates_current_token_and_preserves_l
                 username: "offline".into(),
                 password: "unused".into(),
                 token: "current".into(),
+                gamota_user_id: None,
+                gamota_real: false,
                 banned: false,
                 ban_reason: None,
                 created_at: 0,

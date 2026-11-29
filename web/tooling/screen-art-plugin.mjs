@@ -27,6 +27,12 @@ export function headMotionInventory(root) {
     .map((name) => name.slice(0, -5)).sort();
 }
 
+export function ambientAudioInventory(root) {
+  return readdirSync(join(root, 'assets/amb'), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && /^[\w-]+\.mp3$/.test(entry.name))
+    .map((entry) => entry.name.slice(0, -4)).sort();
+}
+
 export function screenArtBootstrap(keys) {
   return `window.__loginSects=${JSON.stringify(loginSects)};window.__screenArt=(function(){const available=new Set(${JSON.stringify(keys)});const resolveScreenArtKey=${resolveScreenArtKey.toString()};const selectScreenArt=${selectScreenArt.toString()};return function(base,w,h,lite){return selectScreenArt(base,w,h,lite,available);};})();`;
 }

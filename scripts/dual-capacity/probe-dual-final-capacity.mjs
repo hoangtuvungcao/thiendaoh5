@@ -11,7 +11,7 @@ import { Player as H5Player, freshMetrics as h5Metrics } from '../probe-h5-scale
 import { Player as PixelPlayer, freshMetrics as pixelMetrics, prepareNativeCharacters } from '../../../tutienpixel/scripts/probe-pixel-scale2-safe-route.mjs';
 import { nativeStagePrecondition, Histogram } from '../../../tutienpixel/scripts/probe-pixel-scale2-safe-route-lib.mjs';
 import { buildFinalRouteGeometry, chooseFinalIntent, advanceFinalMove } from './capacity-final-route.mjs';
-import { budgets, roles, docker, inspectLab, optionsFromEnvironment, publicManifest, readiness, sleep, sql } from './capacity-final-lab.mjs';
+import { budgets, roles, admissionEnvironment, maximumAdmissionCeiling, docker, inspectLab, optionsFromEnvironment, publicManifest, readiness, sleep, sql } from './capacity-final-lab.mjs';
 
 export async function readServerLog(containerId, execute = execFile) {
   // Docker retains up to two 10 MiB files. Leave room for both streams and
@@ -30,16 +30,52 @@ export function serverLogLevel(line) {
   return /^(?:thread\s+['"].*['"](?:\s+\([^)]*\))?\s+panicked\b|panicked at\b|fatal runtime error:)/i.test(plain) ? 'error' : 'other';
 }
 
-export function parseOptions(args) {
+export function assertRequestedAdmission(o) {
+  for (const game of ['h5', 'pixel']) {
+    const ceiling = Number(admissionEnvironment(game, o.admissionCeilings).slice('WS_MAX_CONNECTIONS='.length));
+    assert(Number.isInteger(o[game]) && o[game] >= 1 && o[game] <= ceiling, `Requested ${game} population must be from 1 to this owned fixture's WS_MAX_CONNECTIONS admission ceiling (${ceiling}); set FINAL_${game.toUpperCase()}_WS_LIMIT explicitly before creating a fresh lab.`);
+  }
+  const rooms = o.rooms ?? 1;
+  assert(Number.isInteger(rooms) && rooms >= 1 && rooms <= 5, 'Invalid --rooms; choose 1 through 5 native rooms/channels.');
+  assert(o.h5 >= rooms && o.pixel >= rooms, 'Each game population must cover every requested native room/channel.');
+  assert(o.layout === undefined || o.layout === (rooms === 1 ? 'hotspot' : 'distributed'), 'The workload layout must match its native room count.');
+  return o;
+}
+function expectedRoom(game, index, rooms) {
+  const line = index % rooms + 1;
+  return game === 'h5' ? `room_vanKhe_${line}` : `thanh_truc_lam:${line}`;
+}
+export function nativeRoomAssignments(players, game, rooms = 1) {
+  assert(['h5', 'pixel'].includes(game), 'Unknown native room game.');
+  assert(Number.isInteger(rooms) && rooms >= 1 && rooms <= 5, 'Invalid native room count.');
+  return players.map(p => ({ client: p.index, room: game === 'h5' ? p.roomId : `${p.mapId}:${p.khu}`, expectedRoom: expectedRoom(game, p.index, rooms) }));
+}
+export function nativeH5Precondition(players, rooms = 1) {
+  return nativeRoomAssignments(players, 'h5', rooms).filter((p, i) => !players[i].ready || !(players[i].hp > 0) || p.room !== p.expectedRoom);
+}
+export function nativePixelAdmissionOrder(population, rooms = 1) {
+  assert(Number.isInteger(population) && population >= 1 && population <= maximumAdmissionCeiling && Number.isInteger(rooms) && rooms >= 1 && rooms <= 5 && population >= rooms, 'Invalid native Pixel admission population or room count.');
+  const indices = Array.from({ length: population }, (_, index) => index);
+  // Native preparation saves everyone in channel 1. Transfer other targets
+  // first so a full final channel 1 cannot block their initial native login.
+  return [...indices.filter(index => index % rooms !== 0), ...indices.filter(index => index % rooms === 0)];
+}
+function roomDistribution(assignments) {
+  const counts = {};
+  for (const { room } of assignments) counts[room] = (counts[room] ?? 0) + 1;
+  return counts;
+}
+export function parseOptions(args, environment = process.env) {
   const values = {};
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i]?.match(/^--([a-z][a-z0-9-]*)$/)?.[1];
-    assert(['h5', 'pixel', 'duration', 'warmup', 'out'].includes(key) && values[key] === undefined && args[i + 1] && !args[i + 1].startsWith('--'), 'Usage: node --experimental-websocket scripts/probe-dual-final-capacity.mjs --h5 5 --pixel 10 --duration 180 --warmup 10 --out /absolute/report.json');
+    assert(['h5', 'pixel', 'rooms', 'duration', 'warmup', 'out'].includes(key) && values[key] === undefined && args[i + 1] && !args[i + 1].startsWith('--'), 'Usage: node --experimental-websocket scripts/probe-dual-final-capacity.mjs --h5 5 --pixel 10 --rooms 1 --duration 180 --warmup 10 --out /absolute/report.json');
     values[key] = args[i + 1];
   }
-  const number = (key, fallback, lo, hi) => { const n = Number(values[key] ?? fallback); assert(Number.isInteger(n) && n >= lo && n <= hi, `Invalid --${key}.`); return n; };
+  const number = (key, fallback, lo, hi) => { const value = values[key] ?? String(fallback), n = Number(value); assert(/^[1-9]\d*$/.test(value) && Number.isInteger(n) && n >= lo && n <= hi, `Invalid --${key}.`); return n; };
   assert(values.out, 'A sanitized report path is required.');
-  return { ...optionsFromEnvironment(), h5: number('h5', 5, 1, 100), pixel: number('pixel', 10, 1, 100), duration: number('duration', 180, 30, 1800), warmup: number('warmup', 10, 5, 120), out: values.out };
+  const rooms = number('rooms', 1, 1, 5);
+  return assertRequestedAdmission({ ...optionsFromEnvironment(environment), h5: number('h5', 5, 1, maximumAdmissionCeiling), pixel: number('pixel', 10, 1, maximumAdmissionCeiling), rooms, layout: rooms === 1 ? 'hotspot' : 'distributed', duration: number('duration', 180, 30, 1800), warmup: number('warmup', 10, 5, 120), out: values.out });
 }
 const fields = text => Object.fromEntries(text.trim().split('\n').map(line => { const [k, n] = line.split(/\s+/); return [k, Number(n)]; }));
 async function cgroupPaths(lab) {
@@ -162,6 +198,9 @@ export function verdict(report) {
   for (const [game, m] of [['h5', h5], ['pixel', pixel]]) {
     const target = report.options[game];
     if (m.ready !== target || m.alive !== target || m.invalidRooms.length) reasons.push(`${game}_inactive_or_wrong_room`);
+    const rooms = report.options.rooms ?? 1;
+    if (!Array.isArray(m.clientRooms) || m.clientRooms.length !== target || m.clientRooms.some((p, index) => p.client !== index || p.expectedRoom !== expectedRoom(game, index, rooms) || p.room !== p.expectedRoom)) reasons.push(`${game}_native_room_assignments`);
+    if (!Array.isArray(m.roomWorkload) || m.roomWorkload.length !== rooms || m.roomWorkload.some((room, index) => room.room !== expectedRoom(game, index, rooms) || room.clients !== Math.floor(target / rooms) + (index < target % rooms ? 1 : 0) || !(room.ownHits > 0))) reasons.push(`${game}_room_gameplay_progress`);
     if (!Array.isArray(m.clientPings) || m.clientPings.length !== target || m.clientPings.some(p => !Number.isFinite(p.sent) || !p.sent || !Number.isFinite(p.completionFractionWithOneInFlight) || p.completionFractionWithOneInFlight < .95 || !Number.isFinite(p.maxPendingAgeMs) || p.maxPendingAgeMs > 2000 || !Number.isFinite(p.oldestPendingMs) || p.oldestPendingMs > 2000)) reasons.push(`${game}_ping_liveness`);
     const ping = game === 'h5' ? m.rtt : m.pingRtt;
     if (!ping.count || !Number.isFinite(ping.p95) || ping.p95 > 200) reasons.push(`${game}_ping_latency`);
@@ -256,6 +295,8 @@ export async function readNativeCharacter(game, origin, account, { timeoutMs = 3
   }
 }
 export async function run(o) {
+  assertRequestedAdmission(o); // Fail before Docker access, account creation or fixture restarts.
+  const rooms = o.rooms ?? 1, layout = rooms === 1 ? 'hotspot' : 'distributed';
   assert.equal(process.env.FINAL_LAB_ACK, 'disposable', 'Set FINAL_LAB_ACK=disposable for native fixture accounts and controlled fixture game restarts.');
   assert(typeof WebSocket === 'function', 'Use Node 22+ or node --experimental-websocket.');
   const lab = await inspectLab(o), paths = await cgroupPaths(lab);
@@ -304,10 +345,10 @@ export async function run(o) {
     }
     const world = JSON.parse(await sql(lab, 'pixel', "SELECT json_build_object('MapData',(SELECT jsonb_object_agg(key,value) FROM jsonb_each(document_value->'MapData') WHERE value->>'id' IN ('thanh_truc_lam','tan_vien')),'ENEMY_DEFS',document_value->'ENEMY_DEFS') FROM pixel.runtime_documents WHERE document_key='world_data';"));
     const routeGeometry = buildFinalRouteGeometry(world);
-    const po = { origin: pOrigin, timeout: 30, scenario: 'hotspot', rooms: 1, expectedMap: 'thanh_truc_lam', routeGeometry, moveHz: 10, pingHz: 1, attackHz: 1, combat: true, enemyTypes: ['sau_truc', 'son_chuot'] };
-    const ho = { origin: hOrigin, timeout: 30, rooms: 1, combat: true, pingHz: 1, moveHz: 5 };
+    const po = { origin: pOrigin, timeout: 30, scenario: layout, rooms, expectedMap: 'thanh_truc_lam', routeGeometry, moveHz: 10, pingHz: 1, attackHz: 1, combat: true, enemyTypes: ['sau_truc', 'son_chuot'] };
+    const ho = { origin: hOrigin, timeout: 30, rooms, combat: true, pingHz: 1, moveHz: 5 };
     report.setup.routeCatalogSha256 = routeGeometry.sourceHash;
-    report.setup.workload = { h5: { nativeRoom: 'room_vanKhe_1', movementHz: 5, pingHz: 1, autoPve: true }, pixel: { nativeMap: po.expectedMap, channel: 1, movementHz: 10, movementSpeedPixelsPerSecond: 100, roundedCoordinates: true, pingHz: 1, attackAttemptHz: 1, enemyTypes: po.enemyTypes } };
+    report.setup.workload = { layout, rooms, h5: { nativeRooms: Array.from({ length: rooms }, (_, index) => expectedRoom('h5', index, rooms)), expectedRoomDistribution: roomDistribution(Array.from({ length: o.h5 }, (_, index) => ({ room: expectedRoom('h5', index, rooms) }))), movementHz: 5, pingHz: 1, autoPve: true }, pixel: { nativeMap: po.expectedMap, channels: Array.from({ length: rooms }, (_, index) => index + 1), expectedRoomDistribution: roomDistribution(Array.from({ length: o.pixel }, (_, index) => ({ room: expectedRoom('pixel', index, rooms) }))), movementHz: 10, movementSpeedPixelsPerSecond: 100, roundedCoordinates: true, pingHz: 1, attackAttemptHz: 1, enemyTypes: po.enemyTypes } };
     report.setup.nativePixelPreparation = await prepareNativeCharacters(accounts.pixel, po, () => pm, () => interrupted);
     assert(!pm.serverErrors && !pm.parseErrors && !pm.snapshotApplyErrors, 'Native Pixel preparation had protocol errors.');
     for (const game of ['h5', 'pixel']) assertPopulation(await population(lab, game), o[game]);
@@ -317,19 +358,23 @@ export async function run(o) {
     // Admission and warmup are simultaneous, before the common timing barrier.
     const admissions = await Promise.allSettled([
       (async () => { for (let i = 0; i < accounts.h5.length; i++) { const player = new FinalH5Player(accounts.h5[i], i, ho, () => hm); hp.push(player); await player.connect(); await sleep(200); } })(),
-      (async () => { for (let i = 0; i < accounts.pixel.length; i++) { const player = new FinalPixelPlayer(accounts.pixel[i], i, po, () => pm); pp.push(player); await player.connect(); await sleep(200); } })(),
+      (async () => {
+        // Keep evidence/client arrays in index order despite native login order.
+        for (let i = 0; i < accounts.pixel.length; i++) pp.push(new FinalPixelPlayer(accounts.pixel[i], i, po, () => pm));
+        for (const index of nativePixelAdmissionOrder(accounts.pixel.length, rooms)) { await pp[index].connect(); await sleep(200); }
+      })(),
     ]);
     const failedAdmission = admissions.find(result => result.status === 'rejected');
     if (failedAdmission) throw failedAdmission.reason;
     await sleep(o.warmup * 1000);
-    assert(!interrupted && hp.every(p => p.ready && p.hp > 0) && !nativeStagePrecondition(pp, po).length, 'Native map/channel/alive precondition failed; no invalid timed stage was run.');
+    assert(!interrupted && !nativeH5Precondition(hp, rooms).length && !nativeStagePrecondition(pp, po).length, 'Native map/channel/alive precondition failed; no invalid timed stage was run.');
     // Exclude character creation, admission and warmup rewards from earned progress.
     const [h5Start, pixelStart] = await Promise.all(['h5', 'pixel'].map(game => durableView(lab, game)));
     const rewardBaselineFinished = performance.now();
     const nativeStart = { h5: h5Start, pixel: pixelStart };
     report.setup.rewardBaselineAt = new Date().toISOString();
     const ramp = { h5: summarizeMetrics(hm), pixel: summarizeMetrics(pm) };
-    const baseline = { h5Moves: hp.map(p => p.positionsSent), h5AuthoritativeChanges: hp.map(p => p.authoritativePositionChanges ?? 0), pixelSnapshots: pp.map(p => p.snapshots) };
+    const baseline = { h5Moves: hp.map(p => p.positionsSent), h5AuthoritativeChanges: hp.map(p => p.authoritativePositionChanges ?? 0), h5Hits: hp.map(p => p.ownHits), pixelSnapshots: pp.map(p => p.snapshots) };
     hm = h5Metrics(); pm = pixelMetrics(); const measuredLag = new Histogram();
     const oldLagAdd = loopLag.add.bind(loopLag); loopLag.add = n => { oldLagAdd(n); measuredLag.add(n); };
     for (const player of pp) player.lastStep = performance.now();
@@ -338,13 +383,25 @@ export async function run(o) {
     report.setup.rewardBaselineToMeasurementMs = start - rewardBaselineFinished;
     for (const player of [...hp, ...pp]) player.authoritativeMotion = new AuthoritativeMotion(start);
     healthNow(); healthTimer = setInterval(healthNow, 2000);
-    process.stderr.write(`COMMON measurement: H5=${o.h5}, Pixel=${o.pixel}, ${o.duration}s, 2 CPU/1536 MiB total\n`);
+    process.stderr.write(`COMMON measurement: ${layout}, rooms=${rooms}, H5=${o.h5}, Pixel=${o.pixel}, ${o.duration}s, 2 CPU/1536 MiB total\n`);
     while (!interrupted && performance.now() - start < o.duration * 1000) await sleep(Math.min(500, o.duration * 1000 - (performance.now() - start)));
     const end = performance.now(), seconds = (end - start) / 1000, cpu = process.cpuUsage(cpuBefore), finishedAt = new Date().toISOString();
-    const h5 = { ...summarizeMetrics(hm), ramp: ramp.h5, ready: hp.filter(p => p.ready).length, alive: hp.filter(p => p.ready && p.hp > 0).length, invalidRooms: hp.filter(p => p.roomId !== 'room_vanKhe_1').map(p => p.index), clientPings: hp.map(p => p.pingSummary(hm, end)), clientMoves: hp.map((p, i) => p.positionsSent - baseline.h5Moves[i]), clientAuthoritativeChanges: hp.map((p, i) => (p.authoritativePositionChanges ?? 0) - baseline.h5AuthoritativeChanges[i]) };
+    const h5 = { ...summarizeMetrics(hm), ramp: ramp.h5, ready: hp.filter(p => p.ready).length, alive: hp.filter(p => p.ready && p.hp > 0).length, invalidRooms: nativeH5Precondition(hp, rooms), clientPings: hp.map(p => p.pingSummary(hm, end)), clientMoves: hp.map((p, i) => p.positionsSent - baseline.h5Moves[i]), clientAuthoritativeChanges: hp.map((p, i) => (p.authoritativePositionChanges ?? 0) - baseline.h5AuthoritativeChanges[i]) };
     const pixel = { ...summarizeMetrics(pm), ramp: ramp.pixel, ready: pp.filter(p => p.ready).length, alive: pp.filter(p => p.ready && !p.downed && p.hp > 0).length, invalidRooms: nativeStagePrecondition(pp, po), clientPings: pp.map(p => p.pingSummary(pm, end)), clientSnapshots: pp.map(p => p.snapshotSummary(pm, end)), clientActions: pp.map(p => { const { metrics, ...actions } = p.actionMetrics(pm); return { client: p.index, ...actions }; }), minClientSnapshotHz: Math.min(...pp.map((p, i) => (p.snapshots - baseline.pixelSnapshots[i]) / seconds)) };
     h5.clientMotion = hp.map(player => ({ client: player.index, ...player.authoritativeMotion.summary(end) }));
     pixel.clientMotion = pp.map(player => ({ client: player.index, ...player.authoritativeMotion.summary(end) }));
+    h5.clientRooms = nativeRoomAssignments(hp, 'h5', rooms);
+    pixel.clientRooms = nativeRoomAssignments(pp, 'pixel', rooms);
+    h5.roomDistribution = roomDistribution(h5.clientRooms);
+    pixel.roomDistribution = roomDistribution(pixel.clientRooms);
+    h5.roomWorkload = Array.from({ length: rooms }, (_, index) => {
+      const room = expectedRoom('h5', index, rooms);
+      return { room, clients: h5.roomDistribution[room] ?? 0, ownHits: hp.reduce((n, p, i) => n + (p.roomId === room ? p.ownHits - baseline.h5Hits[i] : 0), 0) };
+    });
+    pixel.roomWorkload = Array.from({ length: rooms }, (_, index) => {
+      const room = expectedRoom('pixel', index, rooms);
+      return { room, clients: pixel.roomDistribution[room] ?? 0, ownHits: pm.roomProgress[room]?.ownEnemyHits ?? 0 };
+    });
     // End gameplay counters at the common barrier before any SQL/restart work.
     clearInterval(timer); timer = undefined; clearInterval(sampleTimer); sampleTimer = undefined; clearInterval(healthTimer); healthTimer = undefined; await pendingSample; await pendingHealth; await sampleNow();
     report.interrupted = interrupted;
@@ -408,6 +465,6 @@ export async function run(o) {
   return report;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try { const report = await run(parseOptions(process.argv.slice(2))); console.log(JSON.stringify({ verdict: report.verdict, h5: report.options.h5, pixel: report.options.pixel, seconds: report.measurement?.seconds ?? 0, fatalError: report.fatalError ?? null, out: report.options.out }, null, 2)); process.exitCode = report.verdict.pass ? 0 : 1; }
+  try { const report = await run(parseOptions(process.argv.slice(2))); console.log(JSON.stringify({ verdict: report.verdict, layout: report.options.layout, rooms: report.options.rooms, h5: report.options.h5, pixel: report.options.pixel, seconds: report.measurement?.seconds ?? 0, fatalError: report.fatalError ?? null, out: report.options.out }, null, 2)); process.exitCode = report.verdict.pass ? 0 : 1; }
   catch (error) { console.error(error.message); process.exitCode = 2; }
 }

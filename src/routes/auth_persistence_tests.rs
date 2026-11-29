@@ -28,6 +28,8 @@ async fn seed_account(state: &AppState, username: &str, id: u64) -> String {
             banned: false,
             ban_reason: None,
             created_at: 0,
+            gamota_user_id: None,
+            gamota_real: false,
         },
     );
     drop(db);

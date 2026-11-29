@@ -1482,6 +1482,19 @@ pub(crate) async fn handle(
     if !supported && cmd != "activityLeave" {
         return false;
     }
+    if cmd == "vaultLeave"
+        && state
+            .db
+            .read()
+            .await
+            .characters
+            .get(&aid)
+            .is_some_and(|ch| {
+                ch["svActivity"]["kind"] == "gboss" && ch["svActivity"]["nativeVault"] != true
+            })
+    {
+        return false;
+    }
     if cmd == "activityLeave"
         && !state
             .db

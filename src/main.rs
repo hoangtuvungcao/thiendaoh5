@@ -1,8 +1,11 @@
+mod actor_movement;
 mod authority;
 mod catalog;
 mod config;
 mod deployment;
+mod gamota;
 mod http_security;
+mod map_terrain;
 mod password;
 mod routes;
 mod state;
@@ -23,13 +26,14 @@ use crate::routes::{
         api_admin_sepay_orders, api_admin_server_config_get, api_admin_server_config_post,
     },
     auth::{
-        api_client_updates, api_client_version, api_clienterr, api_create_character, api_gamota,
-        api_gate_login, api_geo, api_google, api_login, api_me, api_notices, api_password,
-        api_push_get, api_push_post, api_register, api_rename, api_servers, api_session,
-        api_status, api_test_calendar, api_ticket, api_turnstile, api_voice_get, api_voice_post,
-        health_handler, readyz_handler,
+        api_client_updates, api_client_version, api_clienterr, api_community_config,
+        api_create_character, api_gate_login, api_geo, api_google, api_login, api_me,
+        api_notices, api_password, api_push_get, api_push_post, api_register, api_rename,
+        api_servers, api_session, api_status, api_test_calendar, api_ticket, api_turnstile,
+        api_voice_get, api_voice_post, health_handler, readyz_handler,
     },
     database::{api_admin_db_table_rows, api_admin_db_table_save, api_admin_db_tables},
+    gamota::{api_gamota, api_gamota_link, api_gamota_link_gift, api_gamota_login},
     payment::{
         api_sepay_create_order, api_sepay_get_order, api_sepay_method, api_sepay_offers,
         api_sepay_order_qr, api_sepay_webhook,
@@ -88,7 +92,11 @@ async fn main() -> anyhow::Result<()> {
         state.sects_catalog.len()
     );
 
-    let mut world = tokio::spawn(ws::run_world_loop(state.clone()));
+    let (world_stop_tx, world_stop_rx) = tokio::sync::watch::channel(false);
+    let mut world = tokio::spawn(ws::run_world_loop_until_shutdown(
+        state.clone(),
+        world_stop_rx,
+    ));
 
     let cors = if let Ok(configured_origins) = std::env::var("CORS_ALLOWED_ORIGINS") {
         let origins = configured_origins
@@ -125,10 +133,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/client-updates", get(api_client_updates))
         .route("/api/test-calendar", get(api_test_calendar))
         .route("/api/status", get(api_status))
+        .route("/api/community-config", get(api_community_config))
         .route("/api/notices", get(api_notices))
         .route("/api/turnstile", get(api_turnstile))
         .route("/api/google", get(api_google))
-        .route("/api/gamota", get(api_gamota))
+        .route("/api/gamota", get(api_gamota).post(api_gamota_login))
+        .route("/api/gamota/link", post(api_gamota_link))
+        .route("/api/gamota/linkGift", post(api_gamota_link_gift))
         .route("/api/servers", get(api_servers))
         .route("/api/register", post(api_register))
         .route("/api/login", post(api_login))
@@ -256,18 +267,66 @@ async fn main() -> anyhow::Result<()> {
         .into_future();
     tokio::pin!(server);
     let mut server_finished = false;
-    let outcome = tokio::select! {
+    let mut world_finished = false;
+    let mut outcome = tokio::select! {
         _ = shutdown_signal() => Ok(()),
         error = authority.wait_lost() => Err(error),
-        result = &mut world => Err(anyhow::anyhow!("World simulation stopped unexpectedly: {result:?}")),
+        result = &mut world => {
+            world_finished = true;
+            Err(anyhow::anyhow!("World simulation stopped unexpectedly: {result:?}"))
+        },
         result = &mut server => {
             server_finished = true;
             result.context("HTTP server stopped")
         }
     };
-    authority.begin_shutdown();
-    world.abort();
+    // Quiesce ingress first. A room may already be waiting for its durable
+    // commit; cancelling it here would leave the commit acknowledgement and
+    // in-memory publication unfinished. Its fence stays live until it drains.
+    authority.stop_admission();
+    state.begin_socket_shutdown();
     let _ = stop_tx.send(());
+    world_stop_tx.send_replace(true);
+    let drain_result = {
+        let drain = async {
+            let world_drain = async {
+                if !world_finished {
+                    (&mut world).await.context("World shutdown failed")?;
+                }
+                Ok::<_, anyhow::Error>(())
+            };
+            let (world_result, (), socket_result) = tokio::join!(
+                world_drain,
+                authority.wait_requests_drained(),
+                state.wait_for_sockets(),
+            );
+            world_result.and(socket_result)
+        };
+        tokio::pin!(drain);
+        if server_finished {
+            drain.await
+        } else {
+            // Continue polling HTTP while existing handlers and socket cleanup
+            // finish. The authority fence remains live throughout this drain.
+            tokio::select! {
+                result = &mut drain => result,
+                result = &mut server => {
+                    server_finished = true;
+                    if let Err(error) = result {
+                        tracing::warn!(%error, "HTTP server stopped during shutdown drain");
+                    }
+                    drain.await
+                }
+            }
+        }
+    };
+    if let Err(error) = drain_result {
+        tracing::error!(%error, "Shutdown could not finish every admitted operation");
+        if outcome.is_ok() {
+            outcome = Err(error);
+        }
+    }
+    authority.begin_shutdown();
     if !server_finished {
         match tokio::time::timeout(Duration::from_secs(5), &mut server).await {
             Ok(result) => result.context("HTTP server shutdown failed")?,

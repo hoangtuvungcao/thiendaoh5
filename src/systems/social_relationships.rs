@@ -428,17 +428,25 @@ fn person(db: &PersistentDb, ch: &Value, online: &HashMap<u64, Sender>, aid: u64
     let _ = db;
     p
 }
-fn friends_packet(db: &PersistentDb, who: u64, online: &HashMap<u64, Sender>) -> Value {
+/// The native social window derives mentor/partner relationships from these
+/// friend rows, including after other social handlers refresh the list.
+pub(crate) fn friends_snapshot(db: &PersistentDb, who: u64, maps: &HashMap<u64, String>) -> Value {
     let Some(ch) = db.characters.get(&who) else {
         return json!({"list":[],"reqs":[]});
     };
     let mut list = rows(ch, "friends")
         .iter()
         .filter_map(|entry| {
-            let n = entry.as_str().or_else(|| entry["name"].as_str())?;
-            let id = account_named(db, n).ok()?;
-            let mut p = person(db, &db.characters[&id], online, id);
+            let id = entry["aid"]
+                .as_u64()
+                .filter(|id| db.characters.contains_key(id))
+                .or_else(|| {
+                    account_named(db, entry.as_str().or_else(|| entry["name"].as_str())?).ok()
+                })?;
+            let other = &db.characters[&id];
+            let mut p = social_person(other, id, maps);
             p["intimacy"] = json!(entry["intimacy"].as_i64().unwrap_or(0));
+            add_friend_roles(&mut p, ch, who, other, id);
             Some(p)
         })
         .collect::<Vec<_>>();
@@ -452,10 +460,76 @@ fn friends_packet(db: &PersistentDb, who: u64, online: &HashMap<u64, Sender>) ->
         .iter()
         .filter_map(|entry| {
             let id = account_named(db, entry["name"].as_str()?).ok()?;
-            Some(person(db, &db.characters[&id], online, id))
+            Some(social_person(&db.characters[&id], id, maps))
         })
         .collect::<Vec<_>>();
     json!({"list":list,"reqs":reqs})
+}
+
+fn social_person(ch: &Value, aid: u64, maps: &HashMap<u64, String>) -> Value {
+    let mut p = json!({"aid":aid,"name":ch["name"],"sect":ch["sect"],"realm":ch["realm"],"layer":ch["layer"],
+        "gender":ch["appearance"]["gender"],"hp":ch["hp"],"maxHp":ch["stats"]["maxHp"],
+        "online":maps.contains_key(&aid),"party":!party_id(ch).is_empty(),"lastSeen":ch["lastSeen"]});
+    if let Some(map) = maps.get(&aid) {
+        p["map"] = json!(map);
+    }
+    p
+}
+
+pub(crate) fn add_friend_roles(p: &mut Value, ch: &Value, who: u64, other: &Value, id: u64) {
+    if ch["mentor"]["master"].as_u64() == Some(id) {
+        p["mentor"] = json!("master");
+    } else if other["mentor"]["master"].as_u64() == Some(who) {
+        p["mentor"] = json!("pupil");
+    } else if ch["mentor"]["masterDone"].as_u64() == Some(id) {
+        p["mentor"] = json!("masterDone");
+    } else if ch["mentor"]["pupilsDone"].as_array().is_some_and(|ids| ids.iter().any(|v| v.as_u64() == Some(id))) {
+        p["mentor"] = json!("pupilDone");
+    }
+    p["bond"] = json!(
+        ch["partner"].as_str() == Some(name(other)) && other["partner"].as_str() == Some(name(ch))
+    );
+}
+
+fn friends_packet(db: &PersistentDb, who: u64, online: &HashMap<u64, Sender>) -> Value {
+    let maps = online
+        .keys()
+        .filter_map(|id| {
+            db.characters
+                .get(id)
+                .map(|ch| (*id, ch["map"].as_str().unwrap_or("").to_owned()))
+        })
+        .collect();
+    friends_snapshot(db, who, &maps)
+}
+
+pub(crate) fn partner_day(ch: &Value, now: i64) -> Value {
+    let today = chrono::DateTime::from_timestamp_millis(now + 25_200_000)
+        .unwrap()
+        .format("%Y-%m-%d")
+        .to_string();
+    if ch["partnerDay"]["day"] == today {
+        return ch["partnerDay"].clone();
+    }
+    let old = &ch["svPartner"];
+    json!({"day":today,"kills":0,
+        "gift":old["day"] == today && old["gift"] == true,
+        "done":old["day"] == today && old["daily"] == true})
+}
+
+/// Called only from the authoritative credited monster reward path.
+pub(crate) fn record_partner_kill(ch: &mut Value, now: i64) {
+    let near_at = ch["svPartnerDailyNearAt"].as_i64().unwrap_or(0);
+    if ch["partner"].as_str().is_none_or(str::is_empty)
+        || near_at <= 0
+        || now < near_at
+        || now - near_at > 2_000
+    {
+        return;
+    }
+    let mut progress = partner_day(ch, now);
+    progress["kills"] = json!((progress["kills"].as_i64().unwrap_or(0).max(0) + 1).min(30));
+    ch["partnerDay"] = progress;
 }
 fn party_packet(db: &PersistentDb, who: u64, online: &HashMap<u64, Sender>) -> Value {
     let record = party_record(db, who);

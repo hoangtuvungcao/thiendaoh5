@@ -14,13 +14,13 @@ function v() {
   let [t2, n2] = g();
   return Math.min(n2, Math.max(t2, e.uiScale || 1));
 }
-var y = 0.9, b = () => t.narrow ? y : 1, x = 0.85, S = () => b() / (t.narrow && !t.short ? x : 1), C = 0.85, w = () => !t.touch && !t.narrow && !t.short ? Math.max(C, Math.min(1, n.max / 810)) : 1, T = () => (t.dev, 1), E = 0.8, D = () => t.short ? E : 1;
+var y = 0.9, b = () => t.narrow && !t.touch ? y : 1, x = 0.85, S = () => b() / (t.narrow && !t.short ? x : 1), C = 0.85, w = () => !t.touch && !t.narrow && !t.short ? Math.max(C, Math.min(1, n.max / 810)) : 1, T = () => (t.dev, 1), E = 0.8, D = () => t.short && !t.touch ? E : 1;
 function O(e2 = _()) {
   let r2 = e2 * k() * D(), [i2, a2] = p[t.dev];
   return Math.min(r2, n.w / i2, n.max / a2);
 }
 function k() {
-  return t.narrow ? a : t.touch ? s : t.mid ? o : 1;
+  return t.touch && t.narrow ? t.short ? 0.9 : 0.85 : t.narrow ? a : t.touch ? s : t.mid ? o : 1;
 }
 function A() {
   return O() / O(1) * D();

@@ -55,11 +55,11 @@ import { a as fc, c as pc, d as mc, n as hc, r as gc, u as _c } from "../ui/scro
 import { M as vc, _ as yc, b as bc, i as xc, j as Sc, t as Cc } from "../ui/canvasButtonsAndInputs.js";
 import { C as wc, c as Tc, i as Ec, r as Dc, v as Oc, w as kc, y as Ac } from "../ui/itemAndSkillTooltipBuilder.js";
 import { i as jc, n as Y, t as Mc } from "../ui/pct.js";
-var X = e(ks(), 1), Nc = () => k.touch && k.narrow, Pc = typeof navigator > `u` ? null : navigator.virtualKeyboard ?? null, Z = null, Fc = { position: `fixed`, left: `0px`, top: `0px`, width: `1px`, height: `1px`, opacity: `0`, border: `0`, padding: `0`, margin: `0`, outline: `none`, boxShadow: `none`, flex: ``, background: `transparent`, color: `transparent`, caretColor: `transparent`, fontSize: `16px`, pointerEvents: `none`, zIndex: `1`, borderRadius: `0` }, Ic = { position: `static`, width: `auto`, height: `40px`, opacity: `1`, border: `1.5px solid ${W.gold500}`, padding: `0 10px`, margin: `0`, outline: `none`, flex: `1 1 0`, minWidth: `0`, background: `#ffffff`, color: W.ink900, caretColor: W.ink900, fontSize: `16px`, fontWeight: `700`, fontFamily: As, pointerEvents: `auto`, borderRadius: `${Ws.md}px`, boxShadow: `inset 0 2px 3px ${Rs(0.16)}` };
+var X = e(ks(), 1), Nc = () => k.touch && k.narrow, Pc = typeof navigator > `u` ? null : navigator.virtualKeyboard ?? null, Z = null, Fc = { position: `fixed`, left: `0px`, top: `0px`, width: `1px`, height: `1px`, minHeight: `0`, boxSizing: `border-box`, opacity: `0`, border: `0`, padding: `0`, margin: `0`, outline: `none`, boxShadow: `none`, flex: ``, minWidth: `0`, background: `transparent`, color: `transparent`, caretColor: `transparent`, fontSize: `16px`, pointerEvents: `none`, zIndex: `1`, borderRadius: `0` }, Ic = { position: `static`, width: `auto`, height: `44px`, minHeight: `44px`, boxSizing: `border-box`, opacity: `1`, border: `1.5px solid ${W.gold500}`, padding: `0 10px`, margin: `0`, outline: `none`, flex: `1 1 0`, minWidth: `min(160px, 42vw)`, background: `#ffffff`, color: W.ink900, caretColor: W.ink900, fontSize: `16px`, fontWeight: `700`, fontFamily: As, pointerEvents: `auto`, borderRadius: `${Ws.md}px`, boxShadow: `inset 0 2px 3px ${Rs(0.16)}` };
 function Lc() {
   if (Z) return Z;
   let e2 = document.createElement(`div`), t2 = document.createElement(`span`), n2 = document.createElement(`button`);
-  Object.assign(e2.style, { position: `fixed`, left: `0`, right: `0`, top: `0`, display: `none`, alignItems: `center`, gap: `8px`, zIndex: `60`, boxSizing: `border-box`, padding: `8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left))`, background: `#ffffff`, borderRadius: `10px 10px 0 0`, boxShadow: `0 -4px 14px ${Rs(0.18)}`, fontFamily: As, touchAction: `manipulation` }), Object.assign(t2.style, { flex: `0 1 auto`, maxWidth: `38%`, height: `30px`, lineHeight: `30px`, padding: `0 11px`, borderRadius: `999px`, background: `#ffffff`, color: W.navy900, fontSize: `11.5px`, fontWeight: `700`, whiteSpace: `nowrap`, overflow: `hidden`, textOverflow: `ellipsis`, boxShadow: `0 2px 0 ${W.navy200}, 0 1px 5px ${Rs(0.14)}` }), Object.assign(n2.style, { flex: `0 0 auto`, height: `40px`, minWidth: `76px`, padding: `0 4px`, color: W.navy900, fontFamily: As, fontSize: `13px`, fontWeight: `800`, whiteSpace: `nowrap`, background: `transparent`, borderStyle: `solid`, borderWidth: `0 14px`, borderImage: `url(${Xi(`ui/btn-primary`)}) 0 40 fill / 0 14px`, cursor: `pointer` }), n2.type = `button`, e2.append(t2, n2);
+  Object.assign(e2.style, { position: `fixed`, left: `0`, right: `0`, top: `0`, display: `none`, alignItems: `center`, gap: `8px`, zIndex: `60`, boxSizing: `border-box`, padding: `8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left))`, background: `#ffffff`, borderRadius: `10px 10px 0 0`, boxShadow: `0 -4px 14px ${Rs(0.18)}`, fontFamily: As, touchAction: `manipulation` }), Object.assign(t2.style, { flex: `0 1 auto`, minWidth: `0`, maxWidth: `38%`, height: `30px`, lineHeight: `30px`, padding: `0 11px`, borderRadius: `999px`, background: `#ffffff`, color: W.navy900, fontSize: `12.5px`, fontWeight: `700`, whiteSpace: `nowrap`, overflow: `hidden`, textOverflow: `ellipsis`, boxShadow: `0 2px 0 ${W.navy200}, 0 1px 5px ${Rs(0.14)}` }), Object.assign(n2.style, { flex: `0 0 auto`, height: `44px`, minHeight: `44px`, boxSizing: `border-box`, minWidth: `76px`, padding: `0 4px`, color: W.navy900, fontFamily: As, fontSize: `14px`, fontWeight: `800`, whiteSpace: `nowrap`, background: `transparent`, borderStyle: `solid`, borderWidth: `0 14px`, borderImage: `url(${Xi(`ui/btn-primary`)}) 0 40 fill / 0 14px`, cursor: `pointer` }), n2.type = `button`, e2.append(t2, n2);
   for (let t3 of [`pointerdown`, `mousedown`]) e2.addEventListener(t3, (e3) => {
     e3.target !== Q && e3.preventDefault();
   });
@@ -73,7 +73,7 @@ var Rc = () => Z && Z.box.style.display !== `none` ? Z.box.offsetHeight : 0;
 function zc() {
   if (!Z || Z.box.style.display === `none`) return;
   let e2 = typeof visualViewport > `u` || !visualViewport ? 0 : visualViewport.offsetTop;
-  Z.box.style.top = `${Math.round(e2 + oa.vv - Z.box.offsetHeight)}px`;
+  Z.box.style.top = `${Math.round(Math.max(e2, e2 + oa.vv - Z.box.offsetHeight))}px`;
 }
 var Q = null, $ = null;
 function Bc(e2) {
@@ -170,7 +170,7 @@ var Xc = class extends G {
     this.scene.time.delayedCall(150, () => this.lift());
   };
   constructor(e2, t2, n2 = {}) {
-    let r2 = n2.size ?? `md`, i2 = k.touch, a2 = k.narrow, o2 = r2 === `sm`, s2 = o2 ? a2 ? 30 : 36 : a2 ? 34 : 40, c2 = n2.h ?? (i2 && r2 !== `lg` ? s2 * Ps() * e2.tz / e2.k : o2 ? 28 : r2 === `lg` ? 48 : 38);
+    let r2 = n2.size ?? `md`, i2 = k.touch, a2 = k.narrow, o2 = r2 === `sm`, s2 = o2 ? a2 ? 30 : 36 : a2 ? 34 : 40, c2 = n2.h ?? (i2 ? Math.max(44 * Os / e2.k, r2 === `lg` ? 48 : s2 * Ps() * e2.tz / e2.k) : o2 ? 28 : r2 === `lg` ? 48 : 38);
     super(e2, { h: c2, minW: 40, ...t2 }), this.o = n2, qc(this.scene), this.face = this.add(new Xc(e2, { abs: { x: 0, y: 0 } })), n2.bare && (this.face.shown = false);
     let l2 = n2.icon ? this.add(new Js(e2, Qs(e2, o2 ? 13 : 16), n2.icon, W.navy400)) : null;
     if (this.padL = n2.padX ?? (l2 ? o2 ? i2 ? 30 : 28 : 34 : o2 ? i2 ? 10 : 8 : 12), this.padR = n2.padX ?? (o2 ? i2 ? 10 : 8 : 12), this.padEnd = this.padR, n2.count) {

@@ -44,6 +44,26 @@ export function orderState(order, now = Date.now()) {
   return order.status === "paid" ? "paid" : "pending";
 }
 
+export function communityUrl(value, label = "Liên kết cộng đồng") {
+  const urlText = String(value ?? "").trim();
+  if (!urlText) return "";
+  if (urlText.length > 2048) throw Error(`${label} tối đa 2.048 ký tự.`);
+  let url;
+  try { url = new URL(urlText); }
+  catch { throw Error(`${label} cần là URL HTTPS hợp lệ.`); }
+  if (url.protocol !== "https:" || !url.hostname || url.username || url.password) {
+    throw Error(`${label} chỉ chấp nhận HTTPS an toàn, không chứa thông tin đăng nhập.`);
+  }
+  return urlText;
+}
+
+export function communityConfigPayload(config = {}) {
+  return {
+    zalo_url: communityUrl(config.zalo_url, "Liên kết Zalo"),
+    discord_url: communityUrl(config.discord_url, "Liên kết Discord"),
+  };
+}
+
 // Copy only writable public fields into the form. Secrets are never read back.
 export function sepayConfigDraft(config = {}) {
   return {

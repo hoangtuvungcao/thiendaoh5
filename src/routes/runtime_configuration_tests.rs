@@ -62,6 +62,8 @@ async fn configured_quest_rate_updates_rewards_immediately_and_survives_restart(
     let state = crate::state::test_support::state();
     let mut cfg = state.config.read().await.clone();
     cfg.rates.tu_vi_quest_multiplier = 2.25;
+    cfg.community.zalo_url = "https://zalo.me/g/admin-updated".to_owned();
+    cfg.community.discord_url = "https://discord.gg/admin-updated".to_owned();
     let response = api_admin_server_config_post(State(state.clone()), Json(cfg.clone())).await;
     assert_eq!(response.status(), StatusCode::OK);
     let quest = json!({"rewards":{"tuVi":100,"tuViPct":0.01}});
@@ -70,6 +72,12 @@ async fn configured_quest_rate_updates_rewards_immediately_and_survives_restart(
     crate::ws::grant_quest_rewards(&state, &mut ch, &quest).unwrap();
     assert_eq!(ch["tuVi"], 1350); // (100 + max(100, 500)) × 2.25
     let restored = AppState::load(state.base_dir.clone()).unwrap();
+    let restored_config = restored.config.read().await.clone();
+    assert_eq!(restored_config.community.zalo_url, cfg.community.zalo_url);
+    assert_eq!(
+        restored_config.community.discord_url,
+        cfg.community.discord_url
+    );
     let mut ch = character();
     crate::ws::grant_quest_rewards(&restored, &mut ch, &quest).unwrap();
     assert_eq!(ch["tuVi"], 1350);
@@ -92,6 +100,34 @@ async fn configured_quest_rate_updates_rewards_immediately_and_survives_restart(
     let mut ch = character();
     crate::ws::grant_quest_rewards(&state, &mut ch, &quest).unwrap();
     assert_eq!(ch["tuVi"], 0);
+}
+
+#[tokio::test]
+async fn public_community_config_exposes_only_the_two_safe_destinations() {
+    let state = crate::state::test_support::state();
+    {
+        let mut config = state.config.write().await;
+        config.rates.tu_vi_kill_multiplier = 42.0;
+        config.community.zalo_url = "https://zalo.me/g/public".to_owned();
+        config.community.discord_url = "https://discord.gg/public".to_owned();
+    }
+    let response = crate::routes::auth::api_community_config(State(state))
+        .await
+        .into_response();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[axum::http::header::CACHE_CONTROL],
+        "no-store"
+    );
+    let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        body,
+        json!({
+            "zalo_url":"https://zalo.me/g/public",
+            "discord_url":"https://discord.gg/public",
+        })
+    );
 }
 
 #[tokio::test]

@@ -57,7 +57,8 @@ pub(super) fn snapshots(state: &AppState, db: &PersistentDb, now: i64) -> HashMa
 /// Dated public pools keep their final aggregate after the personal claim grace
 /// closes. Deliver every earned, unclaimed tier through the normal mailbox;
 /// this runs inside the same persisted transaction as the settlement markers.
-pub(super) fn sweep_expired(state: &AppState, db: &mut PersistentDb, now: i64) -> Result<()> {
+pub(super) fn sweep_expired(state: &AppState, db: &mut PersistentDb, now: i64) -> Result<bool> {
+    let mut swept = false;
     for event in state.mechanics_raw["liveopsEvents"]
         .as_array()
         .into_iter()
@@ -137,9 +138,10 @@ pub(super) fn sweep_expired(state: &AppState, db: &mut PersistentDb, now: i64) -
                 }
             }
             ch["welfare"]["ev"][id]["poolSwept"] = json!(end);
+            swept = true;
         }
     }
-    Ok(())
+    Ok(swept)
 }
 
 pub(super) fn require_progress(

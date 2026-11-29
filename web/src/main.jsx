@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { ThienKiepLucReactApp } from "./App.jsx";
 import * as authService from "./services/authService.js";
 import * as socketService from "./services/socketService.js";
+import { configureRealtimeTransport } from "./services/realtimeTransport.js";
 import * as cultivationService from "./services/cultivationService.js";
 import * as inventoryService from "./services/inventoryService.js";
 import * as companionAndHomeService from "./services/companionAndHomeService.js";
@@ -156,4 +157,9 @@ import "./game/plugins/sepayCheckout.js";
 import "./game/plugins/clientUpdate.js";
 
 await import("./game/plugins/bootstrapLatest.js");
+// Keep the React API synchronous without pulling the network/world graph into
+// the entry module's static imports. Bootstrap has already loaded this sender.
+const { o: sendRealtimePacket } = await import("./game/network/net.js");
+const { getGameServiceContext } = await import("./game/plugins/reactServiceContext.js");
+configureRealtimeTransport(sendRealtimePacket, getGameServiceContext);
 mountReactFrontend();

@@ -24,14 +24,14 @@ import { t as fe } from "../data/vietnameseDisplayNames.js";
 import "../data/shared.js";
 import { n as N } from "../engine/motion.js";
 import "../ui/copy.js";
-import { S as pe } from "./assets.js";
+import { S as pe, u as creationPixelRatio } from "./assets.js";
 import { t as me } from "../engine/phaser.js";
 import { $ as he, Q as P, a as ge, dt as _e, i as ve, n as F, nt as ye, r as I, rt as be } from "../ui/canvasFlexLayoutNode.js";
 import { r as xe } from "../ui/parts.js";
 import { r as Se } from "../engine/canvasFilter.js";
 import { M as Ce } from "../ui/layout.js";
 import { D as we, I as Te, M as Ee, P as De, S as L, _ as Oe, c as ke, g as Ae, m as je } from "../ui/pop.js";
-import { a as Me, o as Ne } from "../ui/scroll.js";
+import { a as Me, o as Ne, r as CreationScroll } from "../ui/scroll.js";
 import { t as Pe } from "../ui/canvasButtonsAndInputs.js";
 import { ft as Fe } from "../ui/window.js";
 import { xi as Ie } from "../data/itemsAndEquipmentCatalog.js";
@@ -41,6 +41,10 @@ import { t as Re } from "../ui/backdrop.js";
 import { t as ze } from "../engine/cast.js";
 import { n as R, t as Be } from "../ui/parts.v4.js";
 import { n as z } from "./pickGlow.js";
+import { requestMobilePlayDisplay } from "./orientation.js";
+import { entryTouchUnits, entryTouchFont } from "./entryScreenLayout.js";
+const creationUnits = (root, pixels, current = 0) => ie.touch ? entryTouchUnits(pixels, root.k, creationPixelRatio, current) : current;
+const creationFont = (root, pixels, current = 0) => ie.touch ? entryTouchFont(pixels, creationPixelRatio, current) : current;
 var Ve = e(me(), 1), He = class {
   #e = i(`thuSinh`);
   get origin() {
@@ -184,6 +188,7 @@ function q(e2, t2, n2, r2 = false) {
 var J = (e2) => [...new Set(s.flatMap((t2) => [`create/portrait-${t2}-${e2}`, pe(t2, e2)]))].filter(w).map((e3) => C(e3)), rt = (e2) => h(e2.sect, Date.now()), it = (e2, t2) => e2 === 1 ? !!t2.el : e2 === 2 ? !rt(t2) : e2 !== 3 || b(t2.name) && !!t2.el && !rt(t2), at = (e2) => T(`ui.create.sealedCta`, { date: E(m(e2.sect)) });
 async function ot(e2) {
   if (!e2.busy) {
+    void requestMobilePlayDisplay();
     e2.busy = true, e2.error = ``, e2.nameErr = ``, e2.name = y(e2.name);
     try {
       let t2 = await ae.create({ name: e2.name, sect: e2.sect, appearance: e2.appearance, root: e2.el });
@@ -251,8 +256,8 @@ function pt(e2, t2, n2, r2, i2) {
   return h2.lay.abs = { x: a2 ? s2 + u2.mw + 8 : (g2 - h2.mw) / 2, y: o2 }, o2 + Math.max(u2.mh, h2.mh);
 }
 function mt(e2, t2) {
-  let n2 = new z(e2, { pad: [2, 4, 2, 4] }, { cy: 0.5, line: false });
-  return n2.add(new xe(e2, 30, `dice-six-faces-five`, void 0, false, true)), n2.onTap(t2, () => Oe(e2.scene, Me(n2), T(`ui.create.nameRandomTip`))), n2;
+  let n2 = new z(e2, { minW: creationUnits(e2, 44), minH: creationUnits(e2, 44), pad: [2, 4, 2, 4] }, { cy: 0.5, line: false });
+  return n2.c.name = `create:random-name`, n2.add(new xe(e2, 30, `dice-six-faces-five`, void 0, false, true)), n2.onTap(t2, () => Oe(e2.scene, Me(n2), T(`ui.create.nameRandomTip`))), n2;
 }
 var X = (e2) => {
   let t2 = s.filter((t3) => p(t3) && u[t3].element === e2);
@@ -291,14 +296,34 @@ var X = (e2) => {
   }
 };
 function St(e2) {
-  let { scene: t2, root: n2, s: r2, g: i2, layer: a2 } = e2, o2 = i2.W, c2 = i2.H, f2 = i2.sf, m2 = [], h2 = i2.mode === `phone` || i2.mode === `tall`, g2 = i2.mode === `land`, _2 = oe(), v2 = h2 ? Math.min(1.5, o2 * _2 / 390) : g2 ? Math.min(1.2, Math.min(o2 * _2 / 844, c2 * _2 / 390)) : Math.min(1.3, Math.min(o2 / 1066, c2 / 600)), y2 = (h2 ? 10 : 18) * v2, b2 = Math.round((h2 ? 190 : g2 ? 230 : 300) * v2), x2 = o2 - b2 - y2 - f2.r, ee2 = (h2 ? 8 : 10) * v2 + f2.t, S2 = Math.round(14 * v2), te2 = Math.round((h2 || g2 ? 8 : 14) * v2), ne2 = Math.round((h2 || g2 ? 5 : 9) * v2), re2 = b2 + 2 * S2, E2 = ee2, O2 = a2.add(new I(n2, { abs: { x: x2 - S2, y: E2 }, w: re2, dir: `col`, align: `start`, gap: ne2, pad: [te2, S2, te2, S2] })), ae2 = O2.add(new L(n2, { abs: { x: 0, y: 0 }, w: re2, h: 1 }, (e3, t3, n3, r3) => {
+  let { scene: t2, root: n2, s: r2, g: i2, layer: a2 } = e2, o2 = i2.W, c2 = i2.H, f2 = i2.sf, m2 = [], h2 = i2.mode === `phone` || i2.mode === `tall`, g2 = i2.mode === `land`, _2 = oe(), v2 = h2 ? Math.min(1.5, o2 * _2 / 390) : g2 ? Math.min(1.2, Math.min(o2 * _2 / 844, c2 * _2 / 390)) : Math.min(1.3, Math.min(o2 / 1066, c2 / 600)), y2 = creationUnits(n2, 10, (h2 ? 10 : 18) * v2), b2 = Math.round(creationUnits(n2, h2 ? 194 : 244, (h2 ? 190 : g2 ? 230 : 300) * v2)), x2 = o2 - b2 - y2 - f2.r, ee2 = (h2 ? 8 : 10) * v2 + f2.t, S2 = Math.round(14 * v2), te2 = Math.round((h2 || g2 ? 8 : 14) * v2), ne2 = Math.round((h2 || g2 ? 5 : 9) * v2), re2 = b2 + 2 * S2, E2 = ee2;
+  const actionHeight = creationUnits(n2, 48, g2 ? Math.ceil(36 / i2.pick) : h2 ? Math.ceil(44 / i2.pick) : 0);
+  const genderHeight = creationUnits(n2, 44, Math.round((h2 ? 40 : g2 ? 26 : 32) * v2));
+  const orbSide = creationUnits(n2, 44, Math.round((g2 ? 36 : 48) * v2));
+  const orbGap = ie.touch ? creationUnits(n2, 6) : orbSide * 0.45;
+  const orbHeight = orbSide * H.length + orbGap * (H.length - 1);
+  // Keep readable profile/skill controls in their own scroll area. Reserve the
+  // bottom actions first so the profile cannot cover gender or Start on a
+  // short landscape viewport, or the element choices in portrait.
+  const profileMaxHeight = ie.touch ? Math.max(creationUnits(n2, 80), h2
+    ? c2 - f2.b - y2 - actionHeight - genderHeight - orbHeight - creationUnits(n2, 148) - E2
+    : c2 - f2.b - y2 - actionHeight - genderHeight - creationUnits(n2, 18) - E2) : Infinity;
+  const profileBox = a2.add(new I(n2, { abs: { x: x2 - S2, y: E2 }, w: re2, dir: `col`, align: `stretch` }));
+  const profileScroll = ie.touch ? profileBox.add(new CreationScroll(n2, { grow: 1, shrink: 1 }, { gutter: false, content: { dir: `col`, align: `start`, gap: ne2, pad: [te2, S2, te2, S2] } })) : null;
+  let O2 = profileScroll ? profileScroll.content : profileBox;
+  if (!profileScroll) Object.assign(O2.lay, { align: `start`, gap: ne2, pad: [te2, S2, te2, S2] });
+  else profileScroll.hintW = re2;
+  profileBox.c.name = `create:profile`;
+  let ae2 = profileBox.add(new L(n2, { abs: { x: 0, y: 0 }, w: re2, h: 1 }, (e3, t3, n3, r3) => {
     let i3 = S2 * t3 / n3, a3 = 10 * t3, o3 = e3.createLinearGradient(0, 0, n3, 0);
     o3.addColorStop(0, `rgba(14,22,44,0)`), o3.addColorStop(i3, `rgba(14,22,44,0.62)`), o3.addColorStop(1, `rgba(14,22,44,0.7)`), e3.fillStyle = o3, e3.beginPath(), e3.moveTo(0, 0), e3.lineTo(n3 - a3, 0), e3.arcTo(n3, 0, n3, a3, a3), e3.lineTo(n3, r3 - a3), e3.arcTo(n3, r3, n3 - a3, r3, a3), e3.lineTo(0, r3), e3.closePath(), e3.fill();
     let s2 = e3.createLinearGradient(0, 0, n3, 0);
     s2.addColorStop(0, `rgba(255,214,140,0)`), s2.addColorStop(0.35, yt), s2.addColorStop(1, yt), e3.fillStyle = s2;
     let c3 = Math.max(1, 1.2 * t3);
     e3.fillRect(0, 0, n3 - a3, c3), e3.fillRect(0, r3 - c3, n3 - a3, c3);
-  }, 0)), k2 = Math.round((h2 || g2 ? 26 : 40) * v2), se2 = O2.add(new I(n2, { dir: `row`, align: `center`, gap: 8 * v2 })), ce2 = se2.add(new ge(n2, { w: k2, h: k2 })), A2 = Math.round((h2 ? 20 : g2 ? 22 : 34) * v2 * n2.k), le2 = { weight: 900, color: P.gold200, halo: P.navy950, stroke: Math.round((h2 || g2 ? 4 : 6) * v2), shadowY: 2 }, j2 = se2.add(new Ee(n2, {}, { px: A2, ...le2 }, 1.1, 1, ``)), ue2 = b2 - k2 - 8 * v2, de2 = (e3) => {
+  }, 0));
+  profileBox.c.sendToBack(ae2.c);
+  let k2 = Math.round((h2 || g2 ? 26 : 40) * v2), se2 = O2.add(new I(n2, { dir: `row`, align: `center`, gap: 8 * v2 })), ce2 = se2.add(new ge(n2, { w: k2, h: k2 })), A2 = Math.round(creationFont(n2, 18, (h2 ? 20 : g2 ? 22 : 34) * v2 * n2.k)), le2 = { weight: 900, color: P.gold200, halo: P.navy950, stroke: Math.round((h2 || g2 ? 4 : 6) * v2), shadowY: 2 }, j2 = se2.add(new Ee(n2, {}, { px: A2, ...le2 }, 1.1, 1, ``)), ue2 = b2 - k2 - 8 * v2, de2 = (e3) => {
     let t3 = Te(`900 ${A2}px ${he}`, e3) / n2.k + 8;
     j2.style({ px: t3 > ue2 ? Math.floor(A2 * ue2 / t3) : A2 }), j2.text = e3;
   };
@@ -306,48 +331,50 @@ function St(e2) {
     let i3 = e3.createLinearGradient(0, 0, n3, 0);
     i3.addColorStop(0, `rgba(240,200,110,0)`), i3.addColorStop(0.2, `rgba(240,200,110,0.85)`), i3.addColorStop(0.75, `rgba(240,200,110,0.5)`), i3.addColorStop(1, `rgba(240,200,110,0)`), e3.fillStyle = i3, e3.fillRect(0, 0, n3, r3);
   }, 0));
-  let M2 = gt(Math.round((h2 || g2 ? 13 : 16) * v2 * n2.k), 800), pe2 = [T(`ui.create.weapon`), T(`ui.create.profile.doKho`), T(`ui.create.playstyle`)].map((e3) => `${e3}:`), me2 = Math.ceil((Math.max(...pe2.map((e3) => Te(`800 ${M2.px}px ${he}`, e3))) + 2 * M2.stroke) / n2.k) + 4, _e2 = (e3) => {
+  let M2 = gt(Math.round(creationFont(n2, 14, (h2 || g2 ? 13 : 16) * v2 * n2.k)), 800), pe2 = [T(`ui.create.weapon`), T(`ui.create.profile.doKho`), T(`ui.create.playstyle`)].map((e3) => `${e3}:`), me2 = Math.ceil((Math.max(...pe2.map((e3) => Te(`800 ${M2.px}px ${he}`, e3))) + 2 * M2.stroke) / n2.k) + 4, _e2 = (e3) => {
     let t3 = O2.add(new I(n2, { dir: `row`, align: `center`, gap: 8 * v2 }));
     return t3.add(new I(n2, { w: me2, dir: `row`, align: `center` })).add(new F(n2, {}, { ...M2, color: P.gold100 }, pe2[e3])), t3;
-  }, ye2 = _e2(0).add(new F(n2, {}, M2, ``)), Se2 = _e2(1).add(new xt(n2, Math.round((h2 || g2 ? 13 : 17) * v2))), Ce2 = h2 ? (_e2(2), O2.add(new I(n2, { dir: `col`, align: `start`, gap: 4 * v2 }))) : _e2(2).add(new I(n2, { dir: `col`, align: `start`, gap: 4 * v2 })), we2 = [0, 1].map(() => Ce2.add(new ve(n2, { pad: [1, 7], dir: `row` }, `create-tag`, { r: be.sm, fill: [[0, `#ffd87a`], [1, `#e8a22c`]] })).add(new F(n2, {}, { px: Math.round((h2 || g2 ? 11 : 13) * v2 * n2.k), weight: 800, color: P.navy950 }, ``))), Oe2 = O2.add(new I(n2, { dir: `row`, align: `center`, gap: 6 * v2 })), je2 = Math.round((h2 || g2 ? 7 : 9) * v2);
+  }, ye2 = _e2(0).add(new F(n2, {}, M2, ``)), Se2 = _e2(1).add(new xt(n2, Math.round((h2 || g2 ? 13 : 17) * v2))), Ce2 = h2 ? (_e2(2), O2.add(new I(n2, { dir: `col`, align: `start`, gap: 4 * v2 }))) : _e2(2).add(new I(n2, { dir: `col`, align: `start`, gap: 4 * v2 })), we2 = [0, 1].map(() => Ce2.add(new ve(n2, { pad: [1, 7], dir: `row` }, `create-tag`, { r: be.sm, fill: [[0, `#ffd87a`], [1, `#e8a22c`]] })).add(new F(n2, {}, { px: Math.round(creationFont(n2, 12, (h2 || g2 ? 11 : 13) * v2 * n2.k)), weight: 800, color: P.navy950 }, ``))), Oe2 = O2.add(new I(n2, { dir: `row`, align: `center`, gap: 6 * v2 })), je2 = Math.round((h2 || g2 ? 7 : 9) * v2);
   Oe2.add(new L(n2, { w: je2, h: je2 }, (e3, t3, n3, r3) => {
     e3.fillStyle = P.gold300, e3.beginPath(), e3.moveTo(n3 / 2, 0), e3.lineTo(n3, r3 / 2), e3.lineTo(n3 / 2, r3), e3.lineTo(0, r3 / 2), e3.closePath(), e3.fill();
   }, 0)), Oe2.add(new F(n2, {}, { ...M2, color: P.gold100 }, `${T(`ui.win.skills`)}:`));
-  let Ne2 = Math.round(6 * v2), Re2 = Math.floor(Math.min(h2 || g2 ? 1 / 0 : 48 * v2, (b2 - 4 * Ne2) / 5)), ze2 = [];
-  for (let e3 = 0; e3 < 9; e3 += 5) {
+  let Ne2 = creationUnits(n2, 6, Math.round(6 * v2)), Re2 = ie.touch ? creationUnits(n2, 44) : Math.floor(Math.min(h2 || g2 ? 1 / 0 : 48 * v2, (b2 - 4 * Ne2) / 5)), skillColumns = ie.touch ? Math.max(1, Math.min(5, Math.floor((b2 + Ne2) / (Re2 + Ne2)))) : 5, ze2 = [];
+  for (let e3 = 0; e3 < 9; e3 += skillColumns) {
     let r3 = O2.add(new I(n2, { dir: `row`, gap: Ne2 }));
-    for (let i3 = e3; i3 < Math.min(9, e3 + 5); i3++) {
+    for (let i3 = e3; i3 < Math.min(9, e3 + skillColumns); i3++) {
       let e4 = r3.add(new ve(n2, { w: Re2, h: Re2, dir: `row`, align: `center`, justify: `center` }, `create-skill-cell`, { r: be.md, fill: `rgba(8,14,30,0.55)`, border: [1.5, yt] })), i4 = { n: e4, ic: e4.add(new xe(n2, Re2 - 6, ``, void 0, false, true)), id: `` }, a3 = () => {
         let n3 = Le(i4.id);
         n3 && Ae(t2, Me(e4), n3);
       };
-      e4.onTap(a3, a3), ze2.push(i4);
+      e4.c.name = `create:skill:${i3}`, e4.onTap(a3, a3), ze2.push(i4);
     }
   }
   O2.measure();
-  let Be2 = E2 + O2.mh, z2 = Math.round((g2 ? 36 : 48) * v2), Ve2 = (Math.max(...H.map((e3) => X(e3).length)) * 40 - 8) * v2 / 2, He2 = h2 ? Math.max(c2 * 0.36, Be2 + 8 * v2 + Ve2) : (e2.top + c2 - f2.b) / 2, Ue2 = z2 * 5 + z2 * 0.45 * 4, B2 = He2 - Ue2 / 2, We2 = He2 + Ue2 / 2, Ge2 = 10 * v2 + f2.l, Ke2 = (e3) => B2 + (We2 - B2 - z2) * e3 / (H.length - 1), qe2 = z2 * 1.36, V2 = a2.add(_t(n2, `orb-ring`, qe2, qe2, { abs: { x: Ge2 + (z2 - qe2) / 2, y: 0 } }) ?? new I(n2, { abs: { x: 0, y: 0 } })), Je2 = /* @__PURE__ */ new Map();
+  profileBox.lay.h = ae2.lay.h = Math.min(O2.mh, profileMaxHeight);
+  profileBox.measure();
+  let Be2 = E2 + profileBox.mh, z2 = orbSide, Ve2 = (Math.max(...H.map((e3) => X(e3).length)) * 40 - 8) * v2 / 2, He2 = h2 ? Math.max(c2 * 0.36, Be2 + 8 * v2 + Ve2) : (e2.top + c2 - f2.b) / 2, Ue2 = orbHeight, B2 = ie.touch ? h2 ? Be2 + creationUnits(n2, 8) : Math.max(e2.top + creationUnits(n2, 8), Math.min(He2 - Ue2 / 2, c2 - f2.b - creationUnits(n2, 10) - Ue2)) : He2 - Ue2 / 2, We2 = B2 + Ue2, Ge2 = 10 * v2 + f2.l, Ke2 = (e3) => B2 + (We2 - B2 - z2) * e3 / (H.length - 1), qe2 = z2 * 1.36, V2 = a2.add(_t(n2, `orb-ring`, qe2, qe2, { abs: { x: Ge2 + (z2 - qe2) / 2, y: 0 } }) ?? new I(n2, { abs: { x: 0, y: 0 } })), Je2 = /* @__PURE__ */ new Map();
   H.forEach((e3, t3) => {
     let r3 = a2.add(new I(n2, { abs: { x: Ge2, y: Ke2(t3) }, w: z2, h: z2, dir: `col`, align: `center`, justify: `center` })), i3 = _t(n2, `orb-${e3}`, z2, z2, { abs: { x: 0, y: 0 } });
     i3 ? r3.add(i3) : r3.add(new L(n2, { abs: { x: 0, y: 0 }, w: z2, h: z2 }, (t4, n3, r4) => {
       t4.fillStyle = P.gold300, t4.beginPath(), t4.arc(r4 / 2, r4 / 2, r4 / 2 - n3, 0, Math.PI * 2), t4.fill(), t4.fillStyle = l[e3].color, t4.beginPath(), t4.arc(r4 / 2, r4 / 2, r4 / 2 - 3 * n3, 0, Math.PI * 2), t4.fill();
-    }, 2)), r3.add(new F(n2, {}, { px: Math.round(z2 * 0.3 * n2.k), weight: 900, color: `#ffffff`, halo: `rgba(10,16,34,0.85)`, stroke: 2.5, shadowY: 1 }, fe.element(e3))), r3.onTap(() => It(e3)), Je2.set(e3, r3);
+    }, 2)), r3.add(new F(n2, {}, { px: Math.round(creationFont(n2, 14, z2 * 0.3 * n2.k)), weight: 900, color: `#ffffff`, halo: `rgba(10,16,34,0.85)`, stroke: 2.5, shadowY: 1 }, fe.element(e3))), r3.c.name = `create:element:${e3}`, r3.onTap(() => It(e3)), Je2.set(e3, r3);
   });
   let Ye2 = Ge2 + z2 + 9 * v2;
   a2.add(new L(n2, { abs: { x: Ye2, y: B2 - 4 * v2 }, w: 2, h: We2 - B2 + 8 * v2 }, (e3, t3, n3, r3) => {
     let i3 = e3.createLinearGradient(0, 0, 0, r3);
     i3.addColorStop(0, `rgba(240,200,110,0)`), i3.addColorStop(0.15, `rgba(240,200,110,0.85)`), i3.addColorStop(0.85, `rgba(240,200,110,0.85)`), i3.addColorStop(1, `rgba(240,200,110,0)`), e3.fillStyle = i3, e3.fillRect(0, 0, Math.max(1, 1.2 * t3), r3);
   }, 1));
-  let Xe2 = Math.round((h2 ? 158 : g2 ? 178 : 214) * v2), U2 = Math.round((h2 ? 32 : g2 ? 30 : 38) * v2), Ze2 = { px: n2.fs(h2 || g2 ? `sm` : `md`), weight: 800, color: `#ffffff`, halo: `rgba(6,12,28,0.6)`, stroke: 2 }, Qe2 = /* @__PURE__ */ new Map();
+  let Xe2 = Math.round(creationUnits(n2, 158, (h2 ? 158 : g2 ? 178 : 214) * v2)), U2 = creationUnits(n2, 44, Math.round((h2 ? 32 : g2 ? 30 : 38) * v2)), Ze2 = { px: creationFont(n2, 14, n2.fs(h2 || g2 ? `sm` : `md`)), weight: 800, color: `#ffffff`, halo: `rgba(6,12,28,0.6)`, stroke: 2 }, Qe2 = /* @__PURE__ */ new Map();
   for (let e3 of s.filter(p)) {
     let t3 = a2.add(new I(n2, { abs: { x: Ye2 + 12 * v2, y: 0 }, w: Xe2, h: U2, dir: `row`, align: `center`, gap: 7 * v2, pad: [0, 10 * v2, 0, 3 * v2] })), r3 = t3.add(new bt(n2, Xe2, U2)), i3 = w(`sect/crest-${e3}`);
     i3 && t3.add(new ge(n2, { w: U2 - 6, h: U2 - 6 })).src(`create:crest:${e3}`, C(`sect/crest-${e3}`));
     let o3 = Xe2 - 13 * v2 - (i3 ? U2 - 6 + 7 * v2 : 0) - 2, s2 = t3.add(new Ee(n2, { shrink: 1 }, Ze2, 1.05, 2, fe.sect(e3)));
     s2.setWrap(o3);
-    for (let e4 = De(s2, Ze2.px, o3, 0.8); s2.clipped && e4 > Ze2.px * 0.75; ) s2.style({ px: --e4 });
-    t3.onTap(() => Lt(e3)), t3.shown = false, Qe2.set(e3, { p: t3, l: s2, bg: r3 });
+    for (let e4 = De(s2, Ze2.px, o3, 0.8); s2.clipped && e4 > creationFont(n2, 12, Ze2.px * 0.75); ) s2.style({ px: --e4 });
+    t3.c.name = `create:sect:${e3}`, t3.onTap(() => Lt(e3)), t3.shown = false, Qe2.set(e3, { p: t3, l: s2, bg: r3 });
   }
   let $e2 = (e3) => {
-    let r3 = X(e3), i3 = 8 * v2, a3 = r3.length * U2 + (r3.length - 1) * i3, o3 = (B2 + We2) / 2 - a3 / 2;
+    let r3 = X(e3), i3 = creationUnits(n2, 8, 8 * v2), a3 = r3.length * U2 + (r3.length - 1) * i3, o3 = (B2 + We2) / 2 - a3 / 2;
     for (let [e4, t3] of Qe2) t3.p.shown = r3.includes(e4);
     r3.forEach((e4, r4) => {
       let a4 = Qe2.get(e4);
@@ -359,13 +386,13 @@ function St(e2) {
         } });
       }
     }), n2.dirty();
-  }, et2 = Ye2 + 12 * v2 + Xe2, tt2 = h2 ? Math.round(Math.min(o2 * 0.62, 260 * v2)) : b2, W2 = a2.add(new Ee(n2, { abs: { x: 0, y: 0 } }, { ...gt(n2.fs(`xs`), 800), align: `center` }, 1.3, 2, ``));
+  }, et2 = Ye2 + 12 * v2 + Xe2, tt2 = h2 ? Math.round(Math.min(o2 * 0.72, creationUnits(n2, 260, 260 * v2))) : b2, W2 = a2.add(new Ee(n2, { abs: { x: 0, y: 0 } }, { ...gt(creationFont(n2, 12, n2.fs(`xs`)), 800), align: `center` }, 1.3, 2, ``));
   W2.setWrap(tt2);
-  let nt2 = g2 ? 36 : h2 ? 44 : 0, G2 = a2.add(new Pe(n2, { abs: { x: 0, y: 0 }, w: tt2, ...nt2 ? { minH: Math.ceil(nt2 / i2.pick) } : {} }, { variant: `gold`, size: `lg`, icon: `sun`, text: T(`ui.create.start`), ...!h2 && !g2 && { px: n2.fs(`x2`) } }, () => {
+  let nt2 = g2 ? 36 : h2 ? 44 : 0, G2 = a2.add(new Pe(n2, { abs: { x: 0, y: 0 }, w: tt2, ...actionHeight ? { minH: actionHeight } : {} }, { variant: `gold`, size: `lg`, icon: `sun`, text: T(`ui.create.start`), ...ie.touch ? { px: creationFont(n2, 16) } : !h2 && !g2 && { px: n2.fs(`x2`) } }, () => {
     it(3, r2) && !r2.busy && ot(r2);
   }));
-  G2.measure();
-  let K2 = c2 - y2 - f2.b - G2.mh, q2 = h2 ? Math.round(Math.min(o2 * 0.62, 260 * v2)) : Math.min(b2, 220 * v2), J2 = Math.round((h2 ? 40 : g2 ? 26 : 32) * v2), Y2 = a2.add(new I(n2, { abs: { x: 0, y: 0 }, w: q2, h: J2, dir: `row`, gap: 0 })), st2 = 6 * v2, ct2 = (q2 - st2) / 2, ft2 = Y2.add(new L(n2, { abs: { x: 0, y: 0 }, w: q2, h: J2 }, (e3, t3, n3, i3) => {
+  G2.c.name = `create:start`, G2.measure();
+  let K2 = c2 - y2 - f2.b - G2.mh, q2 = h2 ? tt2 : Math.min(b2, creationUnits(n2, 220, 220 * v2)), J2 = genderHeight, Y2 = a2.add(new I(n2, { abs: { x: 0, y: 0 }, w: q2, h: J2, dir: `row`, gap: 0 })), st2 = 6 * v2, ct2 = (q2 - st2) / 2, ft2 = Y2.add(new L(n2, { abs: { x: 0, y: 0 }, w: q2, h: J2 }, (e3, t3, n3, i3) => {
     let a3 = i3 * 0.32, o3 = (n3 - st2 * t3) / 2, s2 = r2.appearance.gender === `nu`, c3 = (t4, n4) => {
       e3.beginPath(), e3.moveTo(t4 + a3 + n4, n4), e3.lineTo(t4 + o3 - n4, n4), e3.lineTo(t4 + o3 - a3 - n4, i3 - n4), e3.lineTo(t4 + n4, i3 - n4), e3.closePath();
     }, l2 = (n4, r3) => {
@@ -381,15 +408,15 @@ function St(e2) {
     };
     l2(0, !s2), l2(o3 + st2 * t3, s2);
   }, 2)), pt2 = [`nam`, `nu`].map((e3, t3) => {
-    let i3 = Y2.add(new I(n2, { abs: { x: t3 * (ct2 + st2), y: 0 }, w: ct2, h: J2, dir: `row`, align: `center`, justify: `center` })), a3 = i3.add(new F(n2, {}, { px: n2.fs(h2 || g2 ? `sm` : `md`), weight: 800, color: `#ffffff`, halo: `rgba(6,12,28,0.5)`, stroke: 2 }, T(`ui.create.gender.${e3}`)));
-    return i3.onTap(() => {
+    let i3 = Y2.add(new I(n2, { abs: { x: t3 * (ct2 + st2), y: 0 }, w: ct2, h: J2, dir: `row`, align: `center`, justify: `center` })), a3 = i3.add(new F(n2, {}, { px: creationFont(n2, 14, n2.fs(h2 || g2 ? `sm` : `md`)), weight: 800, color: `#ffffff`, halo: `rgba(6,12,28,0.5)`, stroke: 2 }, T(`ui.create.gender.${e3}`)));
+    return i3.c.name = `create:gender:${e3}`, i3.onTap(() => {
       r2.appearance.gender = e3;
     }), { gd: e3, p: i3, l: a3 };
   });
-  h2 ? (G2.lay.abs = { x: (o2 - tt2) / 2, y: K2 }, Y2.lay.abs = { x: (o2 - q2) / 2, y: K2 - 10 * v2 - J2 }) : (G2.lay.abs = { x: x2, y: K2 }, Y2.lay.abs = { x: x2 + b2 - q2, y: K2 - 10 * v2 - J2 }), O2.measure(), O2.lay.h = ae2.lay.h = O2.mh;
+  h2 ? (G2.lay.abs = { x: (o2 - tt2) / 2, y: K2 }, Y2.lay.abs = { x: (o2 - q2) / 2, y: K2 - 10 * v2 - J2 }) : (G2.lay.abs = { x: x2, y: K2 }, Y2.lay.abs = { x: x2 + b2 - q2, y: K2 - 10 * v2 - J2 }), O2.measure(), profileBox.lay.h = ae2.lay.h = Math.min(O2.mh, profileMaxHeight);
   let vt2 = h2 ? 0 : et2 - 120 * v2, St2 = h2 ? o2 : x2 + 30 * v2, Z2 = h2 ? Y2.lay.abs.y - 34 * v2 : c2 - f2.b, Ct2 = h2 ? Math.max(c2 * 0.17 + f2.t, Z2 - 520 * v2) : 40 * v2 + f2.t, wt2 = h2 ? o2 / 2 : (vt2 + St2) / 2;
   e2.cast.place({ x: vt2 * n2.k, y: Ct2 * n2.k, w: (St2 - vt2) * n2.k, h: (Z2 - Ct2) * n2.k, fx: h2 ? 0.5 : 0.64, bx: h2 ? 0.84 : 0.22, hf: h2 || g2 ? 0.94 : 0.9, hb: h2 ? 0.72 : 0.76 }, n2.k);
-  let Tt2 = Math.round((h2 ? 220 : g2 ? 210 : 260) * v2), Et2 = { r: be.md, fill: [[0, `rgba(22,34,64,0.72)`], [1, `rgba(10,16,34,0.8)`]] }, Q = a2.add(new ve(n2, { abs: { x: 0, y: 0 }, w: Tt2, dir: `row`, align: `center`, justify: `center`, gap: 2, pad: [1, 4, 1, 8] }, `create-plate`, Et2)), Dt = Q.add(new Ie(n2, { grow: 1, shrink: 1 }, { value: r2.name, maxlength: 24, size: `md`, align: `center`, weight: 800, placeholder: T(`ui.create.namePlaceholder`), bare: true, ink: [`#ffffff`, `rgba(210,220,240,0.6)`], ...i2.mode === `phone` ? { fs: `lg` } : {}, onInput: (e3) => {
+  let Tt2 = Math.round(creationUnits(n2, 240, (h2 ? 220 : g2 ? 210 : 260) * v2)), Et2 = { r: be.md, fill: [[0, `rgba(22,34,64,0.72)`], [1, `rgba(10,16,34,0.8)`]] }, Q = a2.add(new ve(n2, { abs: { x: 0, y: 0 }, w: Tt2, dir: `row`, align: `center`, justify: `center`, gap: 2, pad: [1, 4, 1, 8] }, `create-plate`, Et2)), Dt = Q.add(new Ie(n2, { grow: 1, shrink: 1 }, { value: r2.name, maxlength: 24, size: `md`, align: `center`, weight: 800, placeholder: T(`ui.create.namePlaceholder`), bare: true, ink: [`#ffffff`, `rgba(210,220,240,0.6)`], ...i2.mode === `phone` ? { fs: `lg` } : {}, onInput: (e3) => {
     r2.name = e3, Ot = ``;
   }, onEnter: () => {
     it(3, r2) && !r2.busy && ot(r2);
@@ -397,7 +424,8 @@ function St(e2) {
   Q.add(mt(n2, () => {
     ke(), r2.name = Ot = ut(r2.appearance.gender), Dt.value = r2.name, ie.touch || Dt.focus();
   }));
-  let { chip: $, text: kt } = Fe(n2, { abs: { x: 0, y: 0 } }, { px: h2 ? n2.fs(`sm`) : n2.fs(`md`), wrap: h2 ? o2 - 64 : Tt2 + 160 });
+  Q.c.name = `create:name`, Dt.c.name = `create:name-input`;
+  let { chip: $, text: kt } = Fe(n2, { abs: { x: 0, y: 0 } }, { px: creationFont(n2, 12, h2 ? n2.fs(`sm`) : n2.fs(`md`)), wrap: h2 ? o2 - 64 : Tt2 + 160 });
   a2.add($);
   let At = () => {
     Q.measure(), $.measure(), W2.measure();

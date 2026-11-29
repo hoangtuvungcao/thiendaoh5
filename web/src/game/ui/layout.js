@@ -133,7 +133,7 @@ function j() {
   let e2 = s(), t2 = k;
   return { t: t2.t / e2, b: t2.b / e2, l: t2.l / e2, r: t2.r / e2 };
 }
-var M = null, N = 600, P = { c: 44, r: [70, 126, 178], big: 72, slot: 50, quick: 44 }, F = () => P.c - 22 - V(), I = { low: 198, high: 234, pager: 252, r: 182 }, L = P.c + I.r, R = L + P.quick / 2 + 4, z = P.c + I.r + P.quick / 2 + 4, B = 0.85, V = () => Math.ceil(h(`xs`) * (r.narrow ? B : 1) / g()), H = (e2, t2) => {
+var M = null, N = 600, P = { c: 44, r: [70, 126, 178], big: 72, slot: 52, quick: 52 }, F = () => P.c - 22 - V(), I = { low: 198, high: 234, pager: 252, r: 182 }, L = P.c + I.r, R = L + P.quick / 2 + 4, z = P.c + I.r + P.quick / 2 + 4, B = 0.85, V = () => Math.ceil(h(`xs`) * (r.narrow ? B : 1) / g()), H = (e2, t2) => {
   let n2 = t2 * Math.PI / 180, r2 = P.c;
   return [r2 - e2 * Math.cos(n2), r2 - e2 * Math.sin(n2)];
 }, U = 420;
@@ -155,8 +155,8 @@ function W() {
     c2 = { ...c2, chatBottom: n3, stickBottom: n3 + 72, chatW: Math.max(160, i.w / t2 - c2.edge - c2.edgeR - R - 6), menuBottom: e3 }, c2 = { ...c2, face: 262, sideW: 236, bandLeft: c2.edge + 236 + 5 };
   }
   if (r.short) {
-    c2 = { ...c2, face: Math.round(Math.max(296, Math.min(320, i.w / t2 * 0.37))), sideW: 240, chatBottom: 26, dockBottom: 6, dockClear: 116, menuBottom: 6, stickBottom: 8 + e2.b, chatW: 420, lootBottom: 122, lootRight: 284 };
-    let n3 = Math.min(c2.edge, 10), r2 = Math.min(c2.edgeR, 10), a3 = n3 + 148 + 6, o3 = i.w / t2 - r2 - 284 - 6;
+    c2 = { ...c2, face: Math.round(Math.max(296, Math.min(320, i.w / t2 * 0.37))), sideW: 240, chatBottom: 26 + e2.b, dockBottom: 6 + e2.b, dockClear: 116 + e2.b, menuBottom: 6 + e2.b, stickBottom: 8 + e2.b, chatW: 420, lootBottom: 122 + e2.b, lootRight: 284 };
+    let n3 = c2.edge, r2 = c2.edgeR, a3 = n3 + 148 + 6, o3 = i.w / t2 - r2 - 284 - 6;
     c2 = { ...c2, chatL: a3, chatR: o3, chatW: Math.max(1, Math.min(N, o3 - a3)) }, c2 = { ...c2, edge: n3, edgeR: r2, cornerL: n3, cornerR: r2, stickLeft: n3, bandLeft: n3 + c2.face + 6, bandRight: n3 + c2.face + 6, bandTop: c2.edgeTop + 58, bandTarget: 108 };
   }
   return M = { key: a2, t: c2 }, c2;

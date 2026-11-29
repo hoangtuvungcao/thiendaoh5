@@ -130,7 +130,8 @@ test('desktop isolates game origin and never opens executable external protocols
       };
       window = this;
     }
-    loadURL(url) { this.url = url; }
+    loadURL(url) { this.url = url; return Promise.resolve(); }
+    loadFile(file, options) { this.fallback = { file, options }; return Promise.resolve(); }
     static getAllWindows() { return []; }
   }
   const electron = { BrowserWindow, app: { whenReady: () => ({ then: (fn) => fn() }), on() {}, quit() {} }, shell: { openExternal: (url) => { opened.push(url); return Promise.resolve(); } } };
@@ -140,7 +141,7 @@ test('desktop isolates game origin and never opens executable external protocols
     __dirname: '/test', URL,
   });
   assert.equal(window.options.webPreferences.sandbox, true);
-  assert.equal(window.options.icon, '/test/dist/icons/icon-512.png');
+  assert.equal(window.options.icon, '/test/native-shell/icon-512.png');
   for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,x', 'https://game.example@evil.invalid/']) assert.equal(window.popup({ url }).action, 'deny');
   assert.deepEqual(opened, []);
   window.popup({ url: 'https://community.example/' });
@@ -151,6 +152,14 @@ test('desktop isolates game origin and never opens executable external protocols
       window.events[name]({ preventDefault() { prevented = true; } }, url);
       assert.equal(prevented, blocked);
     }
+  }
+  window.events['did-fail-load']({}, -105, 'Name not resolved', 'https://game.example/', true);
+  assert.equal(window.fallback.file, '/test/native-shell/index.html');
+  assert.equal(window.fallback.options.query.server, 'https://game.example/');
+  window.fallback = null;
+  for (const [code, url, isMainFrame] of [[-3, 'https://game.example/', true], [-105, 'https://game.example/asset.png', false], [-105, 'file:///test/native-shell/index.html', true]]) {
+    window.events['did-fail-load']({}, code, 'Failed', url, isMainFrame);
+    assert.equal(window.fallback, null);
   }
 });
 

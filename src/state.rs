@@ -9,10 +9,15 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(test)]
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use tokio::sync::{mpsc, Mutex, RwLock};
 #[cfg(test)]
 use uuid::Uuid;
+
+#[path = "socket_lifecycle.rs"]
+pub(crate) mod socket_lifecycle;
 
 pub const CLIENT_REVISION: &str =
     "f7d2b062b106308ab2021e06ed2b8fa6ab349f067388da76b4c59d0f9791d6fc";
@@ -27,6 +32,21 @@ pub struct AccountRecord {
     pub banned: bool,
     pub ban_reason: Option<String>,
     pub created_at: i64,
+    #[serde(default)]
+    pub gamota_user_id: Option<String>,
+    #[serde(default)]
+    pub gamota_real: bool,
+}
+
+impl AccountRecord {
+    pub(crate) fn is_gamota_only(&self) -> bool {
+        // Generated provider names exceed the public registration limit. A
+        // linked preexisting local account keeps its original password login.
+        self.gamota_user_id.is_some()
+            && self.username.strip_prefix("gm_").is_some_and(|suffix| {
+                suffix.len() == 32 && suffix.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -611,7 +631,10 @@ pub struct AppState {
     // Quest completion is also called from synchronous combat progression.
     // A scalar snapshot avoids blocking an async runtime on its config lock.
     quest_reward_rate_bits: AtomicU64,
+    #[cfg(test)]
+    fail_persist_for_tests: AtomicBool,
     pub maps: HashMap<String, Value>,
+    pub map_terrain: HashMap<String, crate::map_terrain::MapTerrain>,
     pub monsters_catalog: HashMap<String, Value>,
     pub quests_catalog: Vec<Value>,
     pub quests_by_id: HashMap<String, Value>,
@@ -626,10 +649,12 @@ pub struct AppState {
     pub save_lock: Mutex<()>,
     pub storage: RwLock<Option<std::sync::Arc<crate::storage::PgRepository>>>,
     pub sepay_config: RwLock<crate::routes::payment::SepayConfig>,
+    pub gamota_config: RwLock<crate::gamota::GamotaConfig>,
     pub token_to_account: DashMap<String, u64>,
     pub active_sessions: DashMap<u64, String>,
-    /// Optional client device hint for public quiz pairing only, never auth.
+    /// Optional device hint for public social anti-clone rules, never auth.
     pub session_devices: DashMap<String, String>,
+    pub(crate) mentor_notifications: DashMap<u64, ()>,
     pub tickets: DashMap<String, GateTicket>,
     pub rooms: DashMap<String, Arc<RwLock<MapRoom>>>,
     /// Latest movement patch per room/session waiting for the next authoritative
@@ -639,6 +664,7 @@ pub struct AppState {
     pub pending_motion: std::sync::Mutex<HashMap<String, serde_json::Map<String, Value>>>,
     pub voice_blobs: Mutex<crate::voice_cache::VoiceCache>,
     pub session_counter: AtomicU64,
+    pub(crate) socket_lifecycle: socket_lifecycle::SocketLifecycle,
 }
 
 impl AppState {
@@ -718,6 +744,7 @@ impl AppState {
         }
         maps.entry("hoangLangBiKho".into())
             .or_insert_with(crate::systems::hoang_lang_secret::map_definition);
+        let map_terrain = crate::map_terrain::load_terrain(&maps);
 
         let mut monsters_catalog = HashMap::new();
         if let Some(obj) = mm_raw.get("monsters").and_then(|v| v.as_object()) {
@@ -849,8 +876,11 @@ impl AppState {
             quest_reward_rate_bits: AtomicU64::new(
                 server_cfg.rates.tu_vi_quest_multiplier.to_bits(),
             ),
+            #[cfg(test)]
+            fail_persist_for_tests: AtomicBool::new(false),
             config: RwLock::new(server_cfg),
             maps,
+            map_terrain,
             monsters_catalog,
             quests_catalog,
             quests_by_id,
@@ -865,15 +895,32 @@ impl AppState {
             save_lock: Mutex::new(()),
             storage: RwLock::new(None),
             sepay_config: RwLock::new(sepay_config),
+            gamota_config: RwLock::new(crate::gamota::GamotaConfig::from_env()),
             token_to_account,
             active_sessions: DashMap::new(),
             session_devices: DashMap::new(),
+            mentor_notifications: DashMap::new(),
             tickets: DashMap::new(),
             rooms: DashMap::new(),
             pending_motion: std::sync::Mutex::new(HashMap::new()),
             voice_blobs: Mutex::new(crate::voice_cache::VoiceCache::default()),
             session_counter: AtomicU64::new(1),
+            socket_lifecycle: socket_lifecycle::SocketLifecycle::new(),
         }))
+    }
+
+    /// Stop socket upgrades and command admission while current handlers finish.
+    pub(crate) fn begin_socket_shutdown(&self) {
+        self.socket_lifecycle.begin_shutdown();
+    }
+
+    pub(crate) fn socket_shutdown_receiver(&self) -> tokio::sync::watch::Receiver<bool> {
+        self.socket_lifecycle.shutdown_receiver()
+    }
+
+    /// Includes pre-join upgrades, in-flight commands and disconnect checkpoints.
+    pub(crate) async fn wait_for_sockets(&self) -> anyhow::Result<()> {
+        self.socket_lifecycle.wait_drained().await
     }
 
     pub(crate) fn quest_reward_multiplier(&self) -> f64 {
@@ -884,6 +931,11 @@ impl AppState {
         debug_assert!(multiplier.is_finite() && (0.0..=1000.0).contains(&multiplier));
         self.quest_reward_rate_bits
             .store(multiplier.to_bits(), Ordering::Relaxed);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_test_persist_failure(&self, fail: bool) {
+        self.fail_persist_for_tests.store(fail, Ordering::SeqCst);
     }
 
     /// Connect the authoritative SQL store and reload runtime/configuration.
@@ -984,7 +1036,9 @@ impl AppState {
         y: f64,
     ) -> Result<Option<Value>> {
         anyhow::ensure!(x.is_finite() && y.is_finite(), "Invalid player position");
+        let waiting_since = std::time::Instant::now();
         let _save_guard = self.save_lock.lock().await;
+        crate::storage::record_save_lock_wait("movement", waiting_since.elapsed());
         if let Some(repository) = self.storage.read().await.clone() {
             return repository
                 .commit_player_position(account_id, x, y, &self.db, |character| {
@@ -1116,11 +1170,19 @@ impl AppState {
         F: FnOnce(&mut PersistentDb) -> Result<T>,
         P: FnOnce(&PersistentDb, &mut T),
     {
+        let waiting_since = std::time::Instant::now();
         let _save_guard = self.save_lock.lock().await;
+        crate::storage::record_save_lock_wait("mutation", waiting_since.elapsed());
+        #[cfg(test)]
+        anyhow::ensure!(
+            !self.fail_persist_for_tests.load(Ordering::SeqCst),
+            "Injected persistence failure"
+        );
         let change = |committed: &PersistentDb, db: &mut PersistentDb| {
             let now = Utc::now().timestamp_millis();
-            let before = crate::systems::liveops::before_mutation(self, db, now)?;
+            let before = crate::systems::liveops::before_mutation(self, committed, db, now)?;
             let mut result = change(db)?;
+            let mentor_updates = crate::systems::mentor_progression::settle(self, db, now)?;
             let (quest_day, quest_week) = crate::systems::quest_progress::periods(now);
             for (account_id, ch) in &mut db.characters {
                 // Reuse the repository's immutable rollback snapshot. Compare
@@ -1164,22 +1226,27 @@ impl AppState {
             }
             crate::systems::liveops::after_mutation(self, &before, db, now)?;
             finalize(db, &mut result);
-            Ok(result)
+            Ok((result, mentor_updates))
         };
         if let Some(repository) = self.storage.read().await.clone() {
             return repository
                 .mutate_and_publish(change, documents, &self.db)
-                .await;
+                .await
+                .map(|(result, affected)| {
+                    crate::systems::mentor_progression::queue(self, affected);
+                    result
+                });
         }
 
         #[cfg(test)]
         {
             let mut db = self.db.write().await;
             let mut draft = db.clone();
-            let result = change(&db, &mut draft)?;
+            let (result, affected) = change(&db, &mut draft)?;
             self.persist_test_snapshot_and_documents(&mut draft, documents)
                 .await?;
             *db = draft;
+            crate::systems::mentor_progression::queue(self, affected);
             Ok(result)
         }
         #[cfg(not(test))]

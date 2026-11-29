@@ -437,6 +437,7 @@ fn friend_packet(db: &PersistentDb, who: u64, live: &Online) -> Value {
             let id = resolve(entry)?;
             let mut p = person(id, &db.characters[&id]);
             p["intimacy"] = json!(entry["intimacy"].as_i64().unwrap_or(0).max(0));
+            super::social_relationships::add_friend_roles(&mut p, ch, who, &db.characters[&id], id);
             Some(p)
         })
         .collect::<Vec<_>>();
@@ -478,23 +479,47 @@ fn sworn_packet(db: &PersistentDb, who: u64, live: &Online) -> Value {
     json!({"group":group})
 }
 
-fn partner_packet(db: &PersistentDb, who: u64, live: &Online) -> Value {
-    let actor = &db.characters[&who];
-    let Some((id, partner)) = db
-        .characters
-        .iter()
-        .find(|(_, ch)| actor["partner"].as_str() == Some(name(ch)))
-    else {
+pub(crate) fn partner_snapshot(db: &PersistentDb, who: u64, maps: &HashMap<u64, String>) -> Value {
+    let Some(actor) = db.characters.get(&who) else {
+        return json!({"partner":null});
+    };
+    let Some((id, partner)) = db.characters.iter().find(|(_, ch)| {
+        actor["partner"].as_str() == Some(name(ch)) && ch["partner"] == actor["name"]
+    }) else {
         return json!({"partner":null});
     };
     let mut p = json!({"name":partner["name"],"sect":partner["sect"],"gender":partner["appearance"]["gender"],
-        "realm":partner["realm"],"layer":partner["layer"],"online":live.contains_key(id),"since":actor["svPartner"]["since"]});
-    if let Some(l) = live.get(id) {
-        p["map"] = json!(l.map);
+        "realm":partner["realm"],"layer":partner["layer"],"online":maps.contains_key(id),"since":actor["svPartner"]["since"]});
+    if let Some(map) = maps.get(id) {
+        p["map"] = json!(map);
     }
     let love = actor["svPartner"]["love"].as_i64().unwrap_or(0).max(0);
-    json!({"partner":p,"love":love,"loveLv":1+love/100,"wedding":actor["svPartner"]["wedding"].as_i64().unwrap_or(0),
-        "daily":actor["svPartner"]["daily"],"gift":actor["svPartner"]["gift"],"milestones":actor["svPartner"]["milestones"],"day":actor["partnerDay"]})
+    let love_lv = [0, 100, 300, 700, 1500, 3000, 6000, 10000, 16000, 25000]
+        .iter()
+        .filter(|threshold| love >= **threshold)
+        .count();
+    json!({"partner":p,"love":love,"loveLv":love_lv,"wedding":actor["svPartner"]["wedding"].as_i64().unwrap_or(0),
+        "tpAt":actor["svPartner"]["tpAt"],"daily":actor["svPartner"]["daily"],"gift":actor["svPartner"]["gift"],
+        "milestones":actor["svPartner"]["milestones"],"day":super::social_relationships::partner_day(actor, chrono::Utc::now().timestamp_millis())})
+}
+
+fn partner_packet(db: &PersistentDb, who: u64, live: &Online) -> Value {
+    let maps = live.iter().map(|(id, p)| (*id, p.map.clone())).collect();
+    partner_snapshot(db, who, &maps)
+}
+
+/// Keep old saved characters compatible with the native character schema.
+pub(crate) fn public_character(ch: &Value, now: i64) -> Value {
+    let mut result = ch.clone();
+    result["mentorSeek"] = json!(ch["mentorSeek"]
+        .as_bool()
+        .unwrap_or(ch["mentor"]["seek"] == true));
+    if ch["partner"].as_str().is_some_and(|s| !s.is_empty()) {
+        result["partnerDay"] = super::social_relationships::partner_day(ch, now);
+        result["partnerMs"] = json!({"got":ch["partnerMs"]["got"].as_u64()
+            .unwrap_or(ch["svPartner"]["milestones"].as_u64().unwrap_or(0))});
+    }
+    result
 }
 
 fn finalize(db: &PersistentDb, change: &mut Change, live: &Online) {

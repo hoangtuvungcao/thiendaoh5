@@ -955,7 +955,12 @@ var Di = class extends G {
 }, Oi = (e2, t2) => {
   let n2 = Ze(e2, t2), r2 = Xe(e2, t2);
   return r2.startsWith(n2) ? [n2, r2.slice(n2.length).trim()] : [r2, ``];
-}, ki = class {
+};
+function manualTamPhapColumns(e2) {
+  let t2 = Math.max(0, e2), n2 = t2 >= 588 ? Math.min(400, Math.max(280, Math.floor((t2 - 8) * 0.45))) : 0;
+  return { map: t2 - n2 - (n2 ? 8 : 0), side: n2 };
+}
+var ki = class {
   refundP = new Je();
   applyP = new Je();
   sysLine = null;
@@ -999,6 +1004,7 @@ var Di = class extends G {
   sideSig = { d: ``, a: `` };
   stops = [];
   mapSc = null;
+  shortSide = null;
   top = false;
   fb = `sat`;
   branches = [];
@@ -1035,7 +1041,7 @@ var Di = class extends G {
     if (this.pan = new V(a2, { dir: `col`, align: `center`, justify: `center` }), this.pan.add(this.map), o2) {
       let n2 = d2.add(new gn(a2, { dir: `row`, align: `stretch`, gap: 8 }, () => e2.bodyMax(t2) - 16)), r3 = n2.add(new V(a2, { dir: `col`, align: `stretch`, gap: 8, grow: 1, w: 0 }));
       r3.add(this.head), this.mapSc = r3.add(new St(a2, { grow: 1, h: 0 }, { bar: false, content: { dir: `col`, align: `center` } })), this.mapSc.content.add(this.pan);
-      let i3 = n2.add(new V(a2, { dir: `col`, align: `stretch`, w: 400 }));
+      let i3 = this.shortSide = n2.add(new V(a2, { dir: `col`, align: `stretch`, w: manualTamPhapColumns(e2.inner() - 16).side, shrink: 0 }));
       this.buildSide(i3, true);
     } else if (u2) {
       let n2 = d2.add(new V(a2, { dir: `row`, align: `stretch`, gap: 12 })), r3 = n2.add(new V(a2, { dir: `col`, align: `stretch`, gap: 10, grow: 1, w: 0, pad: [10, 0, 0, 0] }));
@@ -1134,8 +1140,12 @@ var Di = class extends G {
   }
   fitMap() {
     let e2 = this.w, t2 = M.short, n2 = M.narrow, r2 = e2.inner() - (t2 ? 16 : this.col ? 10 : 20), i2, a2 = 1, o2 = false;
-    i2 = t2 ? r2 - 400 - 8 : n2 ? r2 : this.inline && r2 > 820 ? r2 - (this.col ? X(this.r, Si) : xi) - 12 : r2;
-    let s2 = Math.max(280, Math.floor(i2));
+    if (t2 && this.shortSide) {
+      let e3 = manualTamPhapColumns(r2);
+      this.inline = e3.side > 0, this.shortSide.shown = this.inline;
+      this.shortSide.lay.w !== e3.side && (this.shortSide.lay.w = e3.side, this.r.dirty()), i2 = e3.map;
+    } else i2 = n2 ? r2 : this.inline && r2 > 820 ? r2 - (this.col ? X(this.r, Si) : xi) - 12 : r2;
+    let s2 = Math.max(n2 ? 1 : 280, Math.floor(i2));
     if (!n2) {
       this.head.measure();
       let e3 = this.sysLine && !this.col ? (this.sysLine.measure(), this.sysLine.mh + 10) : 0, t3 = (M.dev === `tablet` ? this.w.bodyMax(this.host) - this.head.mh - 32 : Math.min(ri() - 86, 680) - 216) - e3;

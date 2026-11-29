@@ -5,6 +5,8 @@
 node_modules/
 /web/dist/
 /web/release/
+/web/build/
+/web/.cache/
 /web/android/.gradle/
 /web/android/build/
 /web/android/app/build/

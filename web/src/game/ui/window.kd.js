@@ -36,6 +36,7 @@ import { $ as Pt, A as Ft, B as It, F as Lt, G as Rt, H as zt, I as Bt, J as Vt,
 import { At as hn, M as gn, Ot as _n, U as vn, X as yn, Y as bn, Z as xn, _i as Sn, bi as Cn, di as wn, gi as Tn, i as En, ii as Dn, mt as On, q as kn, t as An, ui as jn } from "../data/item.kd.js";
 import { r as Mn } from "../core/art.kd.js";
 import { b as Nn } from "./tipModel.kd.js";
+import { touchUnits } from "./touchUiMetrics.js";
 import { a as Pn, n as Fn, o as In, r as Ln, t as q } from "../data/money.kd.js";
 import { a as Rn, s as zn } from "../data/reward.kd2.js";
 var J = e(Pe(), 1);
@@ -1755,7 +1756,9 @@ var Ya = class {
       let e4 = i2.t / r2, t3 = n2 - i2.b / r2, a3 = e4 + Math.max(0, (t3 - e4 - x2) / 2);
       (this.py === null || !this.locked) && (this.py = a3), l2 = Math.max(e4 + 6 / r2, Math.min(this.py, t3 - 12 / r2 - x2));
     }
-    D.short && !this.moved && (l2 = Math.max(l2, i2.t / r2 + (n2 - (i2.t + i2.b) / r2 - x2) / 2)), D.narrow || (!this.moved && !g2 && (l2 = S2 ? Math.max(p2, Math.min(this.pos.y, n2 - m2 - x2)) : p2 + Math.max(0, (n2 - p2 - m2 - x2) / 2)), this.o.tall && l2 + x2 > n2 - 10 && (l2 = Math.max(p2, n2 - 10 - x2)), c2 + s2 > t2 - 8 && (c2 = Math.max(8, t2 - 8 - s2)), this.pos = { x: c2, y: l2 }), a2.lay.h = x2, a2.mh = x2, a2.arrange(c2, l2, s2, x2), this.apply();
+    D.short && !this.moved && (l2 = Math.max(l2, i2.t / r2 + (n2 - (i2.t + i2.b) / r2 - x2) / 2)), D.narrow || (!this.moved && !g2 && (l2 = S2 ? Math.max(p2, Math.min(this.pos.y, n2 - m2 - x2)) : p2 + Math.max(0, (n2 - p2 - m2 - x2) / 2)), this.o.tall && l2 + x2 > n2 - 10 && (l2 = Math.max(p2, n2 - 10 - x2)), c2 + s2 > t2 - 8 && (c2 = Math.max(8, t2 - 8 - s2)));
+    D.touch && this.shell && (l2 = Math.max(l2, Math.ceil(Vt(this.shell, Ht(this.shell, s2, D.narrow || D.short))) + 2 + i2.t / r2));
+    D.narrow || (this.pos = { x: c2, y: l2 }), a2.lay.h = x2, a2.mh = x2, a2.arrange(c2, l2, s2, x2), this.apply();
   }
   homeX(e3, t2) {
     let n2 = (e3 - t2) / 2;
@@ -1775,9 +1778,13 @@ var Ya = class {
     e3.c.setScale(n2).setAlpha(this.f), e3.c.setPosition(Math.round((e3.x + e3.w * (1 - n2) / 2) * t2), Math.round((e3.y + e3.h * (1 - n2) / 2) * t2 - this.lift));
   }
 };
-function Xa(e3, t2, n2, r2) {
+function Xa(e3, t2, n2, r2, rowH = t2) {
   let i2 = Zt(e3, t2), a2 = Math.max(D.dev === `phone` ? 0 : -n2 / 2, (e3.panel.x1 - e3.closeX) * i2 - n2 / 2), o2 = Math.max(6, Math.round(a2));
-  return r2 && (r2.lay.dx = o2 - a2, r2.lay.dy = (e3.cut.close.cy - (e3.panel.y0 + e3.panel.paper) / 2) * i2), o2;
+  if (r2) {
+    let dy = (e3.cut.close.cy - (e3.panel.y0 + e3.panel.paper) / 2) * i2, room = Math.max(0, (rowH - n2) / 2);
+    r2.lay.dx = o2 - a2, r2.lay.dy = D.touch ? Math.max(-room, Math.min(room, dy)) : dy;
+  }
+  return o2;
 }
 var Za = (e3, t2, n2) => Math.max(0, Math.ceil((e3.cut.close.cy - (e3.panel.y0 + e3.panel.paper) / 2) * Zt(e3, t2) + (n2 - t2) / 2 + 2)), Qa = class extends R {
   im = null;
@@ -1848,6 +1855,9 @@ var to = class {
   titleStop = null;
   shell;
   headH = 38;
+  headerH(closeSize = 0) {
+    return D.touch ? touchUnits(this.root, 44, Ve(), Math.max(this.headH, closeSize)) : this.headH;
+  }
   closeSz = `xs`;
   closeBtn;
   drop = 0;
@@ -1861,6 +1871,7 @@ var to = class {
     this.scene = e3, this.o = t2;
     let n2 = this.root = new Ya(e3, t2), r2 = D.narrow, i2 = !!t2.bleed, a2 = Pt(t2.id, j.npc?.kind), o2 = D.narrow || D.short;
     this.shell = a2 ? Jt[a2] : void 0, this.headH = this.shell ? Ht(this.shell, n2.frameW(), o2) : !a2 && r2 && !D.short ? Bt.h : Wt(a2, o2), n2.shell = this.shell, n2.onFail = (e4) => this.crash(e4);
+    D.touch && !this.shell && (this.headH = touchUnits(n2, 44, Ve(), this.headH));
     let s2 = jt(e3), [c2, l2] = this.shell ? [Be, `win-face`] : [Ut, `win-hub`];
     this.frame = n2.top = new Qn(n2, { dir: `col`, align: `stretch` }, l2, t2.cloud === false ? { ...c2, cloud: 0 } : c2, a2), s2.give(this.frame.c, s2.main), At.set(this.frame.c, (e4) => {
       n2.lift = e4, n2.apply();
@@ -1882,11 +1893,13 @@ var to = class {
       let [t3, r3, a3] = u2(this.shell);
       n2.innerR = (this.shell.innerR ?? 0) * Zt(this.shell, this.headH);
       let [o3, s3] = Rt(this.shell, this.headH), c3 = this.foot?.lay.pad, l3 = D.narrow ? 8 : 12;
-      c3 && (c3[1] = Math.max(l3, s3 - r3), c3[3] = Math.max(l3, o3 - t3)), h2.lay.h = this.headH, this.closeSz = D.narrow || D.short ? `sm` : qt(this.shell, this.headH), this.closeBtn?.set({ size: this.closeSz });
+      c3 && (c3[1] = Math.max(l3, s3 - r3), c3[3] = Math.max(l3, o3 - t3)), this.closeSz = D.narrow || D.short ? `sm` : qt(this.shell, this.headH), this.closeBtn?.set({ size: this.closeSz });
       let d3 = D.narrow || D.short ? Tt(n2) : pn(n2, this.closeSz);
       this.closeBtn && (D.narrow || D.short) && (this.closeBtn.lay.w = this.closeBtn.lay.h = d3);
-      let f3 = Xa(this.shell, this.headH, d3, this.closeBtn);
-      this.drop = i2 ? 0 : Za(this.shell, this.headH, d3), m2.lay.pad = [0, r3, a3, t3], n2.insetX = t3 + r3, this.body.pinPad = this.drop;
+      h2.lay.h = this.headerH(d3);
+      D.touch && this.titleL && (this.titleL.lay.dy = (this.headH - h2.lay.h) / 2);
+      let f3 = Xa(this.shell, this.headH, d3, this.closeBtn, h2.lay.h);
+      this.drop = i2 || D.touch ? 0 : Za(this.shell, this.headH, d3), m2.lay.pad = [0, r3, a3, t3], n2.insetX = t3 + r3, this.body.pinPad = this.drop;
       let p3 = this.pad();
       this.body.content.lay.pad = [Math.max(this.padTop, this.drop), p3[1], p3[2], p3[3]], h2.lay.pad = [0, f3, 0, 12], h2.kids[0].lay.w = Math.max(0, f3 + d3 - 12), this.fitTitle();
     };
@@ -1902,10 +1915,11 @@ var to = class {
   titleBar(e3, t2) {
     let n2 = this.root, r2 = this.scene, i2 = Pt(e3.id, j.npc?.kind), a2 = this.headH, o2 = this.shell, s2 = !o2 && !i2 && D.narrow && !D.short, c2 = o2 ? D.narrow || D.short ? `sm` : qt(o2, a2) : s2 ? `sm` : `xs`, l2 = o2 ? D.narrow || D.short ? Tt(n2) : pn(n2, c2, false) : 0;
     this.closeSz = c2;
-    let u2 = o2 ? Xa(o2, a2, l2) : 6, d2 = this.frame.add(new F(n2, { dir: `row`, align: `center`, gap: 8, h: a2, pad: [0, u2, 0, 8] }, i2 ? `win-title` : s2 ? `win-hub-title-p` : `win-hub-title`, i2 ? null : s2 ? { ...Lt, h: a2 } : Lt));
+    let u2 = o2 ? Xa(o2, a2, l2) : 6, d2 = this.frame.add(new F(n2, { dir: `row`, align: `center`, gap: 8, h: this.headerH(l2), pad: [0, u2, 0, 8] }, i2 ? `win-title` : s2 ? `win-hub-title-p` : `win-hub-title`, i2 ? null : s2 ? { ...Lt, h: a2 } : Lt));
     i2 && d2.add(new R(n2, { w: o2 ? Math.max(0, u2 + l2 - 12) : 30 })), e3.icon && !i2 && d2.add(s2 ? Gt(n2, e3.icon, Bt.icon, Bt.medal, a2) : Gt(n2, e3.icon, dt(20))), this.titleL = d2.add(new I(n2, { grow: 1, shrink: 1 }, o2 ? { px: n2.fs(D.narrow || D.short ? `xl` : `x2`), weight: 800, color: `#ffffff`, halo: N.navy950, stroke: 3, shadowY: 1, align: `center` } : s2 ? { ...mn(n2), px: Bt.px * Ge() * n2.tz / (re() * ae()) } : mn(n2), e3.title)), this.titleL.setLetterSpacing(0.01 * n2.fs(`lg`)), this.titleFull = e3.title, this.titleRole = D.narrow || D.short ? `xl` : `x2`, this.fitTitle();
+    o2 && D.touch && (this.titleL.lay.dy = (a2 - d2.lay.h) / 2);
     let f2 = o2 ? l2 : Tt(n2);
-    if (this.closeBtn = d2.add(new K(n2, { w: f2, h: f2 }, { variant: `seal`, size: c2, icon: `cross-mark`, round: true, disc: !!o2 }, () => this.close())), o2 && Xa(o2, a2, l2, this.closeBtn), !t2) {
+    if (this.closeBtn = d2.add(new K(n2, { w: f2, h: f2 }, { variant: `seal`, size: c2, icon: `cross-mark`, round: true, disc: !!o2 }, () => this.close())), o2 && Xa(o2, a2, l2, this.closeBtn, d2.lay.h), !t2) {
       d2.c.setInteractive(new J.Geom.Rectangle(0, 0, 1, 1), J.Geom.Rectangle.Contains);
       let e4 = null;
       d2.c.on(J.Input.Events.GAMEOBJECT_POINTER_DOWN, (t4) => {
@@ -1996,7 +2010,7 @@ var to = class {
         n4.shown && !n4.lay.abs && (i2 += n4.mh + (e4.lay.gap ?? 0));
       }
     }
-    return Math.max(80, this.root.maxH - this.headH - r2 - n2 - (this.nav?.mh ?? 0) - t2[0] - t2[2] - i2);
+    return Math.max(80, this.root.maxH - (this.frame.kids[0]?.lay.h ?? this.headerH()) - r2 - n2 - (this.nav?.mh ?? 0) - t2[0] - t2[2] - i2);
   }
   roomBelow(e3) {
     return this.bodyMax() - (this.body.offsetOf(e3) - this.pad()[0]);

@@ -9,7 +9,7 @@ import { o as send, vo as bossesState, a as roomHolder, st as autoNavigateTo, bt
 import { m as monsters, t as maps } from "./data/maps.js";
 import { Tl as quests } from "./data/tinhVuc.js";
 import { t as itemNames } from "./data/vietnameseDisplayNames.js";
-import { initDeveloperHooks } from "./plugins/customHooks.js";
+import { developerToolsEnabled, initDeveloperHooks } from "./plugins/customHooks.js";
 
 export const TKL = {
   session,
@@ -44,11 +44,13 @@ export const TKL = {
     quests,
     itemNames,
   },
-  admin: {
-    openInGame: () => window.dispatchEvent(new Event("tkl-admin-open")),
-    openReactAdmin: () => window.dispatchEvent(new Event("tkl-react-admin-open")),
-    openWebPortal: () => window.open("/admin", "_blank"),
-  },
+  ...(developerToolsEnabled ? {
+    admin: {
+      openInGame: () => window.dispatchEvent(new Event("tkl-admin-open")),
+      openReactAdmin: () => window.dispatchEvent(new Event("tkl-react-admin-open")),
+      openWebPortal: () => window.open("/admin", "_blank"),
+    },
+  } : {}),
 };
 
 window.TKL = TKL;

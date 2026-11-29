@@ -94,6 +94,41 @@ pub struct WorldConfig {
     pub meditate_mp_regen_pct: f64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CommunityConfig {
+    pub zalo_url: String,
+    pub discord_url: String,
+}
+
+impl Default for CommunityConfig {
+    fn default() -> Self {
+        Self {
+            // Preserve the existing Zalo destination for configurations created
+            // before community links became editable. Discord has no distinct
+            // legacy destination, so leave it disabled until an admin sets it.
+            zalo_url: "https://zalo.me/g/lwriby190".to_owned(),
+            discord_url: String::new(),
+        }
+    }
+}
+
+fn valid_community_url(value: &str) -> bool {
+    if value.is_empty() {
+        return true;
+    }
+    if value.len() > 2048 || value.trim() != value {
+        return false;
+    }
+    let Ok(url) = reqwest::Url::parse(value) else {
+        return false;
+    };
+    url.scheme() == "https"
+        && url.host_str().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
+}
+
 impl Default for WorldConfig {
     fn default() -> Self {
         Self {
@@ -116,6 +151,8 @@ pub struct ServerConfig {
     pub starter: StarterConfig,
     pub combat: CombatConfig,
     pub world: WorldConfig,
+    #[serde(default)]
+    pub community: CommunityConfig,
 }
 
 impl Default for ServerConfig {
@@ -130,6 +167,7 @@ impl Default for ServerConfig {
             starter: StarterConfig::default(),
             combat: CombatConfig::default(),
             world: WorldConfig::default(),
+            community: CommunityConfig::default(),
         }
     }
 }
@@ -181,6 +219,11 @@ impl ServerConfig {
                 .all(|rate| rate.is_finite() && (0.0..=1000.0).contains(rate)),
             "Invalid server configuration"
         );
+        anyhow::ensure!(
+            valid_community_url(&self.community.zalo_url)
+                && valid_community_url(&self.community.discord_url),
+            "Community links must be blank or valid HTTPS URLs without embedded credentials"
+        );
         Ok(())
     }
 
@@ -209,5 +252,43 @@ impl ServerConfig {
         drop(file);
         std::fs::rename(temporary, path)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_config_defaults_community_links_without_losing_existing_values() {
+        let legacy = serde_json::to_value(ServerConfig::default()).unwrap();
+        let mut legacy = legacy.as_object().unwrap().clone();
+        legacy.remove("community");
+        let loaded: ServerConfig = serde_json::from_value(legacy.into()).unwrap();
+        assert_eq!(loaded.community.zalo_url, "https://zalo.me/g/lwriby190");
+        assert!(loaded.community.discord_url.is_empty());
+        loaded.validate().unwrap();
+    }
+
+    #[test]
+    fn community_urls_allow_blank_or_https_but_reject_unsafe_values() {
+        for url in [
+            "",
+            "https://discord.gg/example",
+            "https://zalo.me/g/example",
+        ] {
+            assert!(valid_community_url(url), "{url}");
+        }
+        for url in [
+            "javascript:alert(1)",
+            "//discord.gg/example",
+            "http://discord.gg/example",
+            "https://user:password@example.com",
+            "https://example.com ",
+            "https://example.com/\n",
+            &format!("https://example.com/{}", "x".repeat(2048)),
+        ] {
+            assert!(!valid_community_url(url), "{url}");
+        }
     }
 }

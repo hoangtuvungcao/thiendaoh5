@@ -9,6 +9,7 @@ import { a as d, d as f, f as p, i as m, n as h, o as g, r as _, t as v } from "
 import { u as y } from "../core/assets.v2.js";
 import { t as b } from "../engine/phaser.js";
 import { n as x, r as S } from "./font.js";
+import { touchFont, touchRoleFont } from "./touchUiMetrics.js";
 var C = e(b(), 1), w = /* @__PURE__ */ new Map(), T;
 function E(e3, t2, n2, r2, i2, a2) {
   a2 = Math.max(0, Math.min(a2, r2 / 2, i2 / 2));
@@ -98,6 +99,10 @@ function ee(e3, t2, n2, r2) {
   return w.set(i2, x2), x2;
 }
 var O = { face: [`#ffffff`, h.sky100], lip: h.sky300 }, te = { face: [h.gold100, h.gold200], lip: h.gold300 }, ne = { gold: { r: 8, border: [1.25, `#b8863a`], rim: [1.5, `rgba(255,253,228,0.95)`], lipCurve: true, lip: [2.5, [[0, `#eca325`], [1, `#d8830e`]]], fill: [[0, `#fff2c4`], [0.12, `#feeaa8`], [0.28, `#fde38e`], [0.42, `#fdda72`], [0.52, `#fdcf58`], [0.65, `#fdc84a`], [0.8, `#fdc33f`], [1, `#fdbb33`]], drop: [[1.5, 3, `rgba(110,70,20,0.24)`]] }, goldSoft: { r: 8, border: [1.25, `#e2bd78`], rim: [1, `rgba(255,252,232,0.95)`], lipCurve: true, lip: [2, [[0, `#efc46c`], [1, `#dcaa55`]]], fill: [[0, `#fdf6c6`], [0.2, `#ffeca6`], [0.5, `#fee38e`], [0.8, `#fedd81`], [1, `#ffd877`]], drop: [[1.5, 3, `rgba(120,85,30,0.18)`]] }, white: { r: 8, border: [1.25, `#c9cfda`], rim: [1, `#ffffff`], lipCurve: true, lip: [2, [[0, `#d3dae8`], [1, `#bcc2d2`]]], fill: [[0, `#ffffff`], [0.2, `#fcfcfe`], [0.45, `#f4f6f9`], [0.7, `#edf0f6`], [1, `#e4e9f3`]], drop: [[1.5, 3, `rgba(60,75,110,0.18)`]] }, grey: { r: 8, border: [1.25, `#a9adb5`], rim: [1, `rgba(255,255,255,0.7)`], lipCurve: true, lip: [2, [[0, `#b1b7be`], [1, `#a3a9b1`]]], fill: [[0, `#d6d8df`], [0.1, `#cfd1d9`], [0.4, `#c7cad4`], [0.7, `#c1c6ce`], [1, `#babfc9`]], drop: [[1.5, 3, `rgba(60,65,80,0.16)`]] }, red: { r: 8, border: [1.25, `#b23a2e`], rim: [1.5, `rgba(255,214,204,0.9)`], lipCurve: true, lip: [2.5, [[0, `#c4402f`], [1, `#a93226`]]], fill: [[0, `#ff9f8c`], [0.4, `#f87462`], [1, `#e44b3c`]], drop: [[1.5, 3, `rgba(120,30,20,0.22)`]] }, green: { r: 8, border: [1.25, `#6aa651`], rim: [1.5, `rgba(236,255,214,0.95)`], lipCurve: true, lip: [2.5, [[0, `#6ec445`], [1, `#5aa83c`]]], fill: [[0, `#c8fa96`], [0.08, `#b2ee76`], [0.3, `#a4e96c`], [0.5, `#97e262`], [0.75, `#87d852`], [1, `#7cd14b`]], drop: [[1.5, 3, `rgba(40,100,30,0.2)`]] } }, re = (e3, t2, n2, r2) => ({ ...e3, r: n2 ? g.pill : Math.round(t2 * 0.3), ...e3.lip && { lip: [Math.max(2, t2 * (r2 ? 0.075 : 0.055)), e3.lip[1]] }, ...!n2 && { tall: Math.round(t2) } }), k = (e3, t2 = O) => ({ r: e3, fill: [[0, t2.face[0]], [1, t2.face[1]]], lip: [2.5, t2.lip], drop: [[2, 0, p(0.16)], [2, 3, p(0.14)]] }), ie = { card: { r: g.md, fill: `#ffffff`, drop: [[1, 0, p(0.1)], [2, 8, p(0.08)]] }, hud: { r: g.lg, fill: [[0, `#fbfdfe`], [1, `#f5f9fe`]], drop: [[2, 0, p(0.22)], [4, 10, p(0.16)]] }, paperGold: (e3) => ({ r: e3, fill: `#ffffff`, drop: [[2, 0, p(0.22)], [4, 10, p(0.16)]] }), track: (e3) => ({ r: g.pill, h: e3, border: [2, h.navy900], fill: [[0, h.navy900], [1, `#2f3d62`]], drop: [[2, 0, p(0.25)]] }), trackLight: (e3) => ({ r: g.pill, h: e3, fill: [[0, `#e0dee4`], [1, `#f2f0f2`]], inset: [[1, `rgba(60,40,70,0.18)`]] }), fill: (e3, t2) => ({ r: g.pill, h: t2, fill: v[e3].map((e4, t3) => [t3 === 0 ? 0 : t3 === 1 ? 0.55 : 1, e4]), gloss: [0.45, `rgba(255,255,255,0.45)`, `rgba(255,255,255,0.12)`] }), tabOn: { r: g.md, fill: [[0, h.gold100], [1, h.gold200]], inset: [[1, d]], drop: [[2, 0, p(0.2)]] }, tabOff: { r: g.md, fill: [[0, `#ffffff`], [1, h.sky200]], inset: [[2, h.sky400]], drop: [[2, 0, p(0.2)]] }, gem: k(g.pill, O), gemOn: k(g.pill, te), actTile: { r: g.md, fill: [[0, `#ffffff`], [1, h.sky200]], drop: [[3, 0, `rgba(111,136,184,0.5)`]] }, badge: { r: g.pill, border: [2, `#ffffff`], fill: h.rose500 }, shade: { r: g.md, fill: `rgba(16,24,48,0.62)` } }, ae = (e3 = false) => y * o() * (e3 && a.narrow ? c : 1), oe = (e3) => (a.narrow ? m.narrow : a.dev === `tablet` ? m.tablet : m.wide)[e3] * s() * y, se = (e3) => a.dev === `tablet` ? e3 / o(1) : e3, A = () => s() * y, ce = () => !a.touch && !a.narrow && !a.short, le = 0.85, ue = () => ce() ? o(1) : 1, de = 13, fe = (e3) => Math.max(le, Math.min(1, de / e3)), pe = (e3 = 1 / 0) => ce() ? fe(e3) * o(1) : 1, me = (e3 = 1 / 0) => ce() ? fe(e3) : 1, j = () => y, M = /* @__PURE__ */ new Map();
+function mobileRoleFont(role) {
+  let font = oe(role);
+  return a.touch && a.narrow ? touchRoleFont(role, y, font) : font;
+}
 function he(e3, t2) {
   t2 ? M.set(e3, t2) : M.delete(e3);
 }
@@ -339,7 +344,7 @@ var z = 0, je = () => {
       d2.every((e5, n3) => !e5.lay.basis0 || t3 * (e5.lay.grow ?? 0) / h2 >= g2[n3]) && (g2 = e4);
     }
     let _2 = m2 - g2.reduce((e4, t3, n3) => e4 + t3 + (n3 ? l2 : 0), 0);
-    _2 < 0 && (g2 = Te(g2, d2.map((e4) => (e4.lay.shrink ?? +(e4 instanceof at || e4.lay.grow !== void 0)) * (u2 ? e4.mw : e4.mh)), d2.map((e4) => u2 ? e4.lay.minW ?? 0 : 0), -_2));
+    _2 < 0 && (g2 = Te(g2, d2.map((e4) => (e4.lay.shrink ?? +(e4 instanceof at || e4.lay.grow !== void 0)) * (u2 ? e4.mw : e4.mh)), d2.map((e4) => u2 ? e4.lay.minW ?? 0 : a.touch && a.narrow ? e4.lay.minH ?? 0 : 0), -_2));
     let v2 = u2 ? c2 : a2, y2 = l2, b2 = this.lay.justify ?? `start`;
     h2 === 0 && _2 > 0 && (b2 === `center` ? v2 += _2 / 2 : b2 === `end` ? v2 += _2 : b2 === `between` && d2.length > 1 && (y2 = l2 + _2 / (d2.length - 1))), d2.forEach((e4, t3) => {
       let n3 = g2[t3];
@@ -401,7 +406,7 @@ var z = 0, je = () => {
   syncHit() {
     let e3 = this.c.input?.hitArea;
     if (!e3) return;
-    let t2 = Math.max(1, this.w * this.k), n2 = Math.max(1, this.h * this.k), r2 = this.c.getWorldTransformMatrix(), i2 = Math.max(this.tapMin, a.touch && this.tapFloor ? Math.max(a.narrow ? a.short ? 34 : 40 : 26, this.tapRound) : 0) * j(), o2 = Math.max(t2, i2 / Math.max(0.01, Math.hypot(r2.a, r2.b))), s2 = Math.max(n2, i2 / Math.max(0.01, Math.hypot(r2.c, r2.d))), c2 = this.pressAt ? this.c.y - Math.round(this.restY * this.k) : 0, l2 = this.c.getLocalTransformMatrix(), u2 = l2.a * l2.d - l2.b * l2.c, d2 = u2 ? -l2.c * c2 / u2 : 0, f2 = u2 ? l2.a * c2 / u2 : 0;
+    let t2 = Math.max(1, this.w * this.k), n2 = Math.max(1, this.h * this.k), r2 = this.c.getWorldTransformMatrix(), i2 = Math.max(this.tapMin, a.touch && this.tapFloor ? Math.max(44, this.tapRound) : 0) * j(), o2 = Math.max(t2, i2 / Math.max(0.01, Math.hypot(r2.a, r2.b))), s2 = Math.max(n2, i2 / Math.max(0.01, Math.hypot(r2.c, r2.d))), c2 = this.pressAt ? this.c.y - Math.round(this.restY * this.k) : 0, l2 = this.c.getLocalTransformMatrix(), u2 = l2.a * l2.d - l2.b * l2.c, d2 = u2 ? -l2.c * c2 / u2 : 0, f2 = u2 ? l2.a * c2 / u2 : 0;
     e3.setTo((t2 - o2) / 2 - d2, (n2 - s2) / 2 - f2, o2, s2);
   }
   destroy() {
@@ -421,7 +426,7 @@ var z = 0, je = () => {
 }, Be = (e3) => {
   let t2 = Le(e3);
   return !!t2 && Re(t2) < 80 && t2[2] >= t2[0] && !/,\s*0(\.0*)?\s*\)$/.test(e3);
-}, H = (e3) => Math.max(e3, 9 * j()), Ve = (e3) => e3.px >= H(e3.px) ? e3 : { ...e3, px: H(e3.px) }, U = (e3, t2) => {
+}, H = (e3) => a.touch && a.narrow ? touchFont(12, j(), e3) : Math.max(e3, 9 * j()), Ve = (e3) => e3.px >= H(e3.px) ? e3 : { ...e3, px: H(e3.px) }, U = (e3, t2) => {
   let n2 = e3.halo ? Math.max(1, (e3.stroke ?? 3.5) * t2) : 0, r2 = e3.halo ? (e3.shadowY ?? 2) * t2 : 0, i2 = !!e3.halo && ze(e3.color) && Be(e3.halo), a2 = i2 ? Math.max(n2, 3.5 * t2, 0.16 * e3.px) : n2, o2 = i2 ? 0.3 * e3.px : 0, s2 = Math.ceil(o2);
   return { sw: a2, ex: a2 - n2, sy: r2, blur: o2, glow: s2, pad: Math.ceil(n2 / 2 + r2 + t2) + s2 };
 };
@@ -869,4 +874,4 @@ function ut(e3, t2, n2, r2, i2, a2, o2, s2, c2, u2, d2) {
     e4.shadowColor = `rgba(20,32,64,0.45)`, e4.shadowBlur = u2 * 1.6, e4.shadowOffsetY = u2 * 0.6, e4.drawImage(y2, 0, 0), e4.shadowColor = `transparent`, e4.drawImage(h2, p2, p2);
   }), f2;
 }
-export { pe as A, re as B, Se as C, le as D, he as E, A as F, k as H, ne as I, ie as L, j as M, se as N, ae as O, oe as P, O as R, L as S, F as T, ee as V, Oe as _, ot as a, we as b, $ as c, qe as d, J as f, Ze as g, je as h, He as i, me as j, ue as k, U as l, Y as m, at as n, H as o, Ne as p, V as r, W as s, Ge as t, Pe as u, De as v, ve as w, Ce as x, Ee as y, te as z };
+export { pe as A, re as B, Se as C, le as D, he as E, A as F, k as H, ne as I, ie as L, j as M, se as N, ae as O, mobileRoleFont as P, O as R, L as S, F as T, ee as V, Oe as _, ot as a, we as b, $ as c, qe as d, J as f, Ze as g, je as h, He as i, me as j, ue as k, U as l, Y as m, at as n, H as o, Ne as p, V as r, W as s, Ge as t, Pe as u, De as v, ve as w, Ce as x, Ee as y, te as z };

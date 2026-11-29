@@ -57,7 +57,10 @@ fn activity_spec(kind: &str, data: &Value, ch: &Value) -> Result<Value> {
         if d.get("reward").is_none() && d["guild"] == true {
             d["reward"] = json!([{"id":"cuongHoaThach","qty":5},{"id":"taiTaoTinh","qty":5}]);
         }
-        ensure!(d["reward"].is_array(), "Dữ liệu thưởng bí cảnh không hợp lệ.");
+        ensure!(
+            d["reward"].is_array(),
+            "Dữ liệu thưởng bí cảnh không hợp lệ."
+        );
         return Ok(d);
     }
     let (id, map, min, minutes, boss, token) = match kind {
@@ -141,7 +144,187 @@ fn party_accounts(db: &PersistentDb, who: u64) -> Vec<u64> {
     }
     ids
 }
+
+fn guild_boss_run(db: &PersistentDb, guild: &Value) -> Option<Value> {
+    if guild["bossRun"]["kind"] == "gboss" {
+        return Some(guild["bossRun"].clone());
+    }
+    // Adopt an encounter saved by the older party admission path. The guild
+    // record becomes canonical on the next join/checkpoint, without resetting
+    // its boss, clock or daily entitlement.
+    db.characters
+        .values()
+        .filter_map(|ch| {
+            let run = &ch["svActivity"];
+            (run["kind"] == "gboss" && run["guild"] == guild["id"]).then_some(run)
+        })
+        .max_by_key(|run| run["started"].as_i64().unwrap_or(0))
+        .cloned()
+}
+
+pub(super) fn guild_boss_status(db: &PersistentDb, guild: &Value, now: i64) -> Value {
+    let run = guild_boss_run(db, guild);
+    let live = run
+        .as_ref()
+        .is_some_and(|run| run["settled"] != true && run["ends"].as_i64().unwrap_or(0) > now);
+    let today = guild["bossDay"] == day(now)
+        || run
+            .as_ref()
+            .and_then(|run| run["started"].as_i64())
+            .is_some_and(|started| day(started) == day(now));
+    json!({"live":live,"today":today})
+}
+
+fn guild_boss_member(db: &PersistentDb, guild: &str, who: u64) -> bool {
+    db.characters
+        .get(&who)
+        .is_some_and(|ch| ch["guild"] == guild)
+        && db.guilds.iter().any(|g| {
+            g["id"] == guild
+                && g["members"]
+                    .as_array()
+                    .is_some_and(|members| members.iter().any(|m| m["aid"].as_u64() == Some(who)))
+        })
+}
+
+fn close_empty_guild_boss(db: &mut PersistentDb, run: &Value, now: i64) {
+    if run["kind"] != "gboss"
+        || db
+            .characters
+            .values()
+            .any(|ch| ch["svActivity"]["id"] == run["id"] && ch["svActivity"]["settled"] != true)
+    {
+        return;
+    }
+    if let Some(guild) = db.guilds.iter_mut().find(|g| g["id"] == run["guild"]) {
+        if guild["bossRun"]["id"] == run["id"] && guild["bossRun"]["settled"] != true {
+            guild["bossRun"]["settled"] = json!(true);
+            guild["bossRun"]["finished"] = json!(now);
+            guild["bossRun"]["result"] = json!("quit");
+        }
+    }
+}
+
+fn begin_guild_boss(
+    state: &AppState,
+    db: &mut PersistentDb,
+    who: u64,
+    now: i64,
+) -> Result<Vec<u64>> {
+    let actor = db
+        .characters
+        .get(&who)
+        .cloned()
+        .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
+    let guild = actor["guild"]
+        .as_str()
+        .filter(|guild| !guild.is_empty())
+        .ok_or_else(|| anyhow!("Cần gia nhập tông môn."))?;
+    let gi = db
+        .guilds
+        .iter()
+        .position(|g| g["id"] == guild)
+        .ok_or_else(|| anyhow!("Tông môn không còn tồn tại."))?;
+    ensure!(
+        guild_boss_member(db, guild, who),
+        "Không còn là thành viên tông môn."
+    );
+    let existing = guild_boss_run(db, &db.guilds[gi]);
+    let live = existing
+        .as_ref()
+        .filter(|run| run["settled"] != true && run["ends"].as_i64().unwrap_or(0) > now);
+    if let Some(run) = live {
+        if current(&actor, now) && actor["svActivity"]["id"] == run["id"] {
+            return Ok(vec![who]);
+        }
+        ensure!(!current(&actor, now), "Đang ở một hoạt động khác.");
+        ensure!(
+            actor["instance"].as_str().is_none_or(str::is_empty),
+            "Hãy rời hoạt động hiện tại trước khi vào Yêu Vương tông môn."
+        );
+        ensure!(
+            level(&actor) >= run["spec"]["minLevel"].as_i64().unwrap_or(9)
+                && actor["hp"].as_i64().unwrap_or(0) > 0,
+            "Chưa đủ cấp hoặc đã tử trận."
+        );
+        let aid = run["vault"].as_str().unwrap_or("tongMonThu");
+        ensure!(
+            runs(&actor, aid, now) == 0,
+            "Đã sử dụng lượt Yêu Vương tông môn hôm nay."
+        );
+        let mut shared = run.clone();
+        let roster = shared["members"]
+            .as_array_mut()
+            .ok_or_else(|| anyhow!("Danh sách hoạt động không hợp lệ."))?;
+        ensure!(
+            !roster.contains(&json!(who))
+                && roster.len() < run["spec"]["maxPlayers"].as_u64().unwrap_or(20) as usize,
+            "Đã tham gia hoặc Yêu Vương tông môn đã đủ người."
+        );
+        roster.push(json!(who));
+        let roster = shared["members"].clone();
+        for ch in db.characters.values_mut().filter(|ch| {
+            ch["svActivity"]["id"] == shared["id"] && ch["svActivity"]["settled"] != true
+        }) {
+            ch["svActivity"]["members"] = roster.clone();
+        }
+        let ch = db.characters.get_mut(&who).unwrap();
+        shared["back"] = json!({"map":ch["map"],"x":ch["x"],"y":ch["y"]});
+        ch["svActivity"] = shared.clone();
+        ch["map"] = shared["map"].clone();
+        ch["instance"] = shared["id"].clone();
+        ch["line"] = json!(1);
+        let map = ch["map"].as_str().unwrap_or("");
+        let spawn = state
+            .maps
+            .get(map)
+            .ok_or_else(|| anyhow!("Bản đồ không tồn tại."))?;
+        ch["x"] = spawn["spawn"][0].clone();
+        ch["y"] = spawn["spawn"][1].clone();
+        use_run(ch, aid, now);
+        shared.as_object_mut().unwrap().remove("back");
+        db.guilds[gi]["bossRun"] = shared;
+        return Ok(vec![who]);
+    }
+    ensure!(
+        guild_boss_status(db, &db.guilds[gi], now)["today"] != true,
+        "Hôm nay tông môn đã mở Yêu Vương."
+    );
+    ensure!(
+        db.guilds[gi]["members"]
+            .as_array()
+            .is_some_and(
+                |members| members.iter().any(|m| m["aid"].as_u64() == Some(who)
+                    && m["rank"]
+                        .as_i64()
+                        .is_some_and(|rank| (0..=2).contains(&rank)))
+            ),
+        "Trưởng lão trở lên mới được mở Yêu Vương tông môn."
+    );
+    // Reuse catalog entry, party proximity, level and entry-budget validation.
+    let group = begin_party(state, db, who, "gboss", &json!({}), now)?;
+    let mut run = db.characters[&who]["svActivity"].clone();
+    run.as_object_mut().unwrap().remove("back");
+    db.guilds[gi]["bossRun"] = run;
+    db.guilds[gi]["bossDay"] = json!(day(now));
+    Ok(group)
+}
+
 fn begin(
+    state: &AppState,
+    db: &mut PersistentDb,
+    who: u64,
+    kind: &str,
+    data: &Value,
+    now: i64,
+) -> Result<Vec<u64>> {
+    if kind == "gboss" {
+        return begin_guild_boss(state, db, who, now);
+    }
+    begin_party(state, db, who, kind, data, now)
+}
+
+fn begin_party(
     state: &AppState,
     db: &mut PersistentDb,
     who: u64,
@@ -215,6 +398,12 @@ fn begin(
                         .any(|m| m["aid"].as_u64() == Some(*member))),
                 "Yêu Vương tông môn chỉ nhận đồng môn trong danh sách tông."
             );
+            ensure!(
+                db.characters[member]["instance"]
+                    .as_str()
+                    .is_none_or(str::is_empty),
+                "Có thành viên đang ở một hoạt động khác."
+            );
         }
     }
     if kind == "tongVan" {
@@ -285,6 +474,45 @@ fn begin(
     }
     Ok(group)
 }
+fn guild_boss_reward(
+    state: &AppState,
+    ch: &mut Value,
+    run: &Value,
+    gifts: &Value,
+    now: i64,
+) -> Result<bool> {
+    let mut candidate = ch.clone();
+    match reward(state, &mut candidate, gifts) {
+        Ok(()) => {
+            *ch = candidate;
+            Ok(false)
+        }
+        Err(error) if error.to_string() == "Túi đồ đã đầy." => {
+            // A resolved shared boss cannot wait for everyone to free slots.
+            // Keep the entire item receipt together, without retaining any
+            // partial stack or currency writes from the failed bag attempt.
+            let mut currency = gifts.clone();
+            currency["items"] = json!([]);
+            reward(state, ch, &currency)?;
+            if ch["mail"].is_null() {
+                ch["mail"] = json!([]);
+            }
+            let receipt = format!("guildBoss:{}:clear", run["id"].as_str().unwrap_or(""));
+            let mails = ch["mail"]
+                .as_array_mut()
+                .ok_or_else(|| anyhow!("Hộp thư không hợp lệ."))?;
+            if !mails.iter().any(|mail| mail["id"] == receipt) {
+                mails.push(json!({"id":receipt,"from":"Tông môn","subject":"Yêu Vương tông môn — thưởng trận",
+                    "body":"Túi đồ đầy, chiến lợi phẩm được giữ trong thư.","at":now,
+                    "expires":now.saturating_add(30*86_400_000),"items":gifts["items"],
+                    "claimed":false,"read":false}));
+            }
+            Ok(true)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 fn finish(state: &AppState, ch: &mut Value, win: bool, reason: &str, now: i64) -> Result<Value> {
     let run = ch["svActivity"].clone();
     ensure!(
@@ -293,12 +521,17 @@ fn finish(state: &AppState, ch: &mut Value, win: bool, reason: &str, now: i64) -
     );
     let kind = run["kind"].as_str().unwrap_or("vault");
     let mut gifts = json!({"items":[]});
+    let mut mailed = false;
     if win && crate::systems::hoang_lang_secret::floor_reward_due(&run) {
         gifts["items"] = run["spec"]["reward"].clone();
         if kind != "hoangLang" {
             gifts["linhThach"] = json!((hourly_linh_thach(level(ch)) * 0.1).round() as i64);
         }
-        reward(state, ch, &gifts)?;
+        if kind == "gboss" {
+            mailed = guild_boss_reward(state, ch, &run, &gifts, now)?;
+        } else {
+            reward(state, ch, &gifts)?;
+        }
         object(&mut ch["svActivityDone"]);
         ch["svActivityDone"][run["vault"].as_str().unwrap_or(kind)] = json!(true);
         crate::ws::record_quest_event(state, ch, kind);
@@ -317,13 +550,43 @@ fn finish(state: &AppState, ch: &mut Value, win: bool, reason: &str, now: i64) -
     ch["svActivity"]["settled"] = json!(true);
     ch["svActivity"]["result"] = json!(reason);
     ch["svActivity"]["finished"] = json!(now);
+    if kind == "gboss" {
+        ch["svActivity"]["rewardMail"] = json!(mailed);
+    }
     ch["map"] = run["back"]["map"].clone();
     ch["x"] = run["back"]["x"].clone();
     ch["y"] = run["back"]["y"].clone();
     ch["instance"] = json!("");
+    if kind == "gboss" {
+        // Guild bosses share the public vault HUD and result window. Internal
+        // activity names and nested reward objects are not that wire protocol.
+        let steps = run["spec"]["waves"]
+            .as_array()
+            .map_or(1, |waves| waves.len() + 1);
+        return Ok(json!({"act":"vault","vault":run["vault"],"id":run["id"],
+            "won":win,"win":win,"ok":win,"reason":reason,
+            "step":run["stage"].as_u64().unwrap_or(0)+1,"steps":steps,
+            "sec":now.saturating_sub(run["started"].as_i64().unwrap_or(now)).max(0)/1000,
+            "dmg":run["damageFraction"].as_f64().unwrap_or(0.0),
+            "items":gifts["items"],"linhThach":gifts["linhThach"],
+            "reward":gifts,"left":0,"mail":mailed}));
+    }
     Ok(
         json!({"act":kind,"id":run["vault"],"win":win,"ok":win,"reason":reason,"reward":gifts,"ms":now-run["started"].as_i64().unwrap_or(now),"score":run["score"]}),
     )
+}
+
+fn encounter_packet(run: &Value, left: usize) -> Value {
+    let step = run["stage"].as_u64().unwrap_or(0) + 1;
+    let steps = run["spec"]["waves"]
+        .as_array()
+        .map_or(1, |waves| waves.len() + 1);
+    json!({"id":run["id"],"vault":run["vault"],
+        "phase":if step as usize >= steps {"boss"} else {"wave"},
+        "step":step,"steps":steps,"left":left,
+        "startsAt":run["started"],"endsAt":run["ends"],
+        "members":run["members"].as_array().map_or(0,Vec::len),
+        "level":run["spec"]["minLevel"],"open":true})
 }
 
 /// Finalized once per authoritative shared encounter, in the same transaction
@@ -477,27 +740,6 @@ pub(super) async fn handle(
     data: &Value,
 ) -> bool {
     let now = chrono::Utc::now().timestamp_millis();
-    if cmd == "thiDauJoin" {
-        let output=state.mutate_persisted(|db|{
-            let mut ch=db.characters.get(&who).cloned().ok_or_else(||anyhow!("Không tìm thấy nhân vật."))?;
-            ensure!(level(&ch)>=18,"Giải đấu mở từ cấp 18.");let old=ch["svTournament"].clone();
-            ensure!(old["status"]!="live","Đang trong một vòng đấu.");ensure!(old["status"]!="done"||old["day"]!=day(now),"Đã hoàn thành giải đấu hôm nay.");
-            let mut run=if old["day"]==day(now)&&old["status"]=="ready"{old}else{json!({"status":"ready","day":day(now),"phase":"qual","wins":0,"losses":0,"bestOf":3,"round":1,"fought":0,"pts":0})};
-            let sects=["thaiHu","tinhLien","viemHoang","uMinh","vanCo","miAnh","thienCo","tuLa","bangTam","biNgan","batCuc","nguThi"];
-            let own=ch["sect"].as_str().unwrap_or("thaiHu");let enemy=sects.iter().copied().find(|s|*s!=own&&state.mechanics_raw["sects"][s].is_object()).unwrap_or("thaiHu");
-            ch["name"]=json!(format!("Đối thủ {}",run["round"].as_i64().unwrap_or(1)));ch["sect"]=json!(enemy);ch["realm"]=db.characters[&who]["realm"].clone();ch["layer"]=db.characters[&who]["layer"].clone();ch["skills"]=json!({state.find_basic_skill_for_sect(enemy):1});ch["equippedSkills"]=json!([state.find_basic_skill_for_sect(enemy)]);state.recalculate_character_stats(&mut ch);
-            run["status"]=json!("live");run["opponent"]=ch["name"].clone();db.characters.get_mut(&who).unwrap()["svTournament"]=run;
-            crate::systems::arena::start_tournament(state,db,who,&ch,now)
-        }).await;
-        match output {
-            Ok(out) => {
-                send_room_msg(tx, "me", out["me"].clone());
-                send_room_msg(tx, "travel", out["travel"].clone());
-            }
-            Err(e) => reject_action(tx, &e.to_string()),
-        }
-        return true;
-    }
     if matches!(
         cmd,
         "vaultEnter"
@@ -519,7 +761,18 @@ pub(super) async fn handle(
             .await;
         match result {
             Ok(ids) => {
-                super::world::publish(state, &ids).await;
+                let viewers = if kind == "gboss" {
+                    let db = state.db.read().await;
+                    db.guilds
+                        .iter()
+                        .find(|g| g["id"] == db.characters[&who]["guild"])
+                        .and_then(|g| g["members"].as_array())
+                        .map(|members| members.iter().filter_map(|m| m["aid"].as_u64()).collect())
+                        .unwrap_or_else(|| ids.clone())
+                } else {
+                    ids.clone()
+                };
+                super::world::publish(state, &viewers).await;
                 let db = state.db.read().await;
                 let snapshots = ids
                     .iter()
@@ -547,7 +800,6 @@ pub(super) async fn handle(
         cmd,
         "vaultLeave"
             | "hoangLangLeave"
-            | "thiDauLeave"
             | "tinhVucLeave"
             | "tongVanLeave"
             | "activityLeave"
@@ -559,14 +811,37 @@ pub(super) async fn handle(
                     .get_mut(&who)
                     .ok_or_else(|| anyhow!("Không tìm thấy nhân vật."))?;
                 let result = finish(state, ch, false, "quit", now)?;
-                Ok((ch.clone(), result))
+                let snapshot = ch.clone();
+                close_empty_guild_boss(db, &snapshot["svActivity"], now);
+                Ok((snapshot, result))
             })
             .await;
         match result {
             Ok((c, result)) => {
                 send_room_msg(tx, "me", c.clone());
-                send_room_msg(tx, "activityResult", result);
+                send_room_msg(tx, "activityResult", result.clone());
+                if c["svActivity"]["kind"] == "gboss" {
+                    send_room_msg(tx, "actResult", result.clone());
+                    send_room_msg(tx, "result", result);
+                }
                 send_room_msg(tx, "travel", json!({"map":c["map"],"instance":"","line":1}));
+                if c["svActivity"]["kind"] == "gboss" {
+                    let db = state.db.read().await;
+                    let viewers = db
+                        .guilds
+                        .iter()
+                        .find(|g| g["id"] == c["svActivity"]["guild"])
+                        .and_then(|g| g["members"].as_array())
+                        .map(|members| {
+                            members
+                                .iter()
+                                .filter_map(|m| m["aid"].as_u64())
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default();
+                    drop(db);
+                    super::world::publish(state, &viewers).await;
+                }
             }
             Err(e) => reject_action(tx, &e.to_string()),
         }
@@ -681,16 +956,6 @@ pub(super) async fn handle(
                 json!({"open":open,"phase":if open{"live"}else{"idle"},"startsAt":starts,"endsAt":ends,"floor":1,"level":level(ch),"leftMs":(3600000-runs(ch,"hoangLang",now)*600000).max(0),"ms":runs(ch,"hoangLang",now)*600000}),
             );
         }
-        "thiDauInfo" => {
-            let (open, starts, ends) = window(now, &[(0, 1130)]);
-            let mut board:Vec<_>=db.characters.values().filter(|c|c["svTournament"]["day"]==day(now)||c["record"]["thiDau"].is_object()).map(|c|json!({"name":c["name"],"sect":c["sect"],"realm":c["realm"],"win":c["svTournament"]["wins"].as_i64().unwrap_or(0),"lose":c["svTournament"]["losses"].as_i64().unwrap_or(0),"pts":c["record"]["thiDau"]["sum"].as_i64().unwrap_or(0)})).collect();
-            board.sort_by_key(|r| std::cmp::Reverse(r["pts"].as_i64().unwrap_or(0)));
-            send_room_msg(
-                tx,
-                "thiDau",
-                json!({"open":open,"phase":if open{"live"}else{"idle"},"stage":ch["svTournament"]["phase"].as_str().unwrap_or("qual"),"startsAt":starts,"endsAt":ends,"board":board,"me":{"win":ch["svTournament"]["wins"].as_i64().unwrap_or(0),"lose":ch["svTournament"]["losses"].as_i64().unwrap_or(0),"pts":ch["record"]["thiDau"]["sum"].as_i64().unwrap_or(0),"fought":ch["svTournament"]["fought"].as_i64().unwrap_or(0),"bye":0,"rank":0},"room":{"n":board.len()}}),
-            );
-        }
         "tinhVucInfo" | "tinhVucHall" => {
             let (open, starts, ends) = window(now, &[(0, 960)]);
             send_room_msg(
@@ -793,7 +1058,7 @@ pub(crate) async fn tick_activities(
         return;
     };
     let db = state.db.read().await;
-    let Some(run) = db
+    let Some(mut run) = db
         .characters
         .values()
         .find(|c| c["svActivity"]["id"] == instance && c["svActivity"]["settled"] != true)
@@ -801,6 +1066,17 @@ pub(crate) async fn tick_activities(
     else {
         return;
     };
+    if run["kind"] == "gboss" {
+        if let Some(shared) = db
+            .guilds
+            .iter()
+            .find(|g| g["id"] == run["guild"])
+            .and_then(|g| guild_boss_run(&db, g))
+            .filter(|shared| shared["id"] == run["id"])
+        {
+            run = shared;
+        }
+    }
     if crate::systems::hoang_lang_secret::holds_main_activity(&run) {
         return;
     }
@@ -816,6 +1092,7 @@ pub(crate) async fn tick_activities(
     let legacy_vault = run["kind"] == "vault" && run["nativeVault"] != true;
     let expired = legacy_convoy || legacy_vault || now >= run["ends"].as_i64().unwrap_or(0);
     let alive = room.players.values().any(|p| p.hp > 0 && p.dead_at == 0);
+    let defeated_party = !alive && !room.players.is_empty();
     let initialized = room
         .zones
         .get("activity:stage")
@@ -850,6 +1127,14 @@ pub(crate) async fn tick_activities(
                         mon.respawn_at = now + 86400000;
                     }
                 }
+                if let Ok(damage) =
+                    serde_json::from_value::<HashMap<u64, i64>>(run["damage"][&id].clone())
+                {
+                    mon.damage_contributors = damage
+                        .into_iter()
+                        .filter(|(_, damage)| *damage > 0)
+                        .collect();
+                }
                 room.monsters.insert(id, mon);
                 index += 1;
             }
@@ -867,13 +1152,18 @@ pub(crate) async fn tick_activities(
         broadcast_room_packet(&room, &json!({"_op":"patch","monsters":monsters}));
         broadcast_room_packet(
             &room,
-            &json!({"_op":"msg","type":"vault","data":{"id":run["vault"],"wave":stage+1,"total":waves.len()+1,"endsAt":run["ends"],"level":spec["minLevel"],"open":true}}),
+            &json!({"_op":"msg","type":"vault","data":encounter_packet(&run, room.monsters.values().filter(|m|m.hp>0).count())}),
         );
         return;
     }
     let cleared =
         initialized && !room.monsters.is_empty() && room.monsters.values().all(|m| m.hp <= 0);
     let final_stage = stage >= spec["waves"].as_array().map_or(0, Vec::len);
+    // A disconnected guild can resume its existing room before the deadline.
+    // Never write an empty uninitialized room over its durable boss HP.
+    if run["kind"] == "gboss" && !expired && !initialized && !alive {
+        return;
+    }
     let saved = room
         .zones
         .get("activity:stage")
@@ -887,30 +1177,69 @@ pub(crate) async fn tick_activities(
         .iter()
         .map(|(id, m)| (id.clone(), json!(m.hp)))
         .collect();
-    let ids = run["members"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_u64)
-        .collect::<Vec<_>>();
+    let damage: serde_json::Map<_, _> = room
+        .monsters
+        .iter()
+        .map(|(id, m)| (id.clone(), json!(m.damage_contributors)))
+        .collect();
+    let suspended_guild = run["kind"] == "gboss" && !alive && !defeated_party;
+    let won = cleared && final_stage && !expired && (alive || suspended_guild);
+    let finished = expired || (!alive && !suspended_guild) || won;
     let outcome = state
         .mutate_persisted_finalized(
             |db| {
+                // A guildmate can finish admission while this tick waits for
+                // persistence. Read the canonical roster under the save lock.
+                let shared = if run["kind"] == "gboss" {
+                    db.guilds
+                        .iter()
+                        .find(|g| g["id"] == run["guild"])
+                        .and_then(|g| guild_boss_run(db, g))
+                        .filter(|saved| saved["id"] == run["id"])
+                        .unwrap_or_else(|| run.clone())
+                } else {
+                    run.clone()
+                };
+                let ids = shared["members"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_u64)
+                    .collect::<Vec<_>>();
                 let mut results = Vec::new();
                 for id in &ids {
+                    let membership = run["kind"] != "gboss"
+                        || run["guild"]
+                            .as_str()
+                            .is_some_and(|g| guild_boss_member(db, g, *id));
                     let Some(ch) = db.characters.get_mut(id).filter(|c| {
                         c["svActivity"]["id"] == instance && c["svActivity"]["settled"] != true
                     }) else {
                         continue;
                     };
-                    if expired || !alive || (cleared && final_stage) {
+                    if finished || !membership {
+                        if run["kind"] == "gboss" {
+                            let total: i64 = room.monsters.values().map(|m| m.max_hp.max(0)).sum();
+                            let dealt: i64 = room
+                                .monsters
+                                .values()
+                                .map(|m| m.damage_contributors.get(id).copied().unwrap_or(0).max(0))
+                                .sum();
+                            ch["svActivity"]["damageFraction"] = json!(if total > 0 {
+                                (dealt as f64 / total as f64).clamp(0.0, 1.0)
+                            } else {
+                                0.0
+                            });
+                        }
                         let result = finish(
                             state,
                             ch,
-                            cleared && final_stage && !expired,
-                            if expired {
+                            won && membership,
+                            if !membership {
+                                "guild"
+                            } else if expired {
                                 "time"
-                            } else if !alive {
+                            } else if defeated_party {
                                 "dead"
                             } else {
                                 "win"
@@ -921,13 +1250,38 @@ pub(crate) async fn tick_activities(
                     } else if cleared {
                         ch["svActivity"]["stage"] = json!(stage + 1);
                         ch["svActivity"]["hp"] = json!({});
+                        ch["svActivity"]["damage"] = json!({});
                         add(&mut ch["svActivity"], "score", room.monsters.len() as i64);
                     } else {
                         ch["svActivity"]["hp"] = json!(hp);
+                        ch["svActivity"]["damage"] = json!(damage);
                     }
                 }
-                if cleared && final_stage && !expired && alive {
-                    guild_boss_auction(state, db, &run, now)?;
+                if run["kind"] == "gboss" {
+                    let mut checkpoint = shared.clone();
+                    checkpoint.as_object_mut().unwrap().remove("back");
+                    checkpoint["hp"] = if cleared { json!({}) } else { json!(hp) };
+                    checkpoint["damage"] = if cleared { json!({}) } else { json!(damage) };
+                    if finished {
+                        checkpoint["settled"] = json!(true);
+                        checkpoint["finished"] = json!(now);
+                        checkpoint["result"] = json!(if won {
+                            "win"
+                        } else if expired {
+                            "time"
+                        } else {
+                            "dead"
+                        });
+                    } else if cleared {
+                        checkpoint["stage"] = json!(stage + 1);
+                    }
+                    if let Some(guild) = db.guilds.iter_mut().find(|g| g["id"] == run["guild"]) {
+                        guild["bossRun"] = checkpoint;
+                    }
+                    close_empty_guild_boss(db, &run, now);
+                }
+                if won {
+                    guild_boss_auction(state, db, &shared, now)?;
                 }
                 Ok(results)
             },
@@ -942,6 +1296,13 @@ pub(crate) async fn tick_activities(
         .await;
     match outcome {
         Ok(results) => {
+            if run["kind"] == "gboss" && !finished && !cleared {
+                broadcast_room_packet(
+                    &room,
+                    &json!({"_op":"msg","type":"vault",
+                    "data":encounter_packet(&run,room.monsters.values().filter(|m|m.hp>0).count())}),
+                );
+            }
             if cleared {
                 room.zones.remove("activity:stage");
                 room.monsters.clear();
@@ -956,6 +1317,14 @@ pub(crate) async fn tick_activities(
                     send_room_msg(&p.tx, "activityResult", result.clone());
                     send_room_msg(&p.tx, "vaultResult", result.clone());
                     send_room_msg(&p.tx, "result", result.clone());
+                    if ch["svActivity"]["kind"] == "gboss" {
+                        send_room_msg(&p.tx, "actResult", result.clone());
+                    }
+                    if result["mail"] == true {
+                        let list = ch["mail"].as_array().cloned().unwrap_or_default();
+                        let unread = list.iter().filter(|mail| mail["read"] != true).count();
+                        send_room_msg(&p.tx, "mail", json!({"list":list,"unread":unread}));
+                    }
                     if !crate::ws::character_matches_room(&ch, &room) {
                         send_room_msg(
                             &p.tx,
@@ -965,12 +1334,34 @@ pub(crate) async fn tick_activities(
                     }
                 }
             }
+            if run["kind"] == "gboss" && finished {
+                let db = state.db.read().await;
+                let viewers = db
+                    .guilds
+                    .iter()
+                    .find(|g| g["id"] == run["guild"])
+                    .and_then(|g| g["members"].as_array())
+                    .map(|members| {
+                        members
+                            .iter()
+                            .filter_map(|m| m["aid"].as_u64())
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                drop(db);
+                drop(room);
+                super::world::publish(state, &viewers).await;
+            }
         }
         Err(e) => {
             tracing::error!("activity snapshot failed: {e}");
         }
     }
 }
+
+#[cfg(test)]
+#[path = "social_guild_boss_tests.rs"]
+mod guild_boss_tests;
 
 #[cfg(test)]
 mod tests {

@@ -4,6 +4,8 @@ import { x as t } from "../data/artIndex.js";
 import { t as n } from "../core/audioUrl.js";
 import { c as r, l as i, p as a } from "../core/settings.js";
 import { t as o } from "../core/version.v2.js";
+import { createResourceLoadQueue } from "../shared/resourceLoadQueue.js";
+import { hasBundledAmbientAudio } from "../shared/ambientAudio.js";
 var s = { gong: [0, 2, 4, 7, 9], shang: [0, 2, 5, 7, 10], jue: [0, 3, 5, 8, 10], zhi: [0, 2, 5, 7, 9], yu: [0, 3, 5, 7, 10], hira: [0, 2, 3, 7, 8] }, c = (e2) => 240 / e2.bpm, l = [[0, 2, 1, 3, 2, 4, 3, 0], [0, 1, 2, 1, 3, 2, 1, 0], [2, 3, 4, 3, 2, 1, 2, 0], [0, 3, 2, 4, 3, 1, 2, 0]], u = [-2, -1, -1, -1, 0, 1, 1, 1, 2], d = { title: { root: 60, scale: `gong`, bpm: 66, density: 0.36, flute: 0.5, bell: 0.35, drone: true, drum: false, seed: 11 }, vanKhe: { root: 57, scale: `yu`, bpm: 52, density: 0.22, flute: 0.6, bell: 0.55, drone: true, drum: false, seed: 23 }, lacPhong: { root: 62, scale: `gong`, bpm: 84, density: 0.52, flute: 0.35, bell: 0.15, drone: false, drum: false, seed: 37 }, tranMon: { root: 60, scale: `yu`, bpm: 94, density: 0.6, flute: 0.25, bell: 0.15, drone: true, drum: true, seed: 432 }, bichThao: { root: 64, scale: `zhi`, bpm: 74, density: 0.42, flute: 0.5, bell: 0.1, drone: false, drum: false, seed: 41 }, meVu: { root: 62, scale: `jue`, bpm: 58, density: 0.28, flute: 0.7, bell: 0.4, drone: true, drum: false, seed: 53 }, hacThach: { root: 57, scale: `shang`, bpm: 68, density: 0.3, flute: 0.25, bell: 0.3, drone: true, drum: true, seed: 61 }, huyetTrach: { root: 55, scale: `hira`, bpm: 56, density: 0.2, flute: 0.3, bell: 0.45, drone: true, drum: false, seed: 73 }, coMo: { root: 52, scale: `hira`, bpm: 48, density: 0.15, flute: 0.2, bell: 0.6, drone: true, drum: false, seed: 89 }, namCuong: { root: 59, scale: `zhi`, bpm: 64, density: 0.34, flute: 0.65, bell: 0.2, drone: true, drum: true, seed: 111 }, cuuU: { root: 47, scale: `hira`, bpm: 50, density: 0.14, flute: 0.12, bell: 0.6, drone: true, drum: false, seed: 123 }, tuyetLinh: { root: 50, scale: `yu`, bpm: 58, density: 0.22, flute: 0.5, bell: 0.35, drone: true, drum: false, seed: 131 }, bangCung: { root: 53, scale: `hira`, bpm: 48, density: 0.12, flute: 0.2, bell: 0.7, drone: true, drum: false, seed: 143 }, thienMon: { root: 62, scale: `zhi`, bpm: 66, density: 0.3, flute: 0.7, bell: 0.45, drone: true, drum: false, seed: 157 }, loiKiep: { root: 45, scale: `hira`, bpm: 78, density: 0.36, flute: 0.25, bell: 0.3, drone: true, drum: true, seed: 169 }, kiepVan: { root: 48, scale: `hira`, bpm: 72, density: 0.3, flute: 0.3, bell: 0.4, drone: true, drum: true, seed: 181 }, phiThang: { root: 64, scale: `yu`, bpm: 54, density: 0.2, flute: 0.6, bell: 0.7, drone: true, drum: false, seed: 193 }, huKhong: { root: 59, scale: `yu`, bpm: 50, density: 0.16, flute: 0.45, bell: 0.75, drone: true, drum: false, seed: 205 }, honDon: { root: 46, scale: `hira`, bpm: 60, density: 0.24, flute: 0.3, bell: 0.55, drone: true, drum: true, seed: 217 }, lietThien: { root: 57, scale: `zhi`, bpm: 56, density: 0.22, flute: 0.65, bell: 0.35, drone: true, drum: false, seed: 229 }, coThanh: { root: 50, scale: `shang`, bpm: 52, density: 0.18, flute: 0.25, bell: 0.6, drone: true, drum: true, seed: 241 }, loiNguc: { root: 47, scale: `hira`, bpm: 70, density: 0.26, flute: 0.2, bell: 0.5, drone: true, drum: true, seed: 253 }, kiepHoa: { root: 45, scale: `shang`, bpm: 58, density: 0.2, flute: 0.35, bell: 0.3, drone: true, drum: true, seed: 263 }, phongLo: { root: 45, scale: `shang`, bpm: 76, density: 0.45, flute: 0.18, bell: 0.2, drone: true, drum: true, seed: 271 }, doanTien: { root: 62, scale: `gong`, bpm: 60, density: 0.24, flute: 0.65, bell: 0.55, drone: true, drum: false, seed: 271 }, thienHa: { root: 57, scale: `yu`, bpm: 52, density: 0.18, flute: 0.4, bell: 0.7, drone: true, drum: false, seed: 283 }, quangHan: { root: 64, scale: `yu`, bpm: 54, density: 0.2, flute: 0.5, bell: 0.75, drone: true, drum: false, seed: 293 }, nguyetTam: { root: 52, scale: `shang`, bpm: 62, density: 0.24, flute: 0.35, bell: 0.55, drone: true, drum: true, seed: 307 }, nvTuVan: { root: 55, scale: `shang`, bpm: 76, density: 0.28, flute: 0.45, bell: 0.35, drone: true, drum: true, seed: 401 }, nvTuHa: { root: 53, scale: `yu`, bpm: 58, density: 0.22, flute: 0.3, bell: 0.7, drone: true, drum: false, seed: 402 }, nvDoanThien: { root: 50, scale: `shang`, bpm: 84, density: 0.3, flute: 0.2, bell: 0.3, drone: true, drum: true, seed: 403 }, chienTruong: { root: 57, scale: `shang`, bpm: 92, density: 0.34, flute: 0.2, bell: 0.2, drone: true, drum: true, seed: 97 }, tinhVucChien: { root: 62, scale: `yu`, bpm: 96, density: 0.32, flute: 0.25, bell: 0.45, drone: true, drum: true, seed: 131 }, matThat: { root: 50, scale: `hira`, bpm: 66, density: 0.22, flute: 0.15, bell: 0.45, drone: true, drum: true, seed: 103 }, tranYeuThap: { root: 48, scale: `hira`, bpm: 72, density: 0.26, flute: 0.15, bell: 0.5, drone: true, drum: true, seed: 229 }, tienMinhDai: { root: 60, scale: `gong`, bpm: 96, density: 0.38, flute: 0.35, bell: 0.3, drone: true, drum: true, seed: 311 }, phongThanCoDia: { root: 55, scale: `shang`, bpm: 88, density: 0.34, flute: 0.25, bell: 0.25, drone: true, drum: true, seed: 337 }, siegeCamp: { root: 57, scale: `jue`, bpm: 92, density: 0.34, flute: 0.35, bell: 0.3, drone: true, drum: true, seed: 431 }, siegeTown: { root: 55, scale: `shang`, bpm: 96, density: 0.38, flute: 0.3, bell: 0.3, drone: true, drum: true, seed: 433 }, siegeCity: { root: 53, scale: `gong`, bpm: 100, density: 0.42, flute: 0.3, bell: 0.35, drone: true, drum: true, seed: 439 }, luanKiemDai: { root: 62, scale: `gong`, bpm: 84, density: 0.3, flute: 0.45, bell: 0.35, drone: true, drum: true, seed: 359 }, dienVoTruong: { root: 60, scale: `shang`, bpm: 92, density: 0.36, flute: 0.5, bell: 0.3, drone: true, drum: true, seed: 443 }, chuyenMonDai: { root: 62, scale: `gong`, bpm: 76, density: 0.26, flute: 0.5, bell: 0.4, drone: true, drum: true, seed: 467 }, tongMonDia: { root: 57, scale: `yu`, bpm: 60, density: 0.26, flute: 0.6, bell: 0.4, drone: true, drum: false, seed: 353 }, dongPhu: { root: 60, scale: `yu`, bpm: 58, density: 0.22, flute: 0.55, bell: 0.45, drone: true, drum: false, seed: 461 }, dongPhuTinh: { root: 62, scale: `yu`, bpm: 54, density: 0.2, flute: 0.4, bell: 0.6, drone: true, drum: false, seed: 462 }, dongPhuTuyet: { root: 59, scale: `yu`, bpm: 52, density: 0.18, flute: 0.5, bell: 0.5, drone: true, drum: false, seed: 463 }, dongPhuThu: { root: 57, scale: `yu`, bpm: 60, density: 0.24, flute: 0.6, bell: 0.35, drone: true, drum: false, seed: 464 }, hoangLang1: { root: 52, scale: `shang`, bpm: 80, density: 0.3, flute: 0.2, bell: 0.35, drone: true, drum: true, seed: 401 }, hoangLang2: { root: 55, scale: `hira`, bpm: 70, density: 0.24, flute: 0.2, bell: 0.6, drone: true, drum: true, seed: 409 }, hoangLang3: { root: 48, scale: `shang`, bpm: 66, density: 0.22, flute: 0.15, bell: 0.55, drone: true, drum: true, seed: 419 }, hoangLangBiKho: { root: 50, scale: `hira`, bpm: 92, density: 0.34, flute: 0.15, bell: 0.45, drone: true, drum: true, seed: 431 }, tinhKhu: { root: 55, scale: `yu`, bpm: 76, density: 0.3, flute: 0.3, bell: 0.6, drone: true, drum: true, seed: 487 }, tinhKieu: { root: 57, scale: `shang`, bpm: 72, density: 0.26, flute: 0.45, bell: 0.45, drone: true, drum: true, seed: 503 }, smThaiHu: { root: 62, scale: `gong`, bpm: 66, density: 0.24, flute: 0.6, bell: 0.35, drone: true, drum: false, seed: 509 } };
 for (let [e2, [t2, n2]] of [[`smTinhLien`, `dongPhu`], [`smViemHoang`, `hacThach`], [`smUMinh`, `nguyetTam`], [`smVanCo`, `namCuong`], [`smMiAnh`, `lacPhong`], [`smThienCo`, `hacThach`], [`smTuLa`, `cuuU`], [`smBangTam`, `bangCung`], [`smBiNgan`, `vanKhe`], [`smBatCuc`, `hacThach`], [`smNguThi`, `huyetTrach`], [`smThanhTruc`, `dongPhu`], [`smHacGiao`, `bichThao`], [`smMinhDuc`, `dongPhu`], [`smThaiAm`, `quangHan`]].entries()) d[t2] = { ...d[n2], seed: 511 + e2 };
 var f = (e2) => d[e2] ?? d.title;
@@ -147,36 +149,44 @@ function ve(e2, t2, n2, r2, i2) {
 function ye(e2, t2) {
   ge = ve(b, ge + _e(t2), he, e2, (e3) => be.delete(e3));
 }
-var be = /* @__PURE__ */ new Set();
-function x(e2, t2) {
-  be.has(t2) || (be.add(t2), fetch(n(`sfx/${t2}`)).then((e3) => e3.ok ? e3.arrayBuffer() : Promise.reject()).then((t3) => e2.decodeAudioData(t3)).then((e3) => {
-    b.set(t2, e3), t2.startsWith(`sk-`) && ye(t2, e3);
-  }, () => {
-  }));
+var be = createResourceLoadQueue({
+  load: (key, context, urgent) => fetch(n(`sfx/${key}`), { priority: urgent ? `auto` : `low` }).then((response) => response.ok ? response.arrayBuffer() : Promise.reject()).then((data) => context.decodeAudioData(data)),
+  onLoad: (key, sample) => {
+    b.set(key, sample), key.startsWith(`sk-`) && ye(key, sample);
+  }
+});
+function x(e2, t2, urgent = true) {
+  return be.request(t2, e2, urgent);
 }
 var xe = /* @__PURE__ */ new Set([`click`, `open`, `close`, `error`, `lvl`]), Se = false;
 function Ce(e2) {
-  for (let t2 of me) (Se || xe.has(t2)) && x(e2, t2);
+  for (let t2 of me) (Se || xe.has(t2)) && x(e2, t2, false);
 }
 function we(e2, t2) {
   let n2 = (...e3) => {
+    if (S) for (let key of e3) x(S.ac, key);
     let t3 = e3.flatMap((e4) => b.get(e4) ?? []);
     return t3[Math.floor(Math.random() * t3.length)];
   };
   switch (e2) {
     case `hit`:
+      t2.vr && S && x(S.ac, `hit-${t2.vr}`);
       return t2.vr && b.get(`hit-${t2.vr}`) || t2.el && n2(`hit-${t2.el}`, `hit-${t2.el}-2`, `hit-${t2.el}-3`) || n2(`hit-1`, `hit-2`, `hit-3`, `hit-4`);
     case `cast`: {
+      S && (x(S.ac, `cast`), t2.el && x(S.ac, `cast-${t2.el}`));
       let e3 = t2.fx ? b.get(`sk-${t2.fx}`) : void 0;
       return e3 ? (b.delete(`sk-${t2.fx}`), b.set(`sk-${t2.fx}`, e3), e3) : (t2.fx && S && x(S.ac, `sk-${t2.fx}`), t2.el && b.get(`cast-${t2.el}`) || b.get(`cast`));
     }
     case `atk`:
       return n2(`atk-1`, `atk-2`, `atk-3`);
     case `drop`:
+      S && (x(S.ac, `drop`), t2.crit && x(S.ac, `drop-rare`));
       return t2.crit && b.get(`drop-rare`) || b.get(`drop`);
     case `dv`:
+      t2.el && S && x(S.ac, `dv-${t2.el}`);
       return t2.el && b.get(`dv-${t2.el}`);
     default:
+      S && x(S.ac, e2);
       return b.get(e2);
   }
 }
@@ -290,7 +300,7 @@ function P() {
     let e3 = M.gain;
     e3.gain.setTargetAtTime(0, r2, 0.6), setTimeout(() => e3.disconnect(), 4e3), M = null;
   }
-  if (!e2) return;
+  if (!e2 || !hasBundledAmbientAudio(e2)) return;
   let i2 = t2.ac.createGain();
   i2.gain.value = 0, i2.gain.setTargetAtTime(1, r2 + 0.1, 1.2), i2.connect(t2.amb);
   let a2 = M = { id: e2, buf: null, next: 0, gain: i2 };
@@ -303,7 +313,7 @@ function P() {
 var et = { warm() {
   if (!Se && (Se = true, S)) {
     Ce(S.ac);
-    for (let e2 of [`sk-mdLaw`, `sk-tmPha`, `sk-lgLyMoUyen`, `sk-lgTuyetKy`, `sk-lgTieuPham`, `sk-lgVuongLam`]) x(S.ac, e2);
+    for (let e2 of [`sk-mdLaw`, `sk-tmPha`, `sk-lgLyMoUyen`, `sk-lgTuyetKy`, `sk-lgTieuPham`, `sk-lgVuongLam`]) x(S.ac, e2, false);
   }
 }, init() {
   if (typeof window > `u`) return () => {

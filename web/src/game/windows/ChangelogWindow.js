@@ -10,7 +10,7 @@ import { M as _, S as v, b as y, l as b, t as x } from "../ui/canvasButtonsAndIn
 import { nt as S } from "../ui/window.js";
 import { gi as C } from "../data/itemsAndEquipmentCatalog.js";
 import { t as w } from "../ui/modal.js";
-import { i as T, n as E, r as D, t as ee } from "../core/community.js";
+import { i as T, n as E, r as D, t as ee, a as HasDiscord } from "../core/community.js";
 import { a as O, c as k, i as A, n as j, o as M, r as N, s as P, u as F } from "../core/changelog.js";
 function I(e2, t2, n2, r2) {
   let a2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="128" height="128" fill="${r2}">${i[t2] ?? ``}</svg>`;
@@ -33,8 +33,14 @@ function z(i2) {
   B2.lay.gap = 4;
   let V = g2.foot;
   V.lay.dir = o2 ? `row` : `col`, V.lay.align = o2 ? `center` : `stretch`, V.lay.justify = o2 ? `between` : `start`, V.lay.gap = 8;
-  let H = V.add(new d(z2, { dir: `row`, align: `center`, gap: 6 })), U = y(z2, n.ctl), W = [...T() ? [[`zalo`, E]] : [], [`discord`, ee]];
-  for (let [e2, t2] of W) H.add(new x(z2, {}, { size: n.ctl, variant: `soft`, round: true }, () => D(t2))).add(I(z2, e2, h(n.ctl === `sm` ? 16 : 20), a.navy800));
+  let H = V.add(new d(z2, { dir: `row`, align: `center`, gap: 6 })), U = y(z2, n.ctl), W = [];
+  const renderCommunityButtons = () => {
+    H.clear();
+    W = [...T() ? [[`zalo`, E]] : [], ...HasDiscord() ? [[`discord`, ee]] : []];
+    for (let [e2, t2] of W) H.add(new x(z2, {}, { size: n.ctl, variant: `soft`, round: true }, () => D(t2()))).add(I(z2, e2, h(n.ctl === `sm` ? 16 : 20), a.navy800));
+  };
+  renderCommunityButtons();
+  window.addEventListener("tkl-community-config-updated", renderCommunityButtons);
   let G = o2 ? null : H.add(new C(z2, { shrink: 1 }, { px: z2.fs(`xs`), weight: 500, color: p.sub }, t(`ui.changelog.communityTip`), 1.3));
   V.add(new d(z2, { dir: `row`, justify: `end` })).add(new x(z2, {}, { size: n.ctl, variant: `line`, text: t(`ui.changelog.close`) }, M));
   let K = () => G?.wrapTo((g2.panel.lay.w ?? 580) - 2 - 28 - W.length * (U + 6)), q = {}, J = null, Y = {}, te = s(a.gold500, 70, a.navy800), X = n.narrow, ne = X ? _(z2, 26, 36) : 38, re = X ? 2 : 6, Z = (e2) => S(e2, z2);
@@ -73,7 +79,7 @@ function z(i2) {
     });
   });
   return { root: z2, destroy: () => {
-    ie(), g2.destroy();
+    window.removeEventListener("tkl-community-config-updated", renderCommunityButtons), ie(), g2.destroy();
   } };
 }
 var B = { id: `changelog`, layer: `top`, make: z };

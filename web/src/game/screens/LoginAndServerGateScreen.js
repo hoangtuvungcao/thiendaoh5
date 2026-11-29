@@ -114,8 +114,14 @@ async function B(e2) {
     await new Promise((e3) => setTimeout(e3, 1e3 * (t2 + 1)));
   }
 }
+function setAccountMetadata(account) {
+  j.account = typeof account?.username === `string` ? account.username : ``;
+  j.gamota = account?.gamota === true;
+  j.gamotaReal = account?.gamotaReal === true;
+  j.linkGift = account?.linkGift === true;
+}
 function V(e2) {
-  return e2.gate ? (j.on = true, I = e2.legacy, j.list = e2.list, j.roles = e2.roles ?? [], j.account = e2.account?.username ?? ``, j.gamota = !!e2.account?.gamota, j.gamotaReal = !!e2.account?.gamotaReal, j.linkGift = !!e2.account?.linkGift, !e2.account && o.get() && o.clear(), j.list.some((e3) => e3.id === j.picked && e3.state !== `soon`) || (j.picked = U(e2.account?.last ?? null)), W(j.picked), true) : false;
+  return e2.gate ? (j.on = true, I = e2.legacy, j.list = e2.list, j.roles = e2.roles ?? [], setAccountMetadata(e2.account), !e2.account && o.get() && o.clear(), j.list.some((e3) => e3.id === j.picked && e3.state !== `soon`) || (j.picked = U(e2.account?.last ?? null)), W(j.picked), true) : false;
 }
 var H = () => {
   let e2 = y(j.list);
@@ -181,6 +187,6 @@ function ee() {
   } catch {
   }
   for (let t2 of e2) i(t2);
-  j.account = ``, j.gamota = false, j.gamotaReal = false, j.linkGift = false, j.roles = [], j.choose = null, P = null;
+  setAccountMetadata(null), j.roles = [], j.choose = null, P = null;
 }
-export { g as C, b as E, E as S, _ as T, C as _, j as a, A as b, $ as c, z as d, Q as f, T as g, w as h, Z as i, H as l, ee as m, J as n, K as o, X as p, G as r, q as s, F as t, W as u, D as v, v as w, y as x, O as y };
+export { g as C, b as E, E as S, _ as T, C as _, j as a, A as b, $ as c, z as d, Q as f, T as g, w as h, Z as i, H as l, ee as m, J as n, K as o, X as p, G as r, q as s, F as t, W as u, D as v, v as w, y as x, O as y, setAccountMetadata };

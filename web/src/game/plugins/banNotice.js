@@ -25,8 +25,7 @@ export function installBanNotice(scene) {
       onClose: close
     });
     const root = modal.root;
-    modal.body.shown = false;
-    const body = modal.foot;
+    const body = modal.body.content;
     Object.assign(body.lay, { dir: "col", align: "stretch", justify: "start", gap: 14, pad: 18 });
     const wrap = Math.max(180, (modal.panel.lay.w || 520) - 40);
     body.add(new Text(root, { shrink: 1 }, { px: root.fs("sm"), weight: 700, color: ink.ink900 }, "Không thể vào máy chủ này."));

@@ -18,7 +18,7 @@ import { Yo as he, o as ge, qo as _e } from "../network/net.js";
 import { i as ve, s as ye } from "../hud/PartyAndTargetFramesHud.js";
 import "../core/assets.js";
 import { t as m } from "../engine/phaser.js";
-import { Q as h, a as be, ct as xe, dt as Se, i as Ce, n as g, r as _, rt as we, tt as Te } from "../ui/canvasFlexLayoutNode.js";
+import { Q as h, a as be, ct as xe, dt as Se, i as Ce, n as g, r as _, rt as we, tt as Te, z as density } from "../ui/canvasFlexLayoutNode.js";
 import { i as Ee, n as De, r as Oe } from "../ui/parts.js";
 import { I as v, M as ke, T as Ae, _ as y, v as je } from "../ui/layout.js";
 import { S as Me, _ as Ne, i as b } from "../ui/pop.js";
@@ -35,6 +35,8 @@ function et(e2, t2) {
   return Math.min(1, ...[`l`, `r`, `t`, `b`].map((n2) => t2[n2] / Math.max(1, e2[n2])));
 }
 var tt = { peace: `lotus`, justice: `sun-priest`, party: `three-friends`, guild: `pagoda`, vuc: `tinh-vuc` }, nt = 1.15;
+const playerTouchSize = (root, size) => d.touch ? Math.max(size, 44 * density() / root.k) : size;
+const playerChipLayout = (root, height, gap, pad) => ({ dir: `row`, gap, align: `center`, h: playerTouchSize(root, height), ...d.touch ? { minW: playerTouchSize(root, 0), shrink: 0 } : {}, pad });
 function C(m2) {
   let C2 = d.narrow, w2 = C2 && !d.short, T = d.dev === `tablet`, rt = w2 ? nt : 1, E = (C2 ? ae : 1) * ie() * rt, D = new ke(m2, { hub: true, cluster: true, zoom: rt, depth: 30, place: () => [y().cornerL / E, y().edgeTop / E] }), it = D.top, O = d.short ? Math.round(26 + (y().face / E - 26) * 0.94) : y().face * rt / E, k = Math.min(1, O / 550), A = C2 ? 100 : Math.round(140 * k), at = A / 2, ot = Math.round(A * (C2 ? 0.06 : 0.1));
   it.lay = { w: O, pad: [ot, 0, 0, 0] };
@@ -65,11 +67,11 @@ function C(m2) {
   Lt.add(new Re(D, Nt, `mp`));
   let Rt = Lt.add(new _(D, { dir: `col`, align: `stretch`, gap: M ? 2 : 1, grow: 1, shrink: 1 })), zt = Rt.add(new De(D, { h: C2 ? 7 : Math.max(7, Math.round(12 * k)) }, `mp`, false, Mt)), Bt = Rt.add(new De(D, { h: C2 ? 5 : Math.max(6, Math.round(12 * k)) }, `ma`, false, Mt)), Vt = C2 || T, q = H.add(new Ee(D, { h: Vt ? 18 : Math.round(29 * k) }, Vt ? `xs` : k >= 0.95 ? `xl` : `sm`));
   q.dark(x());
-  let J = j[3] + N + (M ? 6 : st.lay.gap ?? 0), Ht = C2 ? 2 : 4, Y = it.add(new _(D, { dir: `row`, align: `center`, gap: C2 ? 5 : 6, pad: [Ht, 0, 0, J] })), Ut = w2 ? 13 : C2 ? 15 : T ? 17 : 19, Wt = w2 ? 14 : 16, Gt = D.fs(C2 ? `sm` : `md`), Kt = S(), qt = (e2) => x() ? { r: we.pill, fill: `rgba(0,0,0,0.272)` } : { r: we.pill, fill: e2 ? [[0, `#fffaf0`], [1, `#f7e6c0`]] : [[0, `#ffffff`], [1, `#faf6ee`]], drop: [[1, 2, Se(0.2)]] }, Jt = C2 ? 22 : T ? 24 : 26, Yt = (e2 = false) => Y.add(new Ce(D, { dir: `row`, gap: C2 ? 2 : 3, align: `center`, h: Jt, pad: [0, C2 ? 6 : 9, 0, C2 ? 3 : 5] }, `pf-chip${Jt}${e2 ? `-w` : ``}${x() ? `-m` : ``}`, qt(e2))), Xt = Yt(), Zt = Xt.add(new be(D, { w: Wt, h: Wt })), Qt = Xt.add(new g(D, {}, { px: Gt, weight: 800, ...S(), ls: U })), $t = (e2, t2) => {
+  let J = j[3] + N + (M ? 6 : st.lay.gap ?? 0), Ht = C2 ? 2 : 4, chipGap = d.touch ? 6 * density() / D.k : C2 ? 5 : 6, Y = it.add(new _(D, { dir: `row`, align: `center`, gap: chipGap, pad: [Ht, 0, 0, J] })), Ut = w2 ? 13 : C2 ? 15 : T ? 17 : 19, Wt = w2 ? 14 : 16, Gt = D.fs(C2 ? `sm` : `md`), Kt = S(), qt = (e2) => x() ? { r: we.pill, fill: `rgba(0,0,0,0.272)` } : { r: we.pill, fill: e2 ? [[0, `#fffaf0`], [1, `#f7e6c0`]] : [[0, `#ffffff`], [1, `#faf6ee`]], drop: [[1, 2, Se(0.2)]] }, Jt = C2 ? 22 : T ? 24 : 26, Yt = (e2 = false) => Y.add(new Ce(D, playerChipLayout(D, Jt, C2 ? 2 : 3, [0, C2 ? 6 : 9, 0, C2 ? 3 : 5]), `pf-chip${Jt}${e2 ? `-w` : ``}${x() ? `-m` : ``}`, qt(e2))), Xt = Yt(), Zt = Xt.add(new be(D, { w: Wt, h: Wt })), Qt = Xt.add(new g(D, {}, { px: Gt, weight: 800, ...S(), ls: U })), $t = (e2, t2) => {
     let n2 = Yt();
     n2.add(new Oe(D, je(Ut), Xe[e2]));
     let r2 = n2.add(new g(D, {}, { px: Gt, weight: 800, ...Kt, ls: U }));
-    return en.push(r2), n2.tapMin = 26, n2.tapFloor = !C2, n2.onTap(t2, () => Ne(m2, b(n2), u(`ui.money.${e2}`))), r2;
+    return en.push(r2), n2.tapMin = d.touch ? 44 : 26, n2.tapFloor = !C2, n2.onTap(t2, () => Ne(m2, b(n2), u(`ui.money.${e2}`))), r2;
   }, en = [], tn = $t(`ngoc`, () => oe(`topup`)), nn = $t(`linhThach`, () => Ve(m2, b(nn.parent), (e2, t2, n2) => {
     e2.lay.gap = 8;
     let r2 = e2.add(new _(n2, { dir: `row`, align: `center`, gap: 12, pad: [0, 26, 0, 0] }));
@@ -79,7 +81,7 @@ function C(m2) {
   }, { width: 300, place: `side` })), X = Yt();
   X.add(new Oe(D, je(Ut), `skull-crossed-bones`, h.rose700));
   let rn = X.add(new g(D, {}, { px: Gt, weight: 800, ...Kt, ls: U })), Z = Yt(true), an = Z.add(new Oe(D, je(Ut), tt.peace)), on = Z.add(new g(D, {}, { px: Gt, weight: 800, ...S(), ls: U }));
-  Z.add(new g(D, { dy: -1 }, { px: D.fs(`xs`), weight: 900, color: x() ? `#ffffff` : h.navy700 }, `▾`)), Z.tapMin = d.short ? 26 : C2 ? 30 : 44, Z.tapFloor = !C2;
+  Z.add(new g(D, { dy: -1 }, { px: D.fs(`xs`), weight: 900, color: x() ? `#ffffff` : h.navy700 }, `▾`)), Z.tapMin = d.touch ? 44 : d.short ? 26 : C2 ? 30 : 44, Z.tapFloor = !C2;
   let Q = it.add(new g(D, { abs: { r: 0, y: -6 } }, { px: D.fs(`sm`), weight: 900, color: h.jade400, halo: h.navy900, stroke: 3 }));
   Q.shown = false;
   let sn = () => f.tuLuyen?.nt, cn = () => {
@@ -100,7 +102,7 @@ function C(m2) {
 `));
   });
   let fn = `tinhNghiepDan`;
-  C2 && (X.tapFloor = false, X.tapMin = 26), X.onTap(() => Ve(m2, b(X), (e2, t2, n2) => {
+  (d.touch || C2) && (X.tapFloor = false, X.tapMin = d.touch ? 44 : 26), X.onTap(() => Ve(m2, b(X), (e2, t2, n2) => {
     let i2 = He(m2, 300) - 28;
     e2.lay.gap = 6;
     let a2 = e2.add(new _(n2, { dir: `row`, align: `center`, gap: 12, pad: [0, 26, 0, 0] }));
@@ -112,11 +114,11 @@ function C(m2) {
     let n2 = e2;
     H.mw > n2 && gn && (q.role(`lg`), H.measure()), H.mw > n2 && gn && (q.role(`md`), H.measure()), H.mw > n2 && gn && (W.style({ px: D.fs(`lg`) }), H.measure()), H.mw > n2 && !C2 && (G.style({ px: D.fs(`md`) }), H.measure()), H.mw > n2 && !C2 && (q.role(`xs`), H.measure()), H.mw > n2 && !C2 && (G.style({ px: D.fs(`sm`) }), H.measure()), H.mw > n2 && !C2 && !T && (W.style({ px: D.fs(`md`) }), H.measure()), H.mw > n2 && !C2 && (G.shown = false, Xt.shown = true, Qt.text = pn, H.measure()), H.mw > n2 && (G.text = mn, H.measure()), H.mw > n2 && (G.shown = false, H.measure()), H.mw > n2 && C2 && (W.style({ px: D.fs(`md`) }), H.measure()), H.mw > n2 && C2 && (W.style({ px: D.fs(`sm`) }), H.measure()), H.mw > n2 && C2 && (q.bare = true, H.measure()), on.shown = true;
     for (let e3 of en) e3.style({ px: Gt });
-    if (Qt.style({ px: Gt }), Zt.shown = true, Y.lay.gap = C2 ? 5 : 6, Y.lay.pad = [Ht, 0, 0, J], Y.measure(), w2 && Y.mw > O - j[1] && (Y.lay.pad = [Ht, 0, 0, Math.max(J - at * 0.6, J - (Y.mw - (O - j[1])))], Y.measure()), Y.mw > t2) {
+    if (Qt.style({ px: Gt }), Zt.shown = true, Y.lay.gap = chipGap, Y.lay.pad = [Ht, 0, 0, J], Y.measure(), w2 && Y.mw > O - j[1] && (Y.lay.pad = [Ht, 0, 0, Math.max(J - at * 0.6, J - (Y.mw - (O - j[1])))], Y.measure()), Y.mw > t2) {
       for (let e3 of en) e3.text = e3.text.replace(/\s/g, ``);
-      Y.lay.gap = 3, Y.measure();
+      Y.lay.gap = d.touch ? chipGap : 3, Y.measure();
     }
-    if (Y.mw > t2 && (Y.lay.gap = 2), Y.mw > t2) {
+    if (Y.mw > t2 && !d.touch && (Y.lay.gap = 2), Y.mw > t2) {
       for (let e3 of en) e3.style({ px: D.fs(`xs`) });
       Qt.style({ px: D.fs(`xs`) }), Y.measure();
     }

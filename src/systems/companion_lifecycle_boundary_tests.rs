@@ -68,6 +68,143 @@ fn wire(value: &Value) -> Value {
 }
 
 #[tokio::test]
+async fn pet_feed_rejects_other_item_actions_without_success_or_mutation() {
+    let (state, room, tx, mut rx) = fixture().await;
+    state
+        .mutate_persisted(|db| {
+            db.characters.get_mut(&1).unwrap()["inventory"] = json!([
+                {"id":"duongThuDan","qty":2},
+                {"id":"thuNoan","qty":2},
+                {"id":"thuHonThach","qty":2}
+            ]);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let before = state.db.read().await.characters[&1].clone();
+    let path = state.data_dir.join("runtime_db.json");
+    let disk = tokio::fs::read(&path).await.unwrap();
+    for item in [
+        json!("not-food"),
+        json!("thuNoan"),
+        json!("thuHonThach"),
+        json!("thuThu_kienBich"),
+        json!("kiemPho_thanhPhong"),
+        json!("petSkin_ngocTho"),
+        json!(""),
+        Value::Null,
+        json!(1),
+        json!(true),
+        json!({}),
+        json!([]),
+    ] {
+        assert!(
+            handle(
+                &state,
+                &room,
+                "test",
+                1,
+                &tx,
+                "petFeed",
+                &json!({"uid":"pet-a","item":item})
+            )
+            .await
+        );
+        assert_eq!(state.db.read().await.characters[&1], before, "{item}");
+        assert_eq!(tokio::fs::read(&path).await.unwrap(), disk, "{item}");
+        let packets = drain(&mut rx);
+        assert!(
+            packets.iter().any(|packet| packet["type"] == "toast"),
+            "{item}"
+        );
+        assert!(
+            packets
+                .iter()
+                .all(|packet| packet["type"] != "me" && packet["_op"] != "patch"),
+            "{item}"
+        );
+        let live = room.read().await;
+        assert_eq!((live.players["test"].hp, live.players["test"].mp), (17, 3));
+    }
+}
+
+#[tokio::test]
+async fn pet_feed_storage_retry_consumes_only_food_and_keeps_the_active_pet() {
+    let (state, room, tx, mut rx) = fixture().await;
+    state
+        .mutate_persisted(|db| {
+            let ch = db.characters.get_mut(&1).unwrap();
+            let mut other = ch["pets"]["list"][0].clone();
+            other["uid"] = json!("pet-b");
+            ch["pets"]["list"].as_array_mut().unwrap().push(other);
+            ch["pets"]["out"] = json!("pet-b");
+            ch["inventory"] = json!([
+                {"id":"duongThuDan","qty":2}, {"id":"thuNoan","qty":2}
+            ]);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let before = state.db.read().await.characters[&1].clone();
+    let path = state.data_dir.join("runtime_db.json");
+    let disk = tokio::fs::read(&path).await.unwrap();
+    let obstruction = state.data_dir.join("runtime_db.json.tmp");
+    tokio::fs::create_dir(&obstruction).await.unwrap();
+    assert!(
+        handle(
+            &state,
+            &room,
+            "test",
+            1,
+            &tx,
+            "petFeed",
+            &json!({"uid":"pet-a"})
+        )
+        .await
+    );
+    assert_eq!(state.db.read().await.characters[&1], before);
+    assert_eq!(tokio::fs::read(&path).await.unwrap(), disk);
+    assert!(drain(&mut rx)
+        .iter()
+        .all(|packet| packet["type"] != "me" && packet["_op"] != "patch"));
+    tokio::fs::remove_dir(obstruction).await.unwrap();
+
+    let mut progress = (10, 0);
+    for (request, food_left) in [
+        (json!({"uid":"pet-a"}), 1),
+        (json!({"uid":"pet-a","item":"duongThuDan"}), 0),
+    ] {
+        assert!(handle(&state, &room, "test", 1, &tx, "petFeed", &request).await);
+        let committed = state.db.read().await.characters[&1].clone();
+        assert_eq!(committed["pets"]["out"], "pet-b");
+        assert_eq!(committed["pets"]["list"][1], before["pets"]["list"][1]);
+        let target = &committed["pets"]["list"][0];
+        let next = (
+            target["lv"].as_i64().unwrap(),
+            target["exp"].as_i64().unwrap_or(0),
+        );
+        assert!(next > progress);
+        progress = next;
+        let quantity = |id: &str| {
+            committed["inventory"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|item| item["id"] == id)
+                .map(|item| item["qty"].as_i64().unwrap())
+                .sum::<i64>()
+        };
+        assert_eq!(quantity("duongThuDan"), food_left);
+        assert_eq!(quantity("thuNoan"), 2);
+        assert!(drain(&mut rx)
+            .iter()
+            .any(|packet| packet["type"] == "me" && packet["data"] == wire(&committed)));
+        let reopened = AppState::load(state.base_dir.clone()).unwrap();
+        assert_eq!(reopened.db.read().await.characters[&1], wire(&committed));
+    }
+}
+
+#[tokio::test]
 async fn companion_actions_preserve_live_vitals_and_ack_final_committed_character() {
     for (command, request) in requests() {
         let (state, room, tx, mut rx) = fixture().await;

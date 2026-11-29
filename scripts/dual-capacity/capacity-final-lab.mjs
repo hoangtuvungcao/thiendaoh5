@@ -14,9 +14,18 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const marker = 'vn.game2.final-capacity';
 export const roles = ['h5-db', 'pixel-db', 'h5', 'pixel'];
 export const admissionCeilings = Object.freeze({ h5: 5, pixel: 10 });
-export function admissionEnvironment(game) {
+export const maximumAdmissionCeiling = 10000;
+export function admissionEnvironment(game, ceilings = admissionCeilings) {
   assert(Object.hasOwn(admissionCeilings, game), 'Unknown game admission role.');
-  return 'WS_MAX_CONNECTIONS=' + admissionCeilings[game];
+  const ceiling = ceilings?.[game];
+  assert(Object.hasOwn(ceilings ?? {}, game) && Number.isInteger(ceiling) && ceiling >= 1 && ceiling <= maximumAdmissionCeiling, `Invalid ${game} WS_MAX_CONNECTIONS admission ceiling.`);
+  return 'WS_MAX_CONNECTIONS=' + ceiling;
+}
+function verifiedAdmissionCeiling(c, game, o) {
+  const expected = admissionEnvironment(game, o.admissionCeilings);
+  const actual = Array.isArray(c?.Config?.Env) ? c.Config.Env.filter(entry => typeof entry === 'string' && entry.startsWith('WS_MAX_CONNECTIONS=')) : [];
+  assert.deepEqual(actual, [expected], `Unexpected ${game} WS_MAX_CONNECTIONS admission ceiling; preserve FINAL_H5_WS_LIMIT and FINAL_PIXEL_WS_LIMIT for this owned fixture.`);
+  return Number(expected.slice('WS_MAX_CONNECTIONS='.length));
 }
 export const budgets = Object.freeze({
   'h5-db': { cpu: .25, memoryMiB: 256, pids: 128 },
@@ -33,13 +42,19 @@ async function dockerInput(args, input) {
   });
 }
 export const hashFile = async file => createHash('sha256').update(await readFile(file)).digest('hex');
-export function optionsFromEnvironment() {
-  const name = process.env.FINAL_LAB_NAME ?? 'game2-final-capacity';
+export function optionsFromEnvironment(environment = process.env) {
+  const name = environment.FINAL_LAB_NAME ?? 'game2-final-capacity';
   assert(/^game2-final-capacity(?:-[a-z0-9][a-z0-9-]{0,47})?$/.test(name), 'FINAL_LAB_NAME must be game2-final-capacity optionally followed by a short dedicated suffix.');
-  const ports = { h5: process.env.FINAL_H5_PORT ?? '3190', pixel: process.env.FINAL_PIXEL_PORT ?? '3191' };
+  const ports = { h5: environment.FINAL_H5_PORT ?? '3190', pixel: environment.FINAL_PIXEL_PORT ?? '3191' };
   for (const port of Object.values(ports)) assert(/^\d{4,5}$/.test(port) && Number(port) >= 1024 && Number(port) <= 65535 && !['3000', '3001', '3100', '3101', '5173', '5174'].includes(port), 'Use dedicated unreserved loopback game ports.');
   assert.notEqual(ports.h5, ports.pixel, 'The two game ports must differ.');
-  return { name, ports };
+  const ceilings = Object.fromEntries(['h5', 'pixel'].map(game => {
+    const key = game === 'h5' ? 'FINAL_H5_WS_LIMIT' : 'FINAL_PIXEL_WS_LIMIT';
+    const value = environment[key] === undefined ? String(admissionCeilings[game]) : environment[key];
+    assert(typeof value === 'string' && /^[1-9]\d{0,4}$/.test(value) && Number(value) <= maximumAdmissionCeiling, `${key} must be an integer from 1 to ${maximumAdmissionCeiling}, with no whitespace or leading zeros.`);
+    return [game, Number(value)];
+  }));
+  return { name, ports, admissionCeilings: ceilings };
 }
 export async function requireLocalDocker() {
   let endpoint = process.env.DOCKER_HOST;
@@ -67,8 +82,7 @@ export function validateContainer(c, role, o, expectedRun) {
     assert(c.Mounts.length === 2 && binary?.Type === 'bind' && !binary.RW && binary.Source === labels['vn.game2.final-binary-path'] && /^[a-f0-9]{64}$/.test(labels['vn.game2.final-binary-sha256'] ?? ''), 'Unexpected or unfingerprinted executable mount.');
     assert(web?.Type === 'bind' && !web.RW && web.Source === path.join(root, role === 'h5' ? 'thiendaoh5' : 'tutienpixel', 'web'), 'Unexpected frontend mount.');
     assert(h.ReadonlyRootfs && c.Config.User === '999:999', 'Games must run as an unprivileged user with a read-only root.');
-    const admission = Array.isArray(c.Config.Env) ? c.Config.Env.filter(entry => typeof entry === 'string' && entry.startsWith('WS_MAX_CONNECTIONS=')) : [];
-    assert.deepEqual(admission, [admissionEnvironment(role)], `Unexpected ${role} WS_MAX_CONNECTIONS admission ceiling.`);
+    verifiedAdmissionCeiling(c, role, o);
   }
   return c;
 }
@@ -112,6 +126,7 @@ export async function readiness(o, timeout = 90000) {
   throw new Error('Both frozen games did not become ready.');
 }
 export async function startLab(o) {
+  for (const game of ['h5', 'pixel']) admissionEnvironment(game, o.admissionCeilings);
   assert.equal(process.env.FINAL_LAB_ACK, 'disposable', 'Set FINAL_LAB_ACK=disposable for this isolated fixture.');
   await requireLocalDocker();
   const image = await docker(['image', 'inspect', '--format', '{{.Id}}', 'postgres:16-bookworm']);
@@ -157,7 +172,7 @@ export async function startLab(o) {
     await docker(['exec', '--user', 'postgres', pixelDb, 'psql', '--no-psqlrc', '-U', 'pixel_lab', '-d', 'pixel_lab', '--set', 'ON_ERROR_STOP=1', '--command', `UPDATE pixel.runtime_documents SET document_value=jsonb_set(jsonb_set(jsonb_set(document_value,'{starter,map_id}','"thanh_truc_lam"'),'{starter,spawn_tx}','10'),'{starter,spawn_ty}','3') WHERE document_key='server_config';`]);
     for (const game of ['h5', 'pixel']) {
       const b = budgets[game], binary = binaries[game], gameDir = game === 'h5' ? 'thiendaoh5' : 'tutienpixel';
-      const id = await docker(['create', '--name', `${o.name}-${game}`, ...labels, '--label', `vn.game2.final-role=${game}`, '--label', `vn.game2.final-image=${image}`, '--label', `vn.game2.final-binary-path=${binary.file}`, '--label', `vn.game2.final-binary-sha256=${binary.sha256}`, '--network', `${o.name}-net`, '--cpus', String(b.cpu), '--memory', `${b.memoryMiB}m`, '--memory-swap', `${b.memoryMiB}m`, '--pids-limit', String(b.pids), '--publish', `127.0.0.1:${o.ports[game]}:${game === 'h5' ? '3000' : '3001'}`, '--log-opt', 'max-size=10m', '--log-opt', 'max-file=2', '--read-only', '--user', '999:999', '--workdir', '/opt/game', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--tmpfs', '/tmp:rw,nosuid,nodev,size=32m,mode=1777', '--tmpfs', '/opt/game/data:rw,nosuid,nodev,size=64m,uid=999,gid=999,mode=0700', '--tmpfs', '/var/lib/postgresql/data:rw,nosuid,nodev,size=1m,uid=999,gid=999,mode=0700', '--mount', `type=bind,source=${binary.file},target=/opt/game/server,readonly`, '--mount', `type=bind,source=${path.join(root, gameDir, 'web')},target=/opt/game/web,readonly`, '--env', 'APP_ENV=production', '--env', admissionEnvironment(game), '--env', 'GAME_BASE_DIR=/opt/game', '--env', 'BIND_ADDR=0.0.0.0', '--env', `PORT=${game === 'h5' ? '3000' : '3001'}`, '--env', 'TOKIO_WORKER_THREADS=2', '--env', 'RUST_LOG=warn', '--env', 'PUBLIC_ORIGIN=https://capacity.invalid', '--env', 'CORS_ALLOWED_ORIGINS=https://capacity.invalid', '--env', 'LAB_DB_PASSWORD', '--env', 'ADMIN_TOKEN', '--entrypoint', '/bin/sh', image, '-ec', `export DATABASE_URL="postgres://${game}_lab:$LAB_DB_PASSWORD@${game}-db:5432/${game}_lab"; exec /opt/game/server`], { env: { ...process.env, LAB_DB_PASSWORD: passwords[game], ADMIN_TOKEN: admin } });
+      const id = await docker(['create', '--name', `${o.name}-${game}`, ...labels, '--label', `vn.game2.final-role=${game}`, '--label', `vn.game2.final-image=${image}`, '--label', `vn.game2.final-binary-path=${binary.file}`, '--label', `vn.game2.final-binary-sha256=${binary.sha256}`, '--network', `${o.name}-net`, '--cpus', String(b.cpu), '--memory', `${b.memoryMiB}m`, '--memory-swap', `${b.memoryMiB}m`, '--pids-limit', String(b.pids), '--publish', `127.0.0.1:${o.ports[game]}:${game === 'h5' ? '3000' : '3001'}`, '--log-opt', 'max-size=10m', '--log-opt', 'max-file=2', '--read-only', '--user', '999:999', '--workdir', '/opt/game', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--tmpfs', '/tmp:rw,nosuid,nodev,size=32m,mode=1777', '--tmpfs', '/opt/game/data:rw,nosuid,nodev,size=64m,uid=999,gid=999,mode=0700', '--tmpfs', '/var/lib/postgresql/data:rw,nosuid,nodev,size=1m,uid=999,gid=999,mode=0700', '--mount', `type=bind,source=${binary.file},target=/opt/game/server,readonly`, '--mount', `type=bind,source=${path.join(root, gameDir, 'web')},target=/opt/game/web,readonly`, '--env', 'APP_ENV=production', '--env', admissionEnvironment(game, o.admissionCeilings), '--env', 'GAME_BASE_DIR=/opt/game', '--env', 'BIND_ADDR=0.0.0.0', '--env', `PORT=${game === 'h5' ? '3000' : '3001'}`, '--env', 'TOKIO_WORKER_THREADS=2', '--env', 'RUST_LOG=warn', '--env', 'PUBLIC_ORIGIN=https://capacity.invalid', '--env', 'CORS_ALLOWED_ORIGINS=https://capacity.invalid', '--env', 'LAB_DB_PASSWORD', '--env', 'ADMIN_TOKEN', '--entrypoint', '/bin/sh', image, '-ec', `export DATABASE_URL="postgres://${game}_lab:$LAB_DB_PASSWORD@${game}-db:5432/${game}_lab"; exec /opt/game/server`], { env: { ...process.env, LAB_DB_PASSWORD: passwords[game], ADMIN_TOKEN: admin } });
       created.push(id); await docker(['start', id]);
     }
     await readiness(o);
@@ -194,7 +209,7 @@ export async function stopLab(o) {
 export function publicManifest(lab) {
   return { name: lab.name, runId: lab.runId, budget: { cpu: 2, memoryMiB: 1536, memorySwapMiB: 1536, postgresClusters: 2, nominalHostAllowanceMiB: 512 }, containers: Object.fromEntries(roles.map(role => {
     const c = lab.containers[role];
-    return [role, { id: c.Id, image: c.Image, ...budgets[role], ...(role.endsWith('-db') ? {} : { origin: `http://127.0.0.1:${lab.ports[role]}`, binarySha256: c.Config.Labels['vn.game2.final-binary-sha256'], wsMaxConnections: admissionCeilings[role] }) }];
+    return [role, { id: c.Id, image: c.Image, ...budgets[role], ...(role.endsWith('-db') ? {} : { origin: `http://127.0.0.1:${lab.ports[role]}`, binarySha256: c.Config.Labels['vn.game2.final-binary-sha256'], wsMaxConnections: verifiedAdmissionCeiling(c, role, lab) }) }];
   })) };
 }
 

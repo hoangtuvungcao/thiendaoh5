@@ -3,8 +3,10 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { fileURLToPath } from 'node:url';
+import { verifyReleaseManifest } from './frontend-release.mjs';
 
-const dist = resolve(process.argv[2] || fileURLToPath(new URL('../dist/', import.meta.url)));
+const arguments_ = process.argv.slice(2);
+const dist = resolve(arguments_.find((value) => !value.startsWith('--')) || fileURLToPath(new URL('../dist/', import.meta.url)));
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const oldChunks = [
   'gamota.svelte--AX2EDOc.js', 'loginCast-BXHw200p.js',
@@ -20,6 +22,8 @@ async function walk(directory) {
 }
 await walk(dist);
 const failures = [];
+try { verifyReleaseManifest(dist, { required: arguments_.includes('--require-release-manifest') }); }
+catch (error) { failures.push(error.message); }
 const inside = (path) => path === dist || path.startsWith(dist + sep);
 function checkReference(from, specifier, urlConstructor = false) {
   if (/^(?:[a-z]+:|\/\/|#|data:)/i.test(specifier)) return;
@@ -35,6 +39,9 @@ function checkReference(from, specifier, urlConstructor = false) {
 }
 
 for (const path of files) {
+  if (/\.map$/i.test(path)) {
+    failures.push(`${path.slice(dist.length + 1)} exposes a production source map`);
+  }
   if (!/\.(?:html|js|mjs|css)$/.test(path)) continue;
   const source = await readFile(path, 'utf8');
   const relative = path.slice(dist.length + 1);

@@ -1,7 +1,7 @@
 //! Durable Đấu Bảo from authoritative event finishes. Prices, pool gates,
 //! one-minute extension, guild-to-world fallback and bound mailed winnings
 //! follow public tongVan.js Xo/Fo/Lo/Ro/Vo and vi.v2 auction rules.
-use crate::state::{AppState, MapRoom, PersistentDb};
+use crate::state::{AppState, PersistentDb};
 use crate::ws::{reject_action, send_room_msg};
 use anyhow::{anyhow, ensure, Result};
 use rand::Rng;
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use tokio::sync::{mpsc, RwLock};
+use tokio::sync::mpsc;
 
 const KEY: &str = "guild:auction:v1";
 const DURATION: i64 = 1_800_000;
@@ -797,7 +797,7 @@ async fn handle_at(
     true
 }
 
-pub(crate) async fn tick(state: &Arc<AppState>, _room: &Arc<RwLock<MapRoom>>, now: i64) {
+pub(crate) async fn tick(state: &Arc<AppState>, now: i64) {
     let due = {
         let db = state.db.read().await;
         super::tong_van::due(&db, now)
@@ -1414,11 +1414,11 @@ mod tests {
         assert!(rx.try_recv().is_err());
         let blocked = state.data_dir.join("runtime_db.json.tmp");
         tokio::fs::create_dir(&blocked).await.unwrap();
-        tick(&state, &room, NOW + 1).await;
+        tick(&state, NOW + 1).await;
         assert!(rx.try_recv().is_err());
         assert!(load(&*state.db.read().await).unwrap().publish_pending);
         tokio::fs::remove_dir(&blocked).await.unwrap();
-        tick(&state, &room, NOW + 1).await;
+        tick(&state, NOW + 1).await;
         let mut packets = Vec::new();
         while let Ok(raw) = rx.try_recv() {
             packets.push(serde_json::from_str::<Value>(&raw).unwrap());
@@ -1429,7 +1429,7 @@ mod tests {
             .unwrap();
         assert_eq!(packet["data"]["lots"][0]["id"], lot.id);
         assert!(!load(&*state.db.read().await).unwrap().publish_pending);
-        tick(&state, &room, NOW + 2).await;
+        tick(&state, NOW + 2).await;
         assert!(rx.try_recv().is_err());
     }
 }

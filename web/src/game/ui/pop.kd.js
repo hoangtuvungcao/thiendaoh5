@@ -16,6 +16,7 @@ import { D as te, J as ne, L as re, V as C, Z as w, a as ie, c as ae, et as T, g
 import { o as N, r as P } from "./parts.kd.js";
 import { D as me, E as F, I as he, M as ge, v as _e } from "./layout.kd.js";
 import { t as ve } from "../core/esm.kd.js";
+import { touchUnits } from "./touchUiMetrics.js";
 var I = e(ee(), 1), L = class extends O {
   lh;
   max;
@@ -866,14 +867,17 @@ var wt = { r: k.lg, fill: `#ffffff`, drop: [[2, 0, M(0.24)], [18, 46, `rgba(10,1
     let a2 = t2 * 0.05 * n3;
     e3.strokeStyle = w.navy900, e3.lineWidth = Math.max(2 * n3, t2 * 0.11 * n3), e3.lineCap = `round`, e3.beginPath(), e3.moveTo(a2, a2), e3.lineTo(r2 - a2, i2 - a2), e3.moveTo(r2 - a2, a2), e3.lineTo(a2, i2 - a2), e3.stroke();
   });
-}, Ot = () => a.narrow || a.short ? 22 : 24, kt = (e2) => Ot() * re() / e2.k, At = class extends E {
+}, Ot = () => a.narrow || a.short ? 22 : 24, kt = (e2) => a.touch ? touchUnits(e2, 44, re()) : Ot() * re() / e2.k, At = class extends E {
   constructor(e2, t2, n2, r2) {
     let i2 = kt(e2);
-    super(e2, { w: i2, h: i2, dir: `row`, align: `center`, justify: `center`, ...t2 }, `pop-x4`, Et), this.add(Dt(e2, t2.w ?? i2)), this.onTap(n2);
+    super(e2, { w: i2, h: i2, dir: `row`, align: `center`, justify: `center`, ...t2 }, `pop-x4`, Et);
+    a.touch && (this.lay.w = Math.max(i2, this.lay.w ?? 0), this.lay.h = Math.max(i2, this.lay.h ?? 0));
+    this.add(Dt(e2, this.lay.w ?? i2)), this.onTap(n2);
   }
 }, jt = class extends E {
   constructor(e2, t2, n2) {
-    super(e2, { w: t2, h: t2, dir: `row`, align: `center`, justify: `center` }, `pop-x4`, Et), this.add(Dt(e2, t2)), this.onTap(n2);
+    let r2 = a.touch ? Math.max(kt(e2), t2 ?? 0) : t2;
+    super(e2, { w: r2, h: r2, dir: `row`, align: `center`, justify: `center` }, `pop-x4`, Et), this.add(Dt(e2, r2)), this.onTap(n2);
   }
 };
 function Mt(e2, t2) {

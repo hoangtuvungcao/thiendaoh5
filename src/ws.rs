@@ -1,6 +1,9 @@
+use crate::actor_movement::{
+    actor_body_radius, resolve_actor_movement, ActorBody, ActorBodyIndex, PLAYER_BODY_RADIUS,
+};
 use crate::state::{AppState, MapRoom, MonsterInstance, PendingMonsterTelegraph, PlayerRoomEntity};
 use crate::systems::{
-    combat::{execute_skill_cast, normalize_base_element},
+    combat::{execute_repeated_skill_cast, execute_skill_cast, normalize_base_element},
     combat_effects,
     companion_home::handle_companion_home_message,
     cultivation::handle_cultivation_message,
@@ -34,6 +37,17 @@ pub(crate) mod guild_events;
 #[path = "ws_travel.rs"]
 mod travel;
 
+#[path = "ws_world_scheduler.rs"]
+mod world_scheduler;
+
+#[cfg(test)]
+#[path = "ws_movement_tests.rs"]
+mod movement_tests;
+
+#[cfg(test)]
+#[path = "ws_socket_drain_tests.rs"]
+mod socket_drain_tests;
+
 #[cfg(test)]
 #[path = "ws_quiz_reward_tests.rs"]
 mod quiz_reward_tests;
@@ -45,6 +59,10 @@ mod timed_event_tests;
 #[cfg(test)]
 #[path = "ws_consumables_tests.rs"]
 mod consumables_tests;
+
+#[cfg(test)]
+#[path = "ws_tournament_tests.rs"]
+mod tournament_tests;
 
 const MAX_SOCKET_PENDING_MESSAGES: usize = 256;
 const MAX_SOCKET_PENDING_BYTES: usize = 1024 * 1024;
@@ -156,10 +174,20 @@ pub async fn ws_handler(
                 .into_response()
         }
     };
+    // Registration precedes the asynchronous upgrade so shutdown also owns
+    // admitted sockets that have not reached handle_socket or joined a room.
+    let Some(registration) = state.socket_lifecycle.try_register() else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Máy chủ đang bảo trì. Vui lòng thử lại sau.",
+        )
+            .into_response();
+    };
     ws.max_message_size(16 * 1024)
         .max_frame_size(16 * 1024)
         .on_upgrade(move |socket| async move {
             let _permit = permit;
+            let _registration = registration;
             handle_socket(socket, room_name, state).await;
         })
         .into_response()
@@ -221,6 +249,201 @@ fn patch_player_position(
         .or_insert_with(|| json!({}));
     patch["x"] = json!(player.x);
     patch["y"] = json!(player.y);
+}
+
+fn valid_player_map_position(state: &AppState, map: &str, x: f64, y: f64) -> bool {
+    let bounds = state.maps.get(map);
+    let width = bounds.and_then(|m| m["w"].as_f64()).unwrap_or(64.0);
+    let height = bounds.and_then(|m| m["h"].as_f64()).unwrap_or(64.0);
+    x.is_finite()
+        && y.is_finite()
+        && x >= 0.0
+        && y >= 0.0
+        && x < width
+        && y < height
+        && state.map_terrain.get(map).is_none_or(|terrain| {
+            terrain.can_occupy(x, y, PLAYER_BODY_RADIUS)
+        })
+}
+
+/// Repair only invalid saved feet, inside the existing arrival transaction so
+/// the durable character, join payload and room entity use one safe position.
+fn sanitize_arrival_position(state: &AppState, map: &str, ch: &mut Value) -> anyhow::Result<bool> {
+    if ch["x"].as_f64().zip(ch["y"].as_f64()).is_some_and(|(x, y)| {
+        valid_player_map_position(state, map, x, y)
+    }) {
+        return Ok(false);
+    }
+    let spawn = state.maps.get(map).and_then(|m| m["spawn"].as_array());
+    let position = spawn.and_then(|p| Some((p.first()?.as_f64()?, p.get(1)?.as_f64()?)));
+    let Some((x, y)) = position.filter(|&(x, y)| valid_player_map_position(state, map, x, y)) else {
+        anyhow::bail!("Bản đồ không có vị trí xuất phát an toàn.");
+    };
+    ch["x"] = json!(x);
+    ch["y"] = json!(y);
+    Ok(true)
+}
+
+/// A chase/patrol changes coordinates only. Preserve damage/effect fields
+/// already staged in this tick without serializing every timed effect again.
+fn patch_monster_position(
+    patches: &mut serde_json::Map<String, Value>,
+    monster_id: &str,
+    monster: &MonsterInstance,
+) {
+    let patch = patches
+        .entry(monster_id.to_owned())
+        .or_insert_with(|| json!({}));
+    patch["x"] = json!((monster.x * 100.0).round() / 100.0);
+    patch["y"] = json!((monster.y * 100.0).round() / 100.0);
+}
+
+struct RoomBodyIndex {
+    bodies: ActorBodyIndex,
+    players: std::collections::HashMap<String, usize>,
+    monsters: std::collections::HashMap<String, usize>,
+}
+
+impl RoomBodyIndex {
+    fn new(room: &MapRoom) -> Self {
+        let mut bodies = Vec::with_capacity(room.players.len() + room.monsters.len());
+        let mut players = std::collections::HashMap::new();
+        let mut monsters = std::collections::HashMap::new();
+        for (sid, player) in &room.players {
+            if player.hp > 0 && player.action != "dead" {
+                players.insert(sid.clone(), bodies.len());
+                bodies.push(ActorBody {
+                    x: player.x,
+                    y: player.y,
+                    radius: PLAYER_BODY_RADIUS,
+                });
+            }
+        }
+        for (mid, monster) in &room.monsters {
+            if monster.hp > 0 {
+                monsters.insert(mid.clone(), bodies.len());
+                bodies.push(ActorBody {
+                    x: monster.x,
+                    y: monster.y,
+                    radius: actor_body_radius(monster.is_boss || monster.is_world_boss),
+                });
+            }
+        }
+        Self {
+            bodies: ActorBodyIndex::new(bodies),
+            players,
+            monsters,
+        }
+    }
+
+    fn move_actor(
+        &mut self,
+        source: Option<usize>,
+        from: (f64, f64),
+        to: (f64, f64),
+        radius: f64,
+        can_occupy: impl FnMut(f64, f64) -> bool,
+    ) -> (f64, f64) {
+        let nearby = self.bodies.nearby(from, to, radius, source);
+        let position = resolve_actor_movement(from, to, radius, &nearby, can_occupy);
+        if let Some(source) = source {
+            self.bodies.update(
+                source,
+                ActorBody {
+                    x: position.0,
+                    y: position.1,
+                    radius,
+                },
+            );
+        }
+        position
+    }
+
+    fn move_monster(
+        &mut self,
+        id: &str,
+        monster: &mut MonsterInstance,
+        to: (f64, f64),
+        width: f64,
+        height: f64,
+    ) -> bool {
+        let before = (monster.x, monster.y);
+        (monster.x, monster.y) = self.move_actor(
+            self.monsters.get(id).copied(),
+            (monster.x, monster.y),
+            to,
+            actor_body_radius(monster.is_boss || monster.is_world_boss),
+            |x, y| x >= 0.0 && y >= 0.0 && x < width && y < height,
+        );
+        (monster.x - before.0).hypot(monster.y - before.1) > 0.00001
+    }
+
+    fn move_player(
+        &mut self,
+        id: &str,
+        player: &mut PlayerRoomEntity,
+        to: (f64, f64),
+        terrain: Option<&crate::map_terrain::MapTerrain>,
+        mut can_occupy: impl FnMut(f64, f64) -> bool,
+    ) -> bool {
+        let before = (player.x, player.y);
+        let mut terrain_from = before;
+        (player.x, player.y) = self.move_actor(
+            self.players.get(id).copied(),
+            (player.x, player.y),
+            to,
+            PLAYER_BODY_RADIUS,
+            |x, y| {
+                if !can_occupy(x, y)
+                    || terrain.is_some_and(|grid| {
+                        !grid.can_travel(terrain_from, (x, y), PLAYER_BODY_RADIUS)
+                    })
+                {
+                    return false;
+                }
+                terrain_from = (x, y);
+                true
+            },
+        );
+        (player.x - before.0).hypot(player.y - before.1) > 0.00001
+    }
+}
+
+fn nearby_manual_movement_bodies(
+    room: &MapRoom,
+    session_id: &str,
+    to: (f64, f64),
+) -> Vec<ActorBody> {
+    let Some(player) = room.players.get(session_id) else {
+        return Vec::new();
+    };
+    let reach = (to.0 - player.x).hypot(to.1 - player.y) + PLAYER_BODY_RADIUS;
+    if !reach.is_finite() {
+        return Vec::new();
+    }
+    room.players
+        .iter()
+        .filter(|(sid, other)| sid.as_str() != session_id && other.hp > 0 && other.action != "dead")
+        .map(|(_, other)| ActorBody {
+            x: other.x,
+            y: other.y,
+            radius: PLAYER_BODY_RADIUS,
+        })
+        .chain(
+            room.monsters
+                .values()
+                .filter(|monster| monster.hp > 0)
+                .map(|monster| ActorBody {
+                    x: monster.x,
+                    y: monster.y,
+                    radius: actor_body_radius(monster.is_boss || monster.is_world_boss),
+                }),
+        )
+        .filter(|body| {
+            (body.x - player.x).abs() <= reach + body.radius
+                && (body.y - player.y).abs() <= reach + body.radius
+        })
+        .collect()
 }
 
 /// Keep only the target the auto-combat loop can actually use. Previously
@@ -632,6 +855,96 @@ fn restore_motion_patches(
     }
 }
 
+/// Refresh values without inflating ordinary movement into appearance data.
+fn refresh_player_patch(player: &PlayerRoomEntity, patch: &mut serde_json::Map<String, Value>) {
+    let small_motion = patch
+        .keys()
+        .all(|key| matches!(key.as_str(), "x" | "y" | "action"));
+    if small_motion {
+        for (key, value) in patch {
+            *value = match key.as_str() {
+                "x" => json!(player.x),
+                "y" => json!(player.y),
+                _ => json!(player.action),
+            };
+        }
+    } else {
+        let current = serialize_player_entity(player);
+        for (key, value) in patch {
+            if let Some(authoritative) = current.get(key) {
+                *value = authoritative.clone();
+            }
+        }
+    }
+}
+
+/// Include accepted manual input in this tick's single authoritative patch.
+/// A subsequent chase, hit or respawn must win over the queued input sample.
+fn merge_motion_patches(
+    room: &MapRoom,
+    patched_players: &mut serde_json::Map<String, Value>,
+    pending_motion: &serde_json::Map<String, Value>,
+) {
+    for (sid, pending) in pending_motion {
+        let Some(player) = room.players.get(sid) else {
+            continue;
+        };
+        let patch = patched_players
+            .entry(sid.clone())
+            .or_insert_with(|| json!({}));
+        let Some(patch) = patch.as_object_mut() else {
+            continue;
+        };
+        if let Some(pending) = pending.as_object() {
+            for (key, value) in pending {
+                patch.entry(key.clone()).or_insert_with(|| value.clone());
+            }
+        }
+        refresh_player_patch(player, patch);
+        patch.insert("x".into(), json!(player.x));
+        patch.insert("y".into(), json!(player.y));
+    }
+}
+
+fn send_position_correction(
+    tx: &mpsc::UnboundedSender<String>,
+    player: &PlayerRoomEntity,
+    base_speed: f64,
+    reason: &'static str,
+    request: &Value,
+) {
+    let now = Utc::now().timestamp_millis();
+    let effects = combat_effects::serialize(&player.effects, now);
+    let mut correction = json!({
+        "x":player.x,"y":player.y,"now":now,"speed":base_speed,
+        "effects":effects.as_object().map(|effects| effects.values().cloned().collect::<Vec<_>>())
+            .unwrap_or_default(),
+        "reason":reason
+    });
+    copy_movement_identity(request, &mut correction);
+    send_room_msg(tx, "correct", correction);
+}
+
+/// Keep correlation optional for older clients. These values identify a
+/// request, never grant movement credit or override authoritative coordinates.
+fn movement_sequence(request: &Value) -> Option<u64> {
+    request["s"]
+        .as_u64()
+        .filter(|sequence| (1..=9_007_199_254_740_991).contains(sequence))
+}
+
+fn copy_movement_identity(request: &Value, reply: &mut Value) {
+    if let Some(sequence) = movement_sequence(request) {
+        reply["s"] = json!(sequence);
+    }
+    if let Some(epoch) = request["e"]
+        .as_u64()
+        .filter(|epoch| *epoch <= 9_007_199_254_740_991)
+    {
+        reply["e"] = json!(epoch);
+    }
+}
+
 pub fn add_item_to_inventory(
     state: &AppState,
     ch: &mut Value,
@@ -975,6 +1288,9 @@ fn is_garden_map(map: &str) -> bool {
 }
 
 pub(crate) fn room_garden_instance(room: &MapRoom) -> Option<&str> {
+    if let Some(instance) = crate::systems::social_economy::tournament::room_instance(room) {
+        return Some(instance);
+    }
     if let Some(instance) = guild_events::room_instance(room) {
         return Some(instance);
     }
@@ -1007,6 +1323,7 @@ async fn get_character_room(
         || (map == "luanKiemDai" && instance.starts_with('a'))
         || (map == "chuyenMonDai" && instance.starts_with("sect-"))
         || instance.starts_with('w')
+        || crate::systems::social_economy::tournament::private_instance(map, instance)
         || guild_events::private_instance(map, instance);
     if !private {
         return state.get_or_create_room(map, line).await;
@@ -1189,6 +1506,7 @@ pub fn record_monster_kill_for_quests(state: &AppState, ch: &mut Value, monster_
     let now = Utc::now().timestamp_millis();
     crate::systems::consumables::record_bestiary(state, ch, monster_kind, now);
     crate::systems::liveops::record_progress(state, ch, "kill", 1, now);
+    crate::systems::social_relationships::record_partner_kill(ch, now);
     if let Some(monster) = state.monsters_catalog.get(monster_kind) {
         if monster["boss"].is_object() {
             crate::systems::liveops::record_progress(state, ch, "boss", 1, now);
@@ -1211,6 +1529,10 @@ pub fn record_monster_kill_for_quests(state: &AppState, ch: &mut Value, monster_
 }
 
 async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState>) {
+    let mut shutdown = state.socket_shutdown_receiver();
+    if *shutdown.borrow() {
+        return;
+    }
     let (ws_sender, mut ws_receiver) = socket.split();
     let (tx, rx) = mpsc::unbounded_channel::<String>();
 
@@ -1228,7 +1550,12 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
     let mut packet_count = 0_u32;
 
     loop {
+        if *shutdown.borrow() {
+            break;
+        }
         let msg = tokio::select! {
+            biased;
+            _ = shutdown.changed() => break,
             _ = &mut writer_task => {
                 writer_finished = true;
                 break;
@@ -1259,6 +1586,13 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
         let packet: Value = match serde_json::from_str(&text) {
             Ok(v) => v,
             Err(_) => continue,
+        };
+
+        // This is the command admission boundary. It shares a lock with
+        // begin_socket_shutdown, and the guard spans the full handler await.
+        // Shutdown is observed only between commands, never by cancelling one.
+        let Some(_command) = state.socket_lifecycle.try_start_command() else {
+            break;
         };
 
         let op = packet.get("_op").and_then(|v| v.as_str()).unwrap_or("");
@@ -1361,6 +1695,12 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                             account_id,
                             Utc::now().timestamp_millis(),
                         )?;
+                        crate::systems::social_economy::tournament::prepare_join(
+                            &state,
+                            db,
+                            account_id,
+                            Utc::now().timestamp_millis(),
+                        )?;
                         guild_events::prepare_join(
                             &state,
                             db,
@@ -1406,6 +1746,18 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                             if !crate::systems::sect_trial::active(ch)
                                 || ch["_sectTrial"]["instance"].as_str() != Some(instance.as_str())
                             {
+                                map_id = "vanKhe".into();
+                                instance.clear();
+                            }
+                        } else if map_id == "dienVoTruong" {
+                            if !crate::systems::social_economy::tournament::valid_instance(
+                                &state,
+                                db,
+                                ch,
+                                &map_id,
+                                &instance,
+                                Utc::now().timestamp_millis(),
+                            ) {
                                 map_id = "vanKhe".into();
                                 instance.clear();
                             }
@@ -1456,6 +1808,8 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                             ch["x"] = json!(sx);
                             ch["y"] = json!(sy);
                         }
+
+                        sanitize_arrival_position(&state, &map_id, ch)?;
 
                         if let Some(vis) = ch.get_mut("visited").and_then(|v| v.as_array_mut()) {
                             if !vis.iter().any(|x| x.as_str() == Some(&map_id)) {
@@ -1663,7 +2017,7 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
                 last_attack_at: 0,
                 combo_step: 0,
                 dead_at: if hp <= 0 {
-                    Utc::now().timestamp_millis()
+                    crate::systems::combat::bi_ngan::restored_dead_at(&ch_snapshot, now_ms)
                 } else {
                     0
                 },
@@ -1735,8 +2089,15 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
             let (shop_payload, pending_hongbao) = {
                 let db = state.db.read().await;
                 (
-                    crate::systems::shop::view_with_stock(&state, &ch_snapshot, &db.shop_stock, now_ms)
-                        .unwrap_or_else(|_| json!({"buys":{},"sold":{},"availableIds":[],"open":false})),
+                    crate::systems::shop::view_with_stock(
+                        &state,
+                        &ch_snapshot,
+                        &db.shop_stock,
+                        now_ms,
+                    )
+                    .unwrap_or_else(
+                        |_| json!({"buys":{},"sold":{},"availableIds":[],"open":false}),
+                    ),
                     crate::systems::ui_actions::pending_hongbao_packets(&db, account_id, now_ms),
                 )
             };
@@ -1744,6 +2105,7 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
             let mut welcome_pkt = json!({
                 "_op": "welcome",
                 "sessionId": session_id,
+                "capabilities": {"moveAck": true},
                 "roomId": room_id,
                 "name": room_name,
                 "state": full_state,
@@ -1765,7 +2127,9 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
             });
 
             welcome_pkt["messages"].as_array_mut().unwrap().extend(
-                pending_hongbao.into_iter().map(|packet|json!({"type":"chat","data":packet})),
+                pending_hongbao
+                    .into_iter()
+                    .map(|packet| json!({"type":"chat","data":packet})),
             );
 
             if let Some((owner_id, owner_present, guests)) = garden_occupancy {
@@ -1838,7 +2202,18 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
 
     let mut keep_hunting = false;
     if let Some(room_arc) = joined_room {
-        crate::systems::arena::checkpoint(&state, &room_arc, Utc::now().timestamp_millis()).await;
+        if let Err(error) = crate::systems::arena::checkpoint_checked(
+            &state,
+            &room_arc,
+            Utc::now().timestamp_millis(),
+        )
+        .await
+        {
+            tracing::error!(%error, account_id, "Could not commit disconnected arena checkpoint");
+            state.socket_lifecycle.record_cleanup_error(format!(
+                "Could not checkpoint disconnected arena account {account_id}: {error}"
+            ));
+        }
         let mut room = room_arc.write().await;
         if room.map_id != crate::systems::arena::MAP {
             let result = state
@@ -1895,7 +2270,10 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
             match result {
                 Ok(retained) => keep_hunting = retained,
                 Err(error) => {
-                    tracing::error!(%error, account_id, "Could not commit disconnected player checkpoint")
+                    tracing::error!(%error, account_id, "Could not commit disconnected player checkpoint");
+                    state.socket_lifecycle.record_cleanup_error(format!(
+                        "Could not checkpoint disconnected account {account_id}: {error}"
+                    ));
                 }
             }
         }
@@ -1921,6 +2299,7 @@ async fn handle_socket(socket: WebSocket, room_name: String, state: Arc<AppState
             .is_err()
     {
         writer_task.abort();
+        let _ = writer_task.await;
     }
 }
 
@@ -1956,6 +2335,13 @@ async fn handle_client_message(
         }
     }
     if handle_sect_stage(state, room_arc, session_id, account_id, tx, msg_type, &data).await {
+        return;
+    }
+    if crate::systems::social_economy::tournament::handle(
+        state, room_arc, session_id, account_id, tx, msg_type, &data,
+    )
+    .await
+    {
         return;
     }
     if guild_events::handle_message(state, room_arc, session_id, account_id, tx, msg_type, &data)
@@ -2127,7 +2513,7 @@ async fn handle_client_message(
     }
     let service = match msg_type {
         "enhance" | "refine" | "socketOpen" | "gemSet" | "gemTake" | "gemFuse" | "inherit"
-        | "smithCraft" | "reforge" => Some("smith"),
+        | "smithCraft" | "smithTransfer" | "reforge" => Some("smith"),
         "craft" => Some("alchemist"),
         "bankExpand" | "bankPut" | "bankTake" | "bankPutMaterials" | "bankTakeMaterials" => {
             Some("bank")
@@ -2144,7 +2530,7 @@ async fn handle_client_message(
                     _ => "Hãy đến gần quản kho.",
                 },
             );
-            if msg_type == "smithCraft" {
+            if matches!(msg_type, "smithCraft" | "smithTransfer") {
                 send_room_msg(
                     tx,
                     "smithResult",
@@ -2205,23 +2591,31 @@ async fn handle_client_message(
                 let width = bounds.and_then(|m| m["w"].as_f64()).unwrap_or(64.0);
                 let height = bounds.and_then(|m| m["h"].as_f64()).unwrap_or(64.0);
                 let mut p_val = None;
-                let base_speed = {
+                let (base_speed, now_ms) = {
                     let db = state.db.read().await;
                     let Some(ch) = db.characters.get(&account_id) else {
                         return;
                     };
+                    // A busy room or persistence writer may have held either
+                    // lock. Accrue credit and evaluate control effects at the
+                    // actual acceptance time, not before waiting on the room.
+                    let now_ms = Utc::now().timestamp_millis();
+                    let base_speed = ch["stats"]["speed"].as_f64().unwrap_or(4.6);
                     if crate::systems::social_economy::guild_siege::is_map(&room.map_id)
                         && !crate::systems::social_economy::guild_siege::allow_move(
                             &db, &room, account_id, nx, ny, now_ms,
                         )
                     {
                         if let Some(player) = room.players.get(session_id) {
-                            send_room_msg(tx, "correct", json!({"x":player.x,"y":player.y}));
+                            send_position_correction(tx, player, base_speed, "blocked", &data);
                         }
                         return;
                     }
-                    ch["stats"]["speed"].as_f64().unwrap_or(4.6)
+                    (base_speed, now_ms)
                 };
+                let bodies = nearby_manual_movement_bodies(&room, session_id, (nx, ny));
+                let room_map = room.map_id.clone();
+                let room_instance = room_garden_instance(&room).unwrap_or("").to_owned();
                 if let Some(p) = room.players.get_mut(session_id) {
                     let elapsed =
                         now_ms.saturating_sub(p.last_move_at).clamp(0, 2_000) as f64 / 1000.0;
@@ -2230,7 +2624,7 @@ async fn handle_client_message(
                     .clamp(0.0, 30.0);
                     p.movement_credit =
                         (p.movement_credit + elapsed * speed).min((speed * 0.45).max(0.1));
-                    p.last_move_at = now_ms;
+                    p.last_move_at = p.last_move_at.max(now_ms);
                     let distance = (nx - p.x).hypot(ny - p.y);
                     if p.hp <= 0
                         || combat_effects::flag(state, &p.effects, "stun", now_ms)
@@ -2243,9 +2637,50 @@ async fn handle_client_message(
                         || ny >= height
                         || distance > p.movement_credit
                     {
-                        send_room_msg(tx, "correct", json!({"x":p.x,"y":p.y}));
+                        send_position_correction(tx, p, base_speed, "movement_limit", &data);
                         return;
                     }
+                    let requested = (nx, ny);
+                    let mut terrain_from = (p.x, p.y);
+                    let mut terrain_blocked = false;
+                    let terrain = state.map_terrain.get(&room_map);
+                    let (nx, ny) = resolve_actor_movement(
+                        (p.x, p.y),
+                        requested,
+                        PLAYER_BODY_RADIUS,
+                        &bodies,
+                        |x, y| {
+                            if x < 0.0 || y < 0.0 || x >= width || y >= height {
+                                return false;
+                            }
+                            if terrain.is_some_and(|grid| {
+                                !grid.can_travel(terrain_from, (x, y), PLAYER_BODY_RADIUS)
+                            }) {
+                                terrain_blocked = true;
+                                return false;
+                            }
+                            terrain_from = (x, y);
+                            true
+                        },
+                    );
+                    if crate::systems::social_economy::guild_siege::is_map(&room_map) {
+                        let db = state.db.read().await;
+                        if !crate::systems::social_economy::guild_siege::allow_move_from(
+                            &db,
+                            &room_map,
+                            &room_instance,
+                            account_id,
+                            p.x,
+                            p.y,
+                            nx,
+                            ny,
+                            now_ms,
+                        ) {
+                            send_position_correction(tx, p, base_speed, "blocked", &data);
+                            return;
+                        }
+                    }
+                    let distance = (nx - p.x).hypot(ny - p.y);
                     let progression = match state
                         .commit_player_position_with_progress(account_id, nx, ny)
                         .await
@@ -2254,13 +2689,31 @@ async fn handle_client_message(
                         Err(error) => {
                             tracing::warn!(%error, account_id, "Movement position was not committed");
                             reject_action(tx, &error.to_string());
-                            send_room_msg(tx, "correct", json!({"x":p.x,"y":p.y}));
+                            send_position_correction(tx, p, base_speed, "storage", &data);
                             return;
                         }
                     };
                     p.movement_credit -= distance;
                     p.x = nx;
                     p.y = ny;
+                    if (requested.0 - nx).hypot(requested.1 - ny) > 0.0001 {
+                        send_position_correction(
+                            tx, p, base_speed,
+                            if terrain_blocked { "blocked" } else { "body_collision" },
+                            &data,
+                        );
+                    }
+                    if movement_sequence(&data).is_some() {
+                        // Reply only after the matching character COMMIT and
+                        // room update. The client can retain its prediction
+                        // during an auto-combat handoff until this sample is
+                        // acknowledged, instead of restoring an older patch.
+                        let mut ack = json!({
+                            "x":p.x,"y":p.y,"now":Utc::now().timestamp_millis()
+                        });
+                        copy_movement_identity(&data, &mut ack);
+                        send_room_msg(tx, "moveAck", ack);
+                    }
                     let progressed = progression.is_some();
                     if let Some(mut ch) = progression {
                         p.realm = ch["realm"].as_i64().unwrap_or(p.realm);
@@ -2351,6 +2804,9 @@ async fn handle_client_message(
             }
             if let Some(p) = room.players.get_mut(session_id) {
                 p.auto_combat = on;
+                if !on {
+                    p.target_id = None;
+                }
                 if on && p.meditate {
                     p.meditate = false;
                     p.action.clear();
@@ -2811,67 +3267,10 @@ async fn handle_client_message(
         }
 
         "equip" => {
-            let uid = data.get("uid").and_then(|v| v.as_str()).unwrap_or("");
             if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
-                let mut found_idx = None;
-                if let Some(inv) = ch.get("inventory").and_then(|v| v.as_array()) {
-                    for (i, item) in inv.iter().enumerate() {
-                        if item.get("uid").and_then(|v| v.as_str()) == Some(uid) {
-                            found_idx = Some(i);
-                            break;
-                        }
-                    }
-                }
-                if let Some(idx) = found_idx {
-                    let owned = &ch["inventory"][idx];
-                    let def = owned["id"]
-                        .as_str()
-                        .and_then(|id| state.items_catalog.get(id))
-                        .ok_or_else(|| anyhow::anyhow!("Vật phẩm không hợp lệ."))?;
-                    let level = ch["realm"].as_i64().unwrap_or(0) * 9
-                        + ch["layer"].as_i64().unwrap_or(1)
-                        - 1;
-                    if def["kind"].as_str() != Some("gear")
-                        || owned["qty"].as_i64().unwrap_or(1) != 1
-                        || level < def["reqLevel"].as_i64().unwrap_or(0)
-                        || def
-                            .get("sect")
-                            .and_then(Value::as_str)
-                            .map(|s| Some(s) != ch["sect"].as_str())
-                            .unwrap_or(false)
-                    {
-                        anyhow::bail!("Không thể trang bị vật phẩm này.");
-                    }
-                    let item = ch["inventory"].as_array_mut().unwrap().remove(idx);
-                    let item_id = item.get("id").and_then(|v| v.as_str()).unwrap_or("");
-                    let slot = state
-                        .items_catalog
-                        .get(item_id)
-                        .and_then(|it| it.get("slot"))
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("weapon")
-                        .to_string();
-                    let slot_key = if item_id.starts_with("macNgoc") {
-                        "jade".to_string()
-                    } else {
-                        slot
-                    };
-
-                    let equipment = ch
-                        .get_mut("equipment")
-                        .and_then(|v| v.as_object_mut())
-                        .ok_or_else(|| anyhow::anyhow!("Dữ liệu trang bị không hợp lệ."))?;
-                    if let Some(prev) = equipment.insert(slot_key, item) {
-                        if prev.is_object() {
-                            ch["inventory"].as_array_mut().unwrap().push(prev);
-                        }
-                    }
-                    state.recalculate_character_stats(ch);
-                    record_quest_event(state, ch, "equip");
-                    Ok(())
-                } else {
-                    anyhow::bail!("Không tìm thấy trang bị.")
-                }
+                crate::systems::inventory_smith::equip_owned_item(state, ch, &data)?;
+                state.recalculate_character_stats(ch);
+                Ok(())
             })
             .await
             {
@@ -2880,19 +3279,9 @@ async fn handle_client_message(
         }
 
         "unequip" => {
-            let slot = data.get("slot").and_then(|v| v.as_str()).unwrap_or("");
             if let Some(me_val) = commit_character_state(state, account_id, tx, |ch| {
-                if let Some(item) = ch
-                    .get_mut("equipment")
-                    .and_then(|v| v.as_object_mut())
-                    .and_then(|eq| eq.remove(slot))
-                {
-                    if item.is_object() {
-                        crate::systems::inventory_smith::insert_owned_item(state, ch, item)
-                            .map_err(anyhow::Error::msg)?;
-                    }
-                    state.recalculate_character_stats(ch);
-                }
+                crate::systems::inventory_smith::unequip_owned_item(state, ch, &data)?;
+                state.recalculate_character_stats(ch);
                 Ok(())
             })
             .await
@@ -4047,6 +4436,7 @@ mod tests {
         let (state, room, _tx, _rx) = fixture().await;
         let mut room = room.write().await;
         let mut db = state.db.write().await;
+        room.players.get_mut("test").unwrap().auto_combat = true;
         let (x, y) = {
             let player = &room.players["test"];
             (player.x, player.y)
@@ -4102,7 +4492,10 @@ mod tests {
             player.max_hp = 1000;
         }
         tick_fast_world_progression(&state, &mut room, &mut db, start, false);
-        assert_eq!(db.characters[&1]["trial"]["hitAt"], start + 1300);
+        assert_eq!(
+            db.characters[&1]["trial"]["strikes"][0]["hitAt"],
+            start + 1300
+        );
         let mut first_hit = None;
         for offset in (80..=1440).step_by(80) {
             tick_fast_world_progression(&state, &mut room, &mut db, start + offset, false);
@@ -4248,6 +4641,8 @@ mod tests {
                 banned: false,
                 ban_reason: None,
                 created_at: 0,
+                gamota_user_id: None,
+                gamota_real: false,
             },
         );
         state.active_sessions.insert(1, "test".into());
@@ -4541,6 +4936,10 @@ mod tests {
 
     #[tokio::test]
     async fn character_commands_do_not_publish_or_mutate_when_storage_commit_fails() {
+        // Keep this storage protocol fixture on the canonical clear spawn;
+        // (10, 10) is solid terrain and cannot exercise an accepted move.
+        let (fixture_x, fixture_y) = (11.5, 16.5);
+        let movement_x = fixture_x + 0.1;
         for (command, data) in [
             ("originPick", json!({"id":"thuSinh"})),
             ("questAccept", json!({"id":"commit-command-test"})),
@@ -4556,13 +4955,21 @@ mod tests {
             ("auto", json!({"on":true})),
             ("autoCfg", json!({"hunt":"boss"})),
             ("meditate", json!({})),
-            ("pos", json!({"x":10.1,"y":10.0})),
+            ("pos", json!({"x":movement_x,"y":fixture_y})),
             ("portal", json!({"index":0})),
             ("teleport", json!({"map":"lacPhong","npc":"commit-npc"})),
             ("pkMode", json!({"mode":"party"})),
         ] {
             let (mut state, room, tx, mut rx) = fixture().await;
             let rules = Arc::get_mut(&mut state).expect("isolated test state");
+            assert!(
+                rules.map_terrain["vanKhe"].can_travel(
+                    (fixture_x, fixture_y),
+                    (movement_x, fixture_y),
+                    PLAYER_BODY_RADIUS,
+                ),
+                "The storage fixture must permit its requested movement"
+            );
             rules.quests_by_id.insert(
                 "commit-command-test".into(),
                 json!({
@@ -4577,9 +4984,9 @@ mod tests {
             rules.maps.get_mut("vanKhe").unwrap()["npcs"]
                 .as_array_mut()
                 .unwrap()
-                .push(json!({"id":"commit-npc","x":10,"y":10}));
+                .push(json!({"id":"commit-npc","x":fixture_x,"y":fixture_y}));
             rules.maps.get_mut("vanKhe").unwrap()["portals"] = json!([
-                {"x":10,"y":10,"w":1,"h":1,"to":"vanKhe","tx":12,"ty":12}
+                {"x":fixture_x,"y":fixture_y,"w":1,"h":1,"to":"vanKhe","tx":12,"ty":12}
             ]);
             if command == "teleport" {
                 rules.npcs_catalog.get_mut("commit-npc").unwrap()["role"] = json!("teleport");
@@ -4603,8 +5010,8 @@ mod tests {
                 } else {
                     json!({"active":{"commit-command-test":[1]},"done":[]})
                 };
-                ch["x"] = json!(10.0);
-                ch["y"] = json!(10.0);
+                ch["x"] = json!(fixture_x);
+                ch["y"] = json!(fixture_y);
                 if command == "teleport" {
                     ch["visited"] = json!(["vanKhe", "lacPhong"]);
                 }
@@ -4612,8 +5019,8 @@ mod tests {
             {
                 let mut current = room.write().await;
                 let player = current.players.get_mut("test").unwrap();
-                player.x = 10.0;
-                player.y = 10.0;
+                player.x = fixture_x;
+                player.y = fixture_y;
             }
             state.mutate_persisted(|_| Ok(())).await.unwrap();
             let before = state.db.read().await.characters.clone();
@@ -4636,8 +5043,8 @@ mod tests {
             assert!(rejected, "{command} must reject its failed commit");
             if command == "pos" {
                 let current = room.read().await;
-                assert_eq!(current.players["test"].x, 10.0);
-                assert_eq!(current.players["test"].y, 10.0);
+                assert_eq!(current.players["test"].x, fixture_x);
+                assert_eq!(current.players["test"].y, fixture_y);
                 assert!(take_motion_patches(&state, &current.room_id).is_empty());
             }
             tokio::fs::remove_dir(&obstruction).await.unwrap();
@@ -4652,10 +5059,10 @@ mod tests {
                 // Accepted movement is coalesced for the next world tick.
                 let current = room.read().await;
                 let patches = take_motion_patches(&state, &current.room_id);
-                assert_eq!(patches["test"]["x"], 10.1);
-                assert_eq!(patches["test"]["y"], 10.0);
-                assert_eq!(current.players["test"].x, 10.1);
-                assert_eq!(state.db.read().await.characters[&1]["x"], 10.1);
+                assert_eq!(patches["test"]["x"], movement_x);
+                assert_eq!(patches["test"]["y"], fixture_y);
+                assert_eq!(current.players["test"].x, movement_x);
+                assert_eq!(state.db.read().await.characters[&1]["x"], movement_x);
                 accepted = true;
             }
             assert!(
@@ -5420,6 +5827,328 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn world_hoan_duong_guard_saves_one_monster_dot_and_persists_its_consumption() {
+        let (state, room, _tx, _rx) = fixture().await;
+        authorize_test_player(&state).await;
+        let now = Utc::now().timestamp_millis();
+        {
+            let mut r = room.write().await;
+            r.monsters.clear();
+            let p = r.players.get_mut("test").unwrap();
+            p.hp = 1;
+            combat_effects::apply(
+                &state,
+                &mut p.effects,
+                &json!({"id":"hoanDuong","to":"target","durationMs":8000}),
+                1,
+                500,
+                now,
+            );
+            combat_effects::apply_from(
+                &state,
+                &mut p.effects,
+                &json!({"id":"poison","to":"target","durationMs":5000,"power":100.0}),
+                1,
+                500,
+                now - 1000,
+                Some(combat_effects::DotSource {
+                    account_id: 0,
+                    name: "monster-guard-test".into(),
+                    attack: 100.0,
+                    dot_pct: 0.0,
+                    power: 0.0,
+                    stacks: 1,
+                }),
+            );
+        }
+        let runner = tokio::spawn(run_world_loop(state.clone()));
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                let r = room.read().await;
+                if !r.players["test"].effects.contains_key("hoanDuong") {
+                    assert!(r.players["test"].hp > 0);
+                    assert_eq!(r.players["test"].dead_at, 0);
+                    break;
+                }
+                drop(r);
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(3), async {
+            loop {
+                if room.read().await.players["test"].dead_at > 0 {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            state.db.read().await.characters[&1]["svDeath"]["kind"],
+            "monster"
+        );
+        let saved_effects = state.db.read().await.characters[&1]["effects"].clone();
+        assert!(
+            !combat_effects::restore(&state, &saved_effects, Utc::now().timestamp_millis())
+                .contains_key("hoanDuong")
+        );
+        runner.abort();
+    }
+
+    #[tokio::test]
+    async fn world_partner_dong_sinh_saves_monster_dot_and_publishes_native_cooldown() {
+        let (state, room, tx, mut rx) = fixture().await;
+        authorize_test_player(&state).await;
+        let now = Utc::now().timestamp_millis();
+        {
+            let mut db = state.db.write().await;
+            let mut spouse = db.characters[&1].clone();
+            for (aid, other_name) in [(1, "Spouse"), (2, "Test")] {
+                let ch = if aid == 1 {
+                    db.characters.get_mut(&1).unwrap()
+                } else {
+                    &mut spouse
+                };
+                ch["name"] = json!(if aid == 1 { "Test" } else { "Spouse" });
+                ch["partner"] = json!(other_name);
+                ch["svPartner"] = json!({"since":10,"love":300});
+                ch["stats"]["maxHp"] = json!(500);
+                ch["hp"] = json!(if aid == 1 { 1 } else { 500 });
+            }
+            db.characters.insert(2, spouse);
+            db.accounts.insert(
+                "spouse".into(),
+                crate::state::AccountRecord {
+                    id: 2,
+                    username: "spouse".into(),
+                    password: String::new(),
+                    token: "test-token".into(),
+                    banned: false,
+                    ban_reason: None,
+                    created_at: 0,
+                    gamota_user_id: None,
+                    gamota_real: false,
+                },
+            );
+        }
+        state.active_sessions.insert(2, "spouse".into());
+        {
+            let mut r = room.write().await;
+            r.monsters.clear();
+            let mut spouse = crate::state::test_support::player(2, tx.clone());
+            spouse.session_id = "spouse".into();
+            spouse.name = "Spouse".into();
+            spouse.x = 20.;
+            spouse.hp = 500;
+            spouse.max_hp = 500;
+            r.players.insert("spouse".into(), spouse);
+            let p = r.players.get_mut("test").unwrap();
+            p.hp = 1;
+            p.max_hp = 500;
+            combat_effects::apply_from(
+                &state,
+                &mut p.effects,
+                &json!({"id":"poison","to":"target","durationMs":5000,"power":100.}),
+                1,
+                500,
+                now - 1000,
+                Some(combat_effects::DotSource {
+                    account_id: 0,
+                    name: "partner-guard-test".into(),
+                    attack: 100.,
+                    dot_pct: 0.,
+                    power: 0.,
+                    stacks: 1,
+                }),
+            );
+        }
+        let runner = tokio::spawn(run_world_loop(state.clone()));
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                if state.db.read().await.characters[&1]["dongSinhAt"]
+                    .as_i64()
+                    .unwrap_or(0)
+                    >= now
+                {
+                    let r = room.read().await;
+                    assert!(r.players["test"].hp > 0);
+                    assert_eq!(r.players["test"].dead_at, 0);
+                    assert!(r.players["test"].effects.contains_key("dongSinh"));
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        let packets: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|s| serde_json::from_str(&s).unwrap())
+            .collect();
+        assert!(packets
+            .iter()
+            .any(|p| p["type"] == "me" && p["data"]["dongSinhAt"].as_i64().unwrap_or(0) >= now));
+        runner.abort();
+    }
+
+    #[tokio::test]
+    async fn world_partner_hunt_credits_ordinary_and_special_dot_and_reflection_deaths_once() {
+        for (reflection, special) in [(false, false), (false, true), (true, true)] {
+            let (state, room, tx, mut rx) = fixture().await;
+            authorize_test_player(&state).await;
+            let now = Utc::now().timestamp_millis();
+            {
+                let mut db = state.db.write().await;
+                let mut spouse = db.characters[&1].clone();
+                for (aid, other_name) in [(1, "Spouse"), (2, "Test")] {
+                    let ch = if aid == 1 {
+                        db.characters.get_mut(&1).unwrap()
+                    } else {
+                        &mut spouse
+                    };
+                    ch["name"] = json!(if aid == 1 { "Test" } else { "Spouse" });
+                    ch["map"] = json!("vanKhe");
+                    ch["instance"] = json!("");
+                    ch["line"] = json!(1);
+                    ch["partner"] = json!(other_name);
+                    ch["svPartner"] = json!({"since":10,"love":300});
+                    ch["stats"] = json!({"maxHp":500,"maxMp":100,"def":0,"res":0,
+                        "dodge":0,"reflect":0.5});
+                    ch["hp"] = json!(500);
+                    ch["mp"] = json!(100);
+                    ch["_swordMounted"] = json!(false);
+                    ch["_regenAt"] = json!(now);
+                    ch["pets"] = Value::Null;
+                    ch["svAlly"] = Value::Null;
+                }
+                db.characters.insert(2, spouse);
+                db.accounts.insert(
+                    "spouse".into(),
+                    crate::state::AccountRecord {
+                        id: 2,
+                        username: "spouse".into(),
+                        password: String::new(),
+                        token: "test-token".into(),
+                        banned: false,
+                        ban_reason: None,
+                        created_at: 0,
+                        gamota_user_id: None,
+                        gamota_real: false,
+                    },
+                );
+            }
+            state.active_sessions.insert(2, "spouse".into());
+            let monster_id;
+            {
+                let mut r = room.write().await;
+                let mut spouse = crate::state::test_support::player(2, tx.clone());
+                spouse.session_id = "spouse".into();
+                spouse.name = "Spouse".into();
+                spouse.x = 20.;
+                spouse.hp = 500;
+                spouse.max_hp = 500;
+                r.players.insert("spouse".into(), spouse);
+                let p = r.players.get_mut("test").unwrap();
+                p.hp = 500;
+                p.max_hp = 500;
+                let mut monster = r.monsters.values().next().unwrap().clone();
+                monster_id = monster.id.clone();
+                monster.kind = "huyetLang".into();
+                monster.hp = 1;
+                monster.max_hp = 1000;
+                // Exercise the common world-boss branch, whose reward belongs
+                // to its own domain rather than the ordinary DOT reward path.
+                monster.is_world_boss = special;
+                monster.respawn_at = 0;
+                monster.respawn_ms = 60_000;
+                monster.atk = 100;
+                monster.behavior = "passive".into();
+                monster.aggro_range = 0.;
+                monster.effects.clear();
+                monster.target_session = None;
+                if reflection {
+                    monster.abilities = vec![json!({"id":"partnerHuntTest"})];
+                    monster.pending_telegraph = Some(PendingMonsterTelegraph {
+                        ability_id: "partnerHuntTest".into(),
+                        ability_name: "Hunt test".into(),
+                        target_session: Some("test".into()),
+                        x: 11.5,
+                        y: 16.5,
+                        dir: 0.,
+                        shape: json!({"kind":"circle","radius":2}),
+                        power: 1.,
+                        charge: false,
+                        split: false,
+                        execute_at: now - 1,
+                    });
+                } else {
+                    monster.pending_telegraph = None;
+                    combat_effects::apply_from(
+                        &state,
+                        &mut monster.effects,
+                        &json!({"id":"poison","durationMs":30_000,"power":1.}),
+                        1,
+                        1000,
+                        now - 1000,
+                        Some(combat_effects::DotSource {
+                            account_id: 1,
+                            name: "Test".into(),
+                            attack: 100.,
+                            dot_pct: 0.,
+                            power: 0.,
+                            stacks: 1,
+                        }),
+                    );
+                }
+                r.monsters.clear();
+                r.monsters.insert(monster_id.clone(), monster);
+            }
+            let runner = tokio::spawn(run_world_loop(state.clone()));
+            let result = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+                loop {
+                    if state.db.read().await.characters[&1]["svPartner"]["love"] == 301 {
+                        break;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await;
+            runner.abort();
+            result.expect("both ordinary and domain-owned deaths grant actual shared hunt credit");
+            assert_eq!(room.read().await.monsters[&monster_id].hp, 0);
+            let db = state.db.read().await;
+            let persisted: crate::state::PersistentDb = serde_json::from_slice(
+                &tokio::fs::read(state.data_dir.join("runtime_db.json"))
+                    .await
+                    .unwrap(),
+            )
+            .unwrap();
+            for aid in [1, 2] {
+                assert_eq!(
+                    db.characters[&aid]["svPartner"]["love"], 301,
+                    "reflection={reflection}, special={special}, account={aid}"
+                );
+                assert_eq!(
+                    db.characters[&aid]["svPartnerHunt"]["kills"]
+                        .as_array()
+                        .unwrap()
+                        .len(),
+                    1
+                );
+                assert_eq!(
+                    persisted.characters[&aid]["svPartnerHunt"],
+                    db.characters[&aid]["svPartnerHunt"]
+                );
+            }
+            assert!(std::iter::from_fn(|| rx.try_recv().ok())
+                .map(|s| serde_json::from_str::<Value>(&s).unwrap())
+                .any(|p| p["type"] == "partner"));
+        }
+    }
+
+    #[tokio::test]
     async fn pack_protocol_purchase_and_mail_claim_keep_goods_tradable_once() {
         let (state, room, tx, _rx) = fixture().await;
         state
@@ -5865,6 +6594,7 @@ mod tests {
         {
             let mut db = state.db.write().await;
             let ch = db.characters.get_mut(&1).unwrap();
+            ch["realm"] = json!(1);
             ch["equipment"] = json!({});
             ch["inventory"] = json!([
                 {"uid":"normal-artifact","id":"artifact_1","qty":1,"plus":0,"q":0},
@@ -5882,6 +6612,116 @@ mod tests {
         assert_eq!(ch["equipment"]["jade"]["uid"], "jade");
         assert_eq!(ch["inventory"].as_array().unwrap().len(), 1);
         assert_eq!(ch["inventory"][0]["uid"], "normal-artifact");
+    }
+
+    #[tokio::test]
+    async fn gear_preset_survives_real_unequip_bank_roundtrip_reload_and_failed_commits() {
+        for fault in ["unequip", "bankPut", "bankTake"] {
+            let (mut state, room, tx, mut rx) = fixture().await;
+            let rules = Arc::get_mut(&mut state).unwrap();
+            rules
+                .npcs_catalog
+                .insert("preset-banker".into(), json!({"role":"bank"}));
+            rules.maps.get_mut("vanKhe").unwrap()["npcs"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"id":"preset-banker","x":11.5,"y":16.5}));
+            let item = json!({"id":"wp_thaiHu_1","uid":"saved-weapon","qty":1,"q":4,
+                "plus":7,"star":3,"bound":true,"aff":[["crit",0.02]],"sock":["gem_kim_1"]});
+            {
+                let mut db = state.db.write().await;
+                let ch = db.characters.get_mut(&1).unwrap();
+                ch["inventory"] = json!([item]);
+                ch["equipment"] = json!({});
+                ch["bank"] = json!({"items":[]});
+            }
+            for (command, request) in [
+                ("equip", json!({"uid":"saved-weapon"})),
+                ("gearSave", json!({"i":0})),
+                ("unequip", json!({"slot":"weapon"})),
+                ("bankPut", json!({"uid":"saved-weapon"})),
+                ("bankTake", json!({"uid":"saved-weapon"})),
+                ("gearUse", json!({"i":0})),
+            ] {
+                handle_client_message(&state, &room, "test", 1, &tx, command, request).await;
+                let ch = state.db.read().await.characters[&1].clone();
+                let owned = match command {
+                    "equip" | "gearSave" | "gearUse" => &ch["equipment"]["weapon"],
+                    "bankPut" => &ch["bank"]["items"][0],
+                    _ => &ch["inventory"][0],
+                };
+                assert_eq!(owned, &item, "{command} must move the original instance");
+                if command != "equip" {
+                    assert_eq!(ch["gearSets"][0]["weapon"], "saved-weapon", "{command}");
+                }
+                let packets: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok())
+                    .map(|packet| serde_json::from_str(&packet).unwrap())
+                    .collect();
+                assert!(
+                    packets.iter().any(|packet| packet["type"] == "me"),
+                    "{command}: {packets:?}"
+                );
+                assert!(
+                    packets.iter().all(
+                        |packet| packet["type"] != "toast" || packet["data"]["kind"] != "error"
+                    ),
+                    "{command}: {packets:?}"
+                );
+            }
+            let reopened = AppState::load(state.base_dir.clone()).unwrap();
+            assert_eq!(
+                reopened.db.read().await.characters[&1]["equipment"]["weapon"],
+                item
+            );
+            if fault != "unequip" {
+                handle_client_message(
+                    &state,
+                    &room,
+                    "test",
+                    1,
+                    &tx,
+                    "unequip",
+                    json!({"slot":"weapon"}),
+                )
+                .await;
+            }
+            if fault == "bankTake" {
+                handle_client_message(
+                    &state,
+                    &room,
+                    "test",
+                    1,
+                    &tx,
+                    "bankPut",
+                    json!({"uid":"saved-weapon"}),
+                )
+                .await;
+            }
+            while rx.try_recv().is_ok() {}
+            let before = state.db.read().await.characters[&1].clone();
+            let path = state.data_dir.join("runtime_db.json");
+            let bytes = tokio::fs::read(&path).await.unwrap();
+            tokio::fs::create_dir(state.data_dir.join("runtime_db.json.tmp"))
+                .await
+                .unwrap();
+            let request = if fault == "unequip" {
+                json!({"slot":"weapon"})
+            } else {
+                json!({"uid":"saved-weapon"})
+            };
+            handle_client_message(&state, &room, "test", 1, &tx, fault, request).await;
+            assert_eq!(state.db.read().await.characters[&1], before, "{fault}");
+            assert_eq!(tokio::fs::read(path).await.unwrap(), bytes, "{fault}");
+            let packets: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok())
+                .map(|packet| serde_json::from_str(&packet).unwrap())
+                .collect();
+            assert!(packets
+                .iter()
+                .all(|packet| packet["type"] != "me" && packet["type"] != "wallet"));
+            assert!(packets
+                .iter()
+                .any(|packet| packet["type"] == "toast" && packet["data"]["kind"] == "error"));
+        }
     }
 
     #[tokio::test]
@@ -5958,7 +6798,7 @@ mod tests {
             ch["inventory"] = json!([{"uid":"gems","id":"gem_kim_1","qty":3}]);
         }
         let before = state.db.read().await.characters[&1].clone();
-        for command in ["gemFuse", "inherit", "craft"] {
+        for command in ["gemFuse", "inherit", "craft", "smithTransfer"] {
             handle_client_message(
                 &state,
                 &room,
@@ -5966,7 +6806,7 @@ mod tests {
                 1,
                 &tx,
                 command,
-                json!({"gem":"gem_kim_1","npc":"vuongPhu","from":"source","to":"target"}),
+                json!({"gem":"gem_kim_1","npc":"vuongPhu","from":"source","to":"target","at":7}),
             )
             .await;
         }
@@ -5980,6 +6820,11 @@ mod tests {
         assert!(packets
             .iter()
             .any(|packet| packet.to_string().contains("Đan Sư")));
+        assert!(packets.iter().any(|packet| packet["type"] == "smithResult"
+            && packet["data"] == json!({"at":7,"ok":false,"made":[]})));
+        assert!(packets
+            .iter()
+            .all(|packet| packet["type"] != "me" && packet["type"] != "wallet"));
     }
 
     #[tokio::test]
@@ -6019,6 +6864,8 @@ mod tests {
                 banned: false,
                 ban_reason: None,
                 created_at: 0,
+                gamota_user_id: None,
+                gamota_real: false,
             },
         );
         state.token_to_account.insert("smith-token".into(), 1);
@@ -7291,6 +8138,8 @@ mod tests {
                     banned: false,
                     ban_reason: None,
                     created_at: 0,
+                    gamota_user_id: None,
+                    gamota_real: false,
                 },
             );
             state.token_to_account.insert(token, aid);
@@ -7510,6 +8359,8 @@ mod tests {
                 banned: false,
                 ban_reason: None,
                 created_at: 0,
+                gamota_user_id: None,
+                gamota_real: false,
             },
         );
         state.token_to_account.insert("arena-token".into(), 1);
@@ -7716,6 +8567,8 @@ mod tests {
                 banned: false,
                 ban_reason: None,
                 created_at: 0,
+                gamota_user_id: None,
+                gamota_real: false,
             },
         );
         state.token_to_account.insert("appearance-token".into(), 1);
@@ -7814,6 +8667,8 @@ mod tests {
                 banned: false,
                 ban_reason: None,
                 created_at: 0,
+                gamota_user_id: None,
+                gamota_real: false,
             },
         );
         state.token_to_account.insert("valid-token".into(), 1);
@@ -7853,6 +8708,7 @@ mod tests {
             .unwrap();
         let welcome: Value = serde_json::from_str(welcome.to_text().unwrap()).unwrap();
         assert_eq!(welcome["_op"], "welcome");
+        assert_eq!(welcome["capabilities"]["moveAck"], true);
         assert_eq!(welcome["roomId"], "room_vanKhe_3");
         assert_eq!(state.db.read().await.characters[&1]["line"], 3);
         let (mut duplicate, _) = connect_async(&url).await.unwrap();
@@ -7915,6 +8771,8 @@ mod tests {
                 banned: false,
                 ban_reason: None,
                 created_at: 0,
+                gamota_user_id: None,
+                gamota_real: false,
             },
         );
         state.active_sessions.insert(1, "test".into());
@@ -8083,70 +8941,131 @@ fn progression_tick_due(last: &mut i64, now: i64) -> bool {
 }
 
 pub async fn run_world_loop(state: Arc<AppState>) {
+    let (_shutdown, receiver) = tokio::sync::watch::channel(false);
+    run_world_loop_until_shutdown(state, receiver).await;
+}
+
+/// Stop admitting simulation work before draining existing room commits.
+/// The caller must await this task before revoking its storage authority.
+pub async fn run_world_loop_until_shutdown(
+    state: Arc<AppState>,
+    mut shutdown: tokio::sync::watch::Receiver<bool>,
+) {
     // 12.5 Hz (80ms) authoritative tick loop matching the client's 160ms interpolation buffer
     let mut interval = tokio::time::interval(std::time::Duration::from_millis(80));
     // Simulation uses wall-clock deadlines. Replaying missed ticks in a burst
     // only piles additional transactions onto an already overloaded VPS.
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut rooms = world_scheduler::RoomTickScheduler::new(32);
+    let mut housekeeping = tokio::task::JoinSet::new();
     let mut last_tide_tick = 0_i64;
-    // Keep slow online-time maintenance in a separate one-second transaction;
-    // combat progression and sword transitions stay on the 80ms tick.
-    let mut last_progression_tick = 0_i64;
+    let mut start_room = |room, now_ms, progression_due, motion_seconds| {
+        let state = state.clone();
+        async move { tick_world_room(state, room, now_ms, progression_due, motion_seconds).await }
+    };
     loop {
-        interval.tick().await;
-        let now_ms = Utc::now().timestamp_millis();
-        let progression_due = progression_tick_due(&mut last_progression_tick, now_ms);
-        let cfg = state.config.read().await.clone();
-        crate::systems::social_trade::tick(&state, now_ms).await;
-        if now_ms.saturating_sub(last_tide_tick) >= 1000 {
-            crate::systems::tide::tick(&state, now_ms).await;
-            last_tide_tick = now_ms;
+        if *shutdown.borrow() {
+            break;
         }
-        let room_arcs: Vec<Arc<RwLock<MapRoom>>> =
-            state.rooms.iter().map(|r| r.value().clone()).collect();
-
-        for room_arc in room_arcs {
-            if progression_due {
-                let candidates: Vec<_> = {
-                    let room = room_arc.read().await;
-                    let db = state.db.read().await;
-                    room.players
-                        .iter()
-                        .filter_map(|(sid, p)| {
-                            let start = crate::systems::ui_actions::automatic_war_intent(
-                                db.characters.get(&p.account_id)?,
-                                now_ms,
-                            )?;
-                            (p.hp > 0
-                                && p.dead_at == 0
-                                && !p.tx.is_closed()
-                                && db.characters[&p.account_id]["instance"]
-                                    .as_str()
-                                    .is_none_or(str::is_empty))
-                            .then(|| (sid.clone(), p.account_id, p.tx.clone(), start))
-                        })
-                        .collect()
-                };
-                for (sid, aid, tx, start) in candidates {
-                    guild_events::automatic_war_join(
-                        &state, &room_arc, &sid, aid, &tx, now_ms, start,
-                    )
-                    .await;
-                }
+        tokio::select! {
+            biased;
+            _ = shutdown.changed() => break,
+            _ = interval.tick() => {},
+            _ = rooms.join_next(), if rooms.has_jobs() => {
+                rooms.fill_slots(&mut start_room);
+                continue;
             }
-            guild_events::tick(&state, &room_arc, now_ms).await;
-            crate::systems::guild_auction::tick(&state, &room_arc, now_ms).await;
-            let mut auto_casts = Vec::new();
-            let mut med_updates = Vec::new();
-            let mut removed_sessions = Vec::new();
-
-            {
-                let mut room = room_arc.write().await;
-                if room.players.is_empty() {
-                    continue;
+        }
+        if *shutdown.borrow() {
+            break;
+        }
+        let now_ms = Utc::now().timestamp_millis();
+        while let Some(result) = housekeeping.try_join_next() {
+            if let Err(error) = result {
+                tracing::error!(%error, "Global world maintenance failed");
+            }
+        }
+        if housekeeping.is_empty() {
+            let global_state = state.clone();
+            let tide_due = now_ms.saturating_sub(last_tide_tick) >= 1_000;
+            if tide_due {
+                last_tide_tick = now_ms;
+            }
+            housekeeping.spawn(async move {
+                crate::systems::social_trade::tick(&global_state, now_ms).await;
+                if tide_due {
+                    crate::systems::tide::tick(&global_state, now_ms).await;
                 }
-                let pending_motion = take_motion_patches(&state, &room.room_id);
-                let result = commit_room_change(&state, &mut room, |db, room| {
+                // Auction settlement scans all online rooms. Run it once as
+                // global maintenance so an unrelated room lock cannot stop
+                // every room's combat/movement tick at the same auction edge.
+                crate::systems::guild_auction::tick(&global_state, now_ms).await;
+            });
+        }
+        let room_arcs = state
+            .rooms
+            .iter()
+            .map(|room| (room.key().clone(), room.value().clone()))
+            .collect();
+        rooms.dispatch(room_arcs, now_ms, &mut start_room);
+    }
+    rooms.drain().await;
+    while let Some(result) = housekeeping.join_next().await {
+        if let Err(error) = result {
+            tracing::error!(%error, "Global world maintenance failed during shutdown");
+        }
+    }
+}
+
+async fn tick_world_room(
+    state: Arc<AppState>,
+    room_arc: Arc<RwLock<MapRoom>>,
+    now_ms: i64,
+    progression_due: bool,
+    motion_seconds: f64,
+) {
+    // A queued room uses current deadlines rather than replaying an old frame.
+    let now_ms = now_ms.max(Utc::now().timestamp_millis());
+    let cfg = state.config.read().await.clone();
+    {
+        if progression_due {
+            let candidates: Vec<_> = {
+                let room = room_arc.read().await;
+                let db = state.db.read().await;
+                room.players
+                    .iter()
+                    .filter_map(|(sid, p)| {
+                        let start = crate::systems::ui_actions::automatic_war_intent(
+                            db.characters.get(&p.account_id)?,
+                            now_ms,
+                        )?;
+                        (p.hp > 0
+                            && p.dead_at == 0
+                            && !p.tx.is_closed()
+                            && db.characters[&p.account_id]["instance"]
+                                .as_str()
+                                .is_none_or(str::is_empty))
+                        .then(|| (sid.clone(), p.account_id, p.tx.clone(), start))
+                    })
+                    .collect()
+            };
+            for (sid, aid, tx, start) in candidates {
+                guild_events::automatic_war_join(&state, &room_arc, &sid, aid, &tx, now_ms, start)
+                    .await;
+            }
+        }
+        guild_events::tick(&state, &room_arc, now_ms).await;
+        let mut auto_casts = Vec::new();
+        let mut med_updates = Vec::new();
+        let mut removed_sessions = Vec::new();
+
+        {
+            let mut room = room_arc.write().await;
+            if room.players.is_empty() {
+                return;
+            }
+            let pending_motion = take_motion_patches(&state, &room.room_id);
+            let result = commit_room_change(&state, &mut room, |db, room| {
                 crate::systems::ui_spar::checkpoint_room(&state, db, room, now_ms)?;
                 let room_accounts: std::collections::HashSet<_> = room.players.values()
                     .map(|player| player.account_id).collect();
@@ -8164,9 +9083,15 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                 }).collect();
                 let mut player_hp_syncs = Vec::new();
                 let mut dot_kills = Vec::new();
+                let mut shared_hunt_deaths = Vec::new();
+                let mut fallen_altar_enemies: Vec<(f64, f64, Option<String>)> = Vec::new();
                 let mut removed = Vec::new();
+                let room_id = room.room_id.clone();
                 let room_map = room.map_id.clone();
                 let room_instance = room_garden_instance(&room).map(str::to_owned);
+                let map_bounds = state.maps.get(&room_map);
+                let map_width = map_bounds.and_then(|map| map["w"].as_f64()).unwrap_or(64.0);
+                let map_height = map_bounds.and_then(|map| map["h"].as_f64()).unwrap_or(64.0);
                 let arena_bots = room
                     .players
                     .iter()
@@ -8263,6 +9188,9 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     }
                 }
 
+                let mut near_partners = crate::systems::partner_combat::refresh_pair_effects(&state, db, room, now_ms);
+                crate::systems::partner_combat::tick_dual_cultivation(&state, db, room, now_ms);
+                crate::systems::partner_combat::mark_daily_near(db, room, &near_partners, now_ms);
                 let account_sessions: std::collections::HashMap<u64, String> = room
                     .players
                     .iter()
@@ -8335,6 +9263,17 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 number(stats, "dmgTakenPct"), now_ms).min(*hp).max(0);
                             let before_hp = *hp;
                             *hp -= dealt;
+                            if source == 0 {
+                                if let Some(character) = db.characters.get(&target_account) {
+                                    crate::systems::combat::bi_ngan::save_from_monster(
+                                        character, effects, hp, p.max_hp, &room_map, now_ms,
+                                    );
+                                }
+                                crate::systems::partner_combat::save_from_monster(
+                                    &state, db, near_partners.get(&target_account), effects, hp,
+                                    p.max_hp, now_ms,
+                                );
+                            }
                             if crate::systems::ui_spar::note_hit(db,source,target_account,before_hp,*hp,now_ms)? {
                                 *hp = (*hp).max(1);
                             }
@@ -8363,6 +9302,12 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                             p.meditate = false;
                             p.auto_combat = false;
                             p.target_id = None;
+                            crate::systems::combat::bi_ngan::record_death(db, p,
+                                if tick.dots.last().is_some_and(|dot|dot.source_account_id > 0) {
+                                    "player"
+                                } else { "monster" }, now_ms);
+                            fallen_altar_enemies.push((p.x,p.y,Some(sid.clone())));
+                            crate::systems::partner_combat::remove_dead(&mut near_partners, p.account_id);
                             fx_events.push(json!({"k":"death","id":sid,"by":"dot"}));
                             send_room_msg(
                                 &p.tx,
@@ -8403,7 +9348,9 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                 crate::systems::ui_spar::checkpoint_room(&state, db, room, now_ms)?;
                 for sid in patched_players.keys().cloned().collect::<Vec<_>>() {
                     if let Some(p)=room.players.get(&sid) {
-                        patched_players.insert(sid,serialize_player_entity(p));
+                        if let Some(patch) = patched_players.get_mut(&sid).and_then(Value::as_object_mut) {
+                            refresh_player_patch(p, patch);
+                        }
                     }
                 }
                 for (killer, victim) in soul_dot_deaths {
@@ -8453,6 +9400,10 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 .into_iter()
                                 .max_by(|a, b| a.1 .0.cmp(&b.1 .0).then_with(|| b.0.cmp(&a.0)));
                             if let Some((killer_account_id, (_, killer_name))) = killer {
+                                if !sect_stage::is_training_dummy(&mid)
+                                    && !crate::systems::tong_van::is_cart(&m.kind) {
+                                    fallen_altar_enemies.push((m.x, m.y, None));
+                                }
                                 m.action = "dead".to_owned();
                                 if !m.is_world_boss && !crate::systems::tong_van::is_cart(&m.kind) {
                                     m.respawn_at = crate::systems::combat::monster_respawn_at(
@@ -8460,6 +9411,13 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                         now_ms,
                                         cfg.combat.monster_respawn_multiplier,
                                     );
+                                }
+                                if !sect_stage::is_training_dummy(&mid)
+                                    && !crate::systems::tong_van::is_cart(&m.kind) {
+                                    shared_hunt_deaths.push((killer_account_id,
+                                        crate::systems::combat::monster_death_receipt(
+                                            &room_id, &mid, m.respawn_at, now_ms,
+                                        )));
                                 }
                                 m.target_session = None;
                                 m.pending_telegraph = None;
@@ -8563,6 +9521,7 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                 // 2. Monster & Boss AI: Telegraph execution, Aggro, Chase, Abilities & Patrol
                 let mut monster_damage_to_players = Vec::<QueuedMonsterHit>::new();
                 let mut summoned = Vec::new();
+                let mut monster_bodies = RoomBodyIndex::new(room);
 
                 for (mid, m) in room.monsters.iter_mut() {
                     if m.hp <= 0 {
@@ -8644,14 +9603,15 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                     .and_then(|v| v.as_f64())
                                     .unwrap_or(4.0)
                                     * 0.72;
-                                m.x = (m.x + tele.dir.cos() * len).clamp(
+                                let nx = (m.x + tele.dir.cos() * len).clamp(
                                     (m.spawn_x - 10.0).max(2.0),
                                     m.spawn_x + m.spawn_w + 10.0,
                                 );
-                                m.y = (m.y + tele.dir.sin() * len).clamp(
+                                let ny = (m.y + tele.dir.sin() * len).clamp(
                                     (m.spawn_y - 10.0).max(2.0),
                                     m.spawn_y + m.spawn_h + 10.0,
                                 );
+                                monster_bodies.move_monster(mid, m, (nx, ny), map_width, map_height);
                                 fx_events.push(json!({
                                     "k": "move",
                                     "id": mid,
@@ -8659,12 +9619,18 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                     "y": m.y,
                                     "kind": "dash"
                                 }));
+                                // Charge resolution may also apply the
+                                // ability's self effects immediately above.
+                                // Keep those fields in the charge snapshot.
                                 patched_monsters.insert(mid.clone(), serialize_monster(m));
                             }
 
                             fx_events.push(json!({
                                 "k": "boom",
                                 "from": mid,
+                                "monster": m.kind,
+                                "ability": tele.ability_id,
+                                "name": tele.ability_name,
                                 "x": tele.x,
                                 "y": tele.y,
                                 "dir": tele.dir,
@@ -8722,11 +9688,8 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     let spawn_cy = m.spawn_y + m.spawn_h * 0.5;
                     let dist_from_spawn =
                         ((m.x - spawn_cx).powi(2) + (m.y - spawn_cy).powi(2)).sqrt();
-                    let leash_dist = if m.is_boss || m.is_world_boss {
-                        22.0
-                    } else {
-                        15.0
-                    };
+                    let ordinary_monster = !m.is_boss && !m.is_world_boss;
+                    let leash_dist = if ordinary_monster { 15.0 } else { 22.0 };
 
                     if dist_from_spawn > leash_dist {
                         m.target_session = None;
@@ -8741,13 +9704,23 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 && !protected_monster_targets.contains(&(mid.clone(), p.1)))
                         {
                             let d = ((px - m.x).powi(2) + (py - m.y).powi(2)).sqrt();
-                            if d <= leash_dist {
+                            let player_in_territory = !ordinary_monster
+                                || (px - spawn_cx).hypot(py - spawn_cy) <= leash_dist;
+                            if d <= leash_dist && player_in_territory {
                                 target_info = Some((sid.clone(), *px, *py, *prealm, *player_layer));
                             } else {
                                 m.target_session = None;
+                                if ordinary_monster {
+                                    m.patrol_x = spawn_cx;
+                                    m.patrol_y = spawn_cy;
+                                }
                             }
                         } else {
                             m.target_session = None;
+                            if ordinary_monster {
+                                m.patrol_x = spawn_cx;
+                                m.patrol_y = spawn_cy;
+                            }
                         }
                     }
 
@@ -8760,8 +9733,9 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         let mut best_d = m.aggro_range;
                         for (sid, account, px, py, php, prealm, player_layer, med) in &player_snapshots
                         {
-                            if *php <= 0 || *med || protected_monster_targets.contains(&(mid.clone(), *account)) || (!m.is_boss && !m.is_world_boss
-                                && cart_protected_accounts.contains(account)) {
+                            if *php <= 0 || *med || protected_monster_targets.contains(&(mid.clone(), *account)) || (ordinary_monster
+                                && (cart_protected_accounts.contains(account)
+                                    || (px - spawn_cx).hypot(py - spawn_cy) > leash_dist)) {
                                 continue;
                             }
                             let d = ((px - m.x).powi(2) + (py - m.y).powi(2)).sqrt();
@@ -8833,6 +9807,10 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                     fx_events.push(json!({
                                         "k": "tele",
                                         "from": mid,
+                                        "monster": m.kind,
+                                        "ability": ab_id,
+                                        "name": ab["name"],
+                                        "el": normalize_base_element(&m.element),
                                         "x": tx,
                                         "y": ty,
                                         "dir": dir,
@@ -8888,13 +9866,14 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                     ))
                                 .max(0.0);
                             let step =
-                                (m.speed.max(1.8) * speed_mult * 0.08).min(dist - atk_range * 0.85);
+                                (m.speed.max(1.8) * speed_mult * motion_seconds).min(dist - atk_range * 0.85);
                             if step > 0.01 {
                                 let dx = (px - m.x) / dist;
                                 let dy = (py - m.y) / dist;
-                                m.x += dx * step;
-                                m.y += dy * step;
-                                patched_monsters.insert(mid.clone(), serialize_monster(m));
+                                let to = (m.x + dx * step, m.y + dy * step);
+                                if monster_bodies.move_monster(mid, m, to, map_width, map_height) {
+                                    patch_monster_position(&mut patched_monsters, mid, m);
+                                }
                             }
                         } else {
                             let eff_atk_ms = if m.enraged {
@@ -8914,7 +9893,10 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 fx_events.push(json!({
                                     "k": "atk",
                                     "from": mid,
-                                    "to": tsid
+                                    "to": tsid,
+                                    "monster": m.kind,
+                                    "proj": state.monsters_catalog.get(&m.kind)
+                                        .and_then(|def| def["projectile"].as_str())
                                 }));
                                 monster_damage_to_players.push(QueuedMonsterHit {
                                     monster_id: mid.clone(),
@@ -8938,10 +9920,11 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         let pdy = m.patrol_y - m.y;
                         let pdist = (pdx * pdx + pdy * pdy).sqrt();
                         if pdist > 0.06 {
-                            let step = (m.speed.max(1.5) * 0.38 * 0.08).min(pdist);
-                            m.x += (pdx / pdist) * step;
-                            m.y += (pdy / pdist) * step;
-                            patched_monsters.insert(mid.clone(), serialize_monster(m));
+                            let step = (m.speed.max(1.5) * 0.38 * motion_seconds).min(pdist);
+                            let to = (m.x + (pdx / pdist) * step, m.y + (pdy / pdist) * step);
+                            if monster_bodies.move_monster(mid, m, to, map_width, map_height) {
+                                patch_monster_position(&mut patched_monsters, mid, m);
+                            }
                         } else if now_ms >= m.next_patrol_at {
                             let mut rng = rand::thread_rng();
                             let w = m.spawn_w.max(2.0);
@@ -9122,6 +10105,19 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 }
                             }
                         }
+                        if let Some(character) = db.characters.get(&p.account_id) {
+                            if crate::systems::combat::bi_ngan::save_from_monster(
+                                character, &mut p.effects, &mut p.hp, p.max_hp, &room_map, now_ms,
+                            ) {
+                                fx_events.push(json!({"k":"heal","to":to_sid,"amount":p.hp,"by":"hoanDuong"}));
+                            }
+                        }
+                        if crate::systems::partner_combat::save_from_monster(
+                            &state, db, near_partners.get(&p.account_id), &mut p.effects,
+                            &mut p.hp, p.max_hp, now_ms,
+                        ) {
+                            fx_events.push(json!({"k":"heal","to":to_sid,"amount":p.hp,"by":"dongSinh"}));
+                        }
                         if p.hp <= 0 && !db.characters.get(&p.account_id)
                             .is_some_and(|ch|crate::systems::ui_spar::active(ch,now_ms)) {
                             p.hp = 0;
@@ -9131,6 +10127,9 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                             p.auto_combat = false;
                             p.target_id = None;
                             p.effects.clear();
+                            crate::systems::combat::bi_ngan::record_death(db, p, "monster", now_ms);
+                            fallen_altar_enemies.push((p.x, p.y, Some(to_sid.clone())));
+                            crate::systems::partner_combat::remove_dead(&mut near_partners, p.account_id);
                             fx_events.push(json!({"k": "death", "id": to_sid}));
                             send_room_msg(&p.tx, "died", json!({"mon": mon_kind, "lost": 0}));
                         }
@@ -9148,6 +10147,10 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                             let Some(m) = room.monsters.get_mut(&from_mid) else { continue; };
                             fx_events.push(json!({"k":"hit","from":to_sid,"to":from_mid,"dmg":dealt,"by":"reflect"}));
                             if m.hp <= 0 {
+                                if !sect_stage::is_training_dummy(&from_mid)
+                                    && !crate::systems::tong_van::is_cart(&m.kind) {
+                                    fallen_altar_enemies.push((m.x, m.y, None));
+                                }
                                 m.action = "dead".into();
                                 if !m.is_world_boss && !crate::systems::tong_van::is_cart(&m.kind) {
                                     m.respawn_at = crate::systems::combat::monster_respawn_at(
@@ -9155,6 +10158,13 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                         now_ms,
                                         cfg.combat.monster_respawn_multiplier,
                                     );
+                                }
+                                if !sect_stage::is_training_dummy(&from_mid)
+                                    && !crate::systems::tong_van::is_cart(&m.kind) {
+                                    shared_hunt_deaths.push((killer_account_id,
+                                        crate::systems::combat::monster_death_receipt(
+                                            &room_id, &from_mid, m.respawn_at, now_ms,
+                                        )));
                                 }
                                 m.target_session = None;
                                 m.pending_telegraph = None;
@@ -9191,6 +10201,19 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     }
                 }
 
+                for (x, y, victim) in fallen_altar_enemies {
+                    crate::systems::combat::bi_ngan::enemy_fell(
+                        &state, db, room, x, y, victim.as_deref(), now_ms,
+                    )?;
+                }
+                if !shared_hunt_deaths.is_empty() {
+                    let hunt_partners = crate::systems::partner_combat::nearby(&state, db, room, now_ms);
+                    for (killer, death) in shared_hunt_deaths {
+                        crate::systems::partner_combat::grant_hunt_kill(
+                            db, room, hunt_partners.get(&killer), &death, now_ms,
+                        );
+                    }
+                }
                 crate::systems::soul::tick(&state, db, room, now_ms);
                 // Soul capture/release can change a player after an effect or
                 // monster hit staged its patch earlier in this same tick.
@@ -9262,6 +10285,9 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         .arena
                         .as_ref()
                         .is_none_or(|b| b.settled || now_ms < b.starts_at || now_ms >= b.ends_at);
+                // Damage, summons and respawns may have changed the live body
+                // set since monster AI. Rebuild once before player movement.
+                let mut player_bodies = RoomBodyIndex::new(room);
 
                 for (sid, p) in room.players.iter_mut() {
                     if arena_waiting || in_arena && p.account_id == 0 {
@@ -9303,19 +10329,29 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                             &state, &p.effects, "speedPct", now_ms,
                                         ))
                                     .max(0.0);
-                                let step = (speed.clamp(0.0, 30.0) * 0.08)
+                                let step = (speed.clamp(0.0, 30.0) * motion_seconds)
                                     .min((distance - range * 0.85).max(0.0));
                                 if distance > 0.0 && step > 0.0 {
                                     let nx = p.x + (tx - p.x) / distance * step;
                                     let ny = p.y + (ty - p.y) / distance * step;
-                                    if !crate::systems::social_economy::guild_siege::is_map(&room_map)
-                                        || crate::systems::social_economy::guild_siege::allow_move_from(
-                                            db,&room_map,room_instance.as_deref().unwrap_or(""),
-                                            p.account_id,p.x,p.y,nx,ny,now_ms,
+                                    let terrain = state.map_terrain.get(&room_map);
+                                    let Some((nx, ny)) = terrain.map_or(Some((nx, ny)), |grid| {
+                                        grid.steer_toward(
+                                            (p.x, p.y), (tx, ty), step,
+                                            PLAYER_BODY_RADIUS, range * 0.85,
                                         )
-                                    {
-                                        p.x = nx;
-                                        p.y = ny;
+                                    }) else {
+                                        continue;
+                                    };
+                                    let (ox, oy, aid) = (p.x, p.y, p.account_id);
+                                    if player_bodies.move_player(sid, p, (nx, ny), terrain, |x, y| {
+                                        x >= 0.0 && y >= 0.0 && x < map_width && y < map_height
+                                            && (!crate::systems::social_economy::guild_siege::is_map(&room_map)
+                                                || crate::systems::social_economy::guild_siege::allow_move_from(
+                                                    db,&room_map,room_instance.as_deref().unwrap_or(""),
+                                                    aid,ox,oy,x,y,now_ms,
+                                                ))
+                                    }) {
                                         patch_player_position(&mut patched_players, sid, p);
                                     }
                                 }
@@ -9363,26 +10399,39 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                                 if combat_effects::flag(&state, &p.effects, "root", now_ms) {
                                     continue;
                                 }
-                                let speed = 4.6
+                                let speed = combat_characters
+                                    .get(&p.account_id)
+                                    .map(|ch| number(&ch["stats"], "speed"))
+                                    .unwrap_or(4.6)
                                     * (1.0
                                         + combat_effects::modifier(
                                             &state, &p.effects, "speedPct", now_ms,
                                         ))
                                     .max(0.0);
-                                let step = (speed * 0.08_f64).min(dist - 1.45);
+                                let step = (speed.clamp(0.0, 30.0) * motion_seconds).min(dist - 1.45);
                                 if step > 0.01 {
                                     let dx = (mx - p.x) / dist;
                                     let dy = (my - p.y) / dist;
                                     let nx = p.x + dx * step;
                                     let ny = p.y + dy * step;
-                                    if !crate::systems::social_economy::guild_siege::is_map(&room_map)
-                                        || crate::systems::social_economy::guild_siege::allow_move_from(
-                                            db,&room_map,room_instance.as_deref().unwrap_or(""),
-                                            p.account_id,p.x,p.y,nx,ny,now_ms,
+                                    let terrain = state.map_terrain.get(&room_map);
+                                    let Some((nx, ny)) = terrain.map_or(Some((nx, ny)), |grid| {
+                                        grid.steer_toward(
+                                            (p.x, p.y), (mx, my), step,
+                                            PLAYER_BODY_RADIUS, 1.45,
                                         )
-                                    {
-                                        p.x = nx;
-                                        p.y = ny;
+                                    }) else {
+                                        continue;
+                                    };
+                                    let (ox, oy, aid) = (p.x, p.y, p.account_id);
+                                    if player_bodies.move_player(sid, p, (nx, ny), terrain, |x, y| {
+                                        x >= 0.0 && y >= 0.0 && x < map_width && y < map_height
+                                            && (!crate::systems::social_economy::guild_siege::is_map(&room_map)
+                                                || crate::systems::social_economy::guild_siege::allow_move_from(
+                                                    db,&room_map,room_instance.as_deref().unwrap_or(""),
+                                                    aid,ox,oy,x,y,now_ms,
+                                                ))
+                                    }) {
                                         patch_player_position(&mut patched_players, sid, p);
                                     }
                                 }
@@ -9456,7 +10505,7 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                         if player_hp_syncs.contains(&p.account_id) {
                             send_room_msg(&p.tx, "me", json!({
                                 "hp":p.hp,"mp":p.mp,"x":p.x,"y":p.y,
-                                "effects":ch["effects"],"now":now_ms
+                                "effects":ch["effects"],"dongSinhAt":ch["dongSinhAt"],"now":now_ms
                             }));
                         }
                     }
@@ -9464,11 +10513,17 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                 crate::systems::hoang_lang_secret::checkpoint_room(&state, db, room, now_ms)?;
                 crate::systems::vault::checkpoint_room(&state, db, room, now_ms)?;
                 crate::systems::ui_spar::checkpoint_room(&state, db, room, now_ms)?;
-                for sid in patched_players.keys().cloned().collect::<Vec<_>>() {
-                    if let Some(p)=room.players.get(&sid) {
-                        patched_players.insert(sid,serialize_player_entity(p));
+                // Checkpoints can restore a fighter after auto movement.
+                // Refresh the staged fields without turning an ordinary
+                // coordinate update into another appearance snapshot.
+                for (sid, patch) in &mut patched_players {
+                    if let (Some(player), Some(patch)) =
+                        (room.players.get(sid), patch.as_object_mut())
+                    {
+                        refresh_player_patch(player, patch);
                     }
                 }
+                crate::systems::partner_combat::mark_daily_near(db, room, &near_partners, now_ms);
                 for kill in dot_kills {
                     let killer_account_id = kill.killer_account_id;
                     let credited = crate::systems::combat::credited_accounts(
@@ -9511,6 +10566,7 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                     );
                 }
 
+                merge_motion_patches(room, &mut patched_players, &pending_motion);
                 if !patched_monsters.is_empty()
                     || !patched_players.is_empty()
                     || !removed_summons.is_empty()
@@ -9526,197 +10582,199 @@ pub async fn run_world_loop(state: Arc<AppState>) {
                 crate::systems::arena::checkpoint_in_db(db, room, now_ms);
                 Ok(())
                 }).await;
-                if let Err(error) = result {
-                    restore_motion_patches(&state, &room.room_id, pending_motion);
-                    tracing::error!(%error, "Could not commit authoritative world tick");
-                    continue;
-                }
-                if !pending_motion.is_empty() {
-                    broadcast_room_packet(
-                        &room,
-                        &json!({"_op":"patch", "players": pending_motion}),
-                    );
-                }
-                for (account_id, sid) in removed_sessions {
-                    state.session_devices.remove(&sid);
-                    state
-                        .active_sessions
-                        .remove_if(&account_id, |_, active| active == &sid);
-                }
+            if let Err(error) = result {
+                restore_motion_patches(&state, &room.room_id, pending_motion);
+                tracing::error!(%error, "Could not commit authoritative world tick");
+                return;
             }
-
-            crate::systems::arena::tick(&state, &room_arc, now_ms).await;
-            crate::systems::social_economy::tick_activities(&state, &room_arc, now_ms).await;
-
-            if progression_due {
-                let mut room = room_arc.write().await;
-                let result = commit_room_change(&state, &mut room, |db, room| {
-                    let map_id = room.map_id.clone();
-                    let room_instance = room_garden_instance(&room).map(str::to_owned);
-                    for p in room.players.values_mut() {
-                        if let Some(ch) = db.characters.get_mut(&p.account_id) {
-                            if ch["map"].as_str() != Some(map_id.as_str())
-                                || match room_instance.as_deref() {
-                                    Some(instance) => ch["instance"].as_str() != Some(instance),
-                                    None => !ch["instance"].as_str().is_none_or(str::is_empty),
-                                }
-                            {
-                                continue;
-                            }
-                            let online_at = ch["svOnlineTickAt"].as_i64().unwrap_or(now_ms);
-                            let seen_at = ch["lastSeen"].as_i64().unwrap_or(0);
-                            if now_ms.saturating_sub(seen_at) >= 60_000 || seen_at > now_ms {
-                                ch["lastSeen"] = json!(now_ms);
-                            }
-                            let minutes = now_ms.saturating_sub(online_at).max(0) / 60_000;
-                            if minutes > 0 {
-                                crate::systems::liveops::record_online_minutes(
-                                    &state, ch, minutes, now_ms,
-                                );
-                                ch["svOnlineTickAt"] =
-                                    json!(online_at.saturating_add(minutes.saturating_mul(60_000)));
-                            } else if ch["svOnlineTickAt"].is_null() || online_at > now_ms {
-                                ch["svOnlineTickAt"] = json!(now_ms);
-                            }
-                            if map_id == crate::systems::arena::MAP {
-                                continue;
-                            }
-                            p.max_hp = combat_effects::effective_max_hp(
-                                &state,
-                                ch["stats"]["maxHp"].as_i64().unwrap_or(p.max_hp),
-                                &p.effects,
-                                now_ms,
-                            );
-                            p.max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(p.max_mp).max(0);
-                            p.hp = p.hp.clamp(0, p.max_hp);
-                            p.mp = p.mp.clamp(0, p.max_mp);
-                            ch["hp"] = json!(p.hp);
-                            ch["mp"] = json!(p.mp);
-                            let active_effects = combat_effects::serialize(&p.effects, now_ms);
-                            ch["effects"] = json!(active_effects
-                                .as_object()
-                                .map(|o| o.values().cloned().collect::<Vec<_>>())
-                                .unwrap_or_default());
-                            ch["x"] = json!(p.x);
-                            ch["y"] = json!(p.y);
-                        }
-                    }
-                    Ok(())
-                })
-                .await;
-                if let Err(error) = result {
-                    tracing::error!(%error, "Could not commit world progression tick");
-                }
+            for (account_id, sid) in removed_sessions {
+                state.session_devices.remove(&sid);
+                state
+                    .active_sessions
+                    .remove_if(&account_id, |_, active| active == &sid);
             }
+        }
 
-            crate::systems::combat::execute_pending_pulses(&state, &room_arc, now_ms).await;
-            crate::systems::phap_tuong::tick(&state, &room_arc, now_ms).await;
+        crate::systems::arena::tick(&state, &room_arc, now_ms).await;
+        if progression_due {
+            crate::systems::social_economy::tournament::tick(&state, &room_arc, now_ms).await;
+            crate::systems::mentor_progression::publish(&state, &room_arc).await;
+        }
+        crate::systems::social_economy::tick_activities(&state, &room_arc, now_ms).await;
 
-            for (sid, acc_id, sect, step_idx, is_auto, target_mid) in auto_casts {
-                let Some(p_tx) = room_arc
-                    .read()
-                    .await
-                    .players
-                    .get(&sid)
-                    .map(|p| p.tx.clone())
-                else {
-                    continue;
-                };
-                let skill_id = if is_auto {
-                    state
-                        .choose_auto_skill_for_player(acc_id, &sect, step_idx)
-                        .await
-                } else {
-                    state.find_basic_skill_for_sect(&sect)
-                };
-                execute_skill_cast(
-                    &state,
-                    &room_arc,
-                    &sid,
-                    acc_id,
-                    &p_tx,
-                    &skill_id,
-                    Some(target_mid),
-                )
-                .await;
-            }
-
-            if !med_updates.is_empty() {
-                let mut room = room_arc.write().await;
+        if progression_due {
+            let mut room = room_arc.write().await;
+            let result = commit_room_change(&state, &mut room, |db, room| {
                 let map_id = room.map_id.clone();
-                let result = commit_room_change(&state, &mut room, |db, room| {
-                    let rate = db.tu_vi_rate.max(1.0) * cfg.rates.tu_vi_meditate_multiplier;
-                    let garden_bonuses = crate::systems::companion_home::garden_meditation_bonuses(
-                        &room,
-                        &db.characters,
-                    );
-                    for (sid, acc_id) in med_updates {
-                        let Some(p) = room
-                            .players
-                            .get_mut(&sid)
-                            .filter(|p| p.hp > 0 && p.meditate)
-                        else {
-                            continue;
-                        };
-                        if let Some(ch) = db.characters.get_mut(&acc_id) {
-                            if ch["map"].as_str() != Some(map_id.as_str()) {
-                                continue;
+                let room_instance = room_garden_instance(&room).map(str::to_owned);
+                for p in room.players.values_mut() {
+                    if let Some(ch) = db.characters.get_mut(&p.account_id) {
+                        if ch["map"].as_str() != Some(map_id.as_str())
+                            || match room_instance.as_deref() {
+                                Some(instance) => ch["instance"].as_str() != Some(instance),
+                                None => !ch["instance"].as_str().is_none_or(str::is_empty),
                             }
-                            let cur_tv = ch.get("tuVi").and_then(|v| v.as_i64()).unwrap_or(0);
-                            let add_tv = ((cfg.world.meditate_base_tu_vi_per_tick as f64)
-                                * rate
-                                * (1.0 + garden_bonuses.get(&acc_id).copied().unwrap_or(0.0)))
-                            .round() as i64;
-                            ch["tuVi"] = json!(cur_tv.saturating_add(add_tv));
-                            let max_hp = combat_effects::effective_max_hp(
-                                &state,
-                                ch["stats"]["maxHp"].as_i64().unwrap_or(249),
-                                &p.effects,
-                                now_ms,
-                            );
-                            let max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(90);
-                            let cur_hp = ch.get("hp").and_then(|v| v.as_i64()).unwrap_or(max_hp);
-                            let cur_mp = ch.get("mp").and_then(|v| v.as_i64()).unwrap_or(max_mp);
-                            let add_hp =
-                                ((max_hp as f64) * cfg.world.meditate_hp_regen_pct).round() as i64;
-                            let add_mp =
-                                ((max_mp as f64) * cfg.world.meditate_mp_regen_pct).round() as i64;
-                            ch["hp"] = json!((cur_hp + add_hp.max(5)).min(max_hp));
-                            ch["mp"] = json!((cur_mp + add_mp.max(5)).min(max_mp));
-                            check_auto_layer_up(&state, ch);
-                            p.hp = ch["hp"].as_i64().unwrap_or(p.hp);
-                            p.mp = ch["mp"].as_i64().unwrap_or(p.mp);
-                            p.realm = ch["realm"].as_i64().unwrap_or(p.realm);
-                            p.layer = ch["layer"].as_i64().unwrap_or(p.layer);
-                            p.max_hp = combat_effects::effective_max_hp(
-                                &state,
-                                ch["stats"]["maxHp"].as_i64().unwrap_or(p.max_hp),
-                                &p.effects,
-                                now_ms,
-                            );
-                            p.max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(p.max_mp);
-                            send_room_msg(
-                                &p.tx,
-                                "me",
-                                json!({
-                                    "tuVi": ch["tuVi"],
-                                    "tuViReq": ch["tuViReq"],
-                                    "tuViNext": ch["tuViNext"],
-                                    "canBreakthrough": ch["canBreakthrough"],
-                                    "layer": ch["layer"],
-                                    "hp": ch["hp"],
-                                    "mp": ch["mp"],
-                                    "now": now_ms
-                                }),
-                            );
+                        {
+                            continue;
                         }
+                        let online_at = ch["svOnlineTickAt"].as_i64().unwrap_or(now_ms);
+                        let seen_at = ch["lastSeen"].as_i64().unwrap_or(0);
+                        if now_ms.saturating_sub(seen_at) >= 60_000 || seen_at > now_ms {
+                            ch["lastSeen"] = json!(now_ms);
+                        }
+                        let minutes = now_ms.saturating_sub(online_at).max(0) / 60_000;
+                        if minutes > 0 {
+                            crate::systems::liveops::record_online_minutes(
+                                &state, ch, minutes, now_ms,
+                            );
+                            ch["svOnlineTickAt"] =
+                                json!(online_at.saturating_add(minutes.saturating_mul(60_000)));
+                        } else if ch["svOnlineTickAt"].is_null() || online_at > now_ms {
+                            ch["svOnlineTickAt"] = json!(now_ms);
+                        }
+                        if map_id == crate::systems::arena::MAP {
+                            continue;
+                        }
+                        p.max_hp = combat_effects::effective_max_hp(
+                            &state,
+                            ch["stats"]["maxHp"].as_i64().unwrap_or(p.max_hp),
+                            &p.effects,
+                            now_ms,
+                        );
+                        p.max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(p.max_mp).max(0);
+                        p.hp = p.hp.clamp(0, p.max_hp);
+                        p.mp = p.mp.clamp(0, p.max_mp);
+                        ch["hp"] = json!(p.hp);
+                        ch["mp"] = json!(p.mp);
+                        let active_effects = combat_effects::serialize(&p.effects, now_ms);
+                        ch["effects"] = json!(active_effects
+                            .as_object()
+                            .map(|o| o.values().cloned().collect::<Vec<_>>())
+                            .unwrap_or_default());
+                        ch["x"] = json!(p.x);
+                        ch["y"] = json!(p.y);
                     }
-                    Ok(())
-                })
-                .await;
-                if let Err(error) = result {
-                    tracing::error!(%error, "Could not commit meditation tick");
                 }
+                Ok(())
+            })
+            .await;
+            if let Err(error) = result {
+                tracing::error!(%error, "Could not commit world progression tick");
+            }
+        }
+
+        crate::systems::combat::execute_pending_pulses(&state, &room_arc, now_ms).await;
+        crate::systems::phap_tuong::tick(&state, &room_arc, now_ms).await;
+
+        for (sid, acc_id, sect, step_idx, is_auto, target_mid) in auto_casts {
+            let Some(p_tx) = room_arc
+                .read()
+                .await
+                .players
+                .get(&sid)
+                .map(|p| p.tx.clone())
+            else {
+                continue;
+            };
+            let skill_id = if is_auto {
+                state
+                    .choose_auto_skill_for_player(acc_id, &sect, step_idx)
+                    .await
+            } else {
+                state.find_basic_skill_for_sect(&sect)
+            };
+            execute_repeated_skill_cast(
+                &state,
+                &room_arc,
+                &sid,
+                acc_id,
+                &p_tx,
+                &skill_id,
+                target_mid,
+                is_auto,
+            )
+            .await;
+        }
+
+        if !med_updates.is_empty() {
+            let mut room = room_arc.write().await;
+            let map_id = room.map_id.clone();
+            let result = commit_room_change(&state, &mut room, |db, room| {
+                let rate = db.tu_vi_rate.max(1.0) * cfg.rates.tu_vi_meditate_multiplier;
+                let garden_bonuses = crate::systems::companion_home::garden_meditation_bonuses(
+                    &room,
+                    &db.characters,
+                );
+                let partner_bonuses =
+                    crate::systems::partner_combat::tick_dual_cultivation(&state, db, room, now_ms);
+                for (sid, acc_id) in med_updates {
+                    let Some(p) = room
+                        .players
+                        .get_mut(&sid)
+                        .filter(|p| p.hp > 0 && p.meditate)
+                    else {
+                        continue;
+                    };
+                    if let Some(ch) = db.characters.get_mut(&acc_id) {
+                        if ch["map"].as_str() != Some(map_id.as_str()) {
+                            continue;
+                        }
+                        let cur_tv = ch.get("tuVi").and_then(|v| v.as_i64()).unwrap_or(0);
+                        let add_tv = ((cfg.world.meditate_base_tu_vi_per_tick as f64)
+                            * rate
+                            * (1.0
+                                + garden_bonuses.get(&acc_id).copied().unwrap_or(0.0)
+                                + partner_bonuses.get(&acc_id).copied().unwrap_or(0.0)))
+                        .round() as i64;
+                        ch["tuVi"] = json!(cur_tv.saturating_add(add_tv));
+                        let max_hp = combat_effects::effective_max_hp(
+                            &state,
+                            ch["stats"]["maxHp"].as_i64().unwrap_or(249),
+                            &p.effects,
+                            now_ms,
+                        );
+                        let max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(90);
+                        let cur_hp = ch.get("hp").and_then(|v| v.as_i64()).unwrap_or(max_hp);
+                        let cur_mp = ch.get("mp").and_then(|v| v.as_i64()).unwrap_or(max_mp);
+                        let add_hp =
+                            ((max_hp as f64) * cfg.world.meditate_hp_regen_pct).round() as i64;
+                        let add_mp =
+                            ((max_mp as f64) * cfg.world.meditate_mp_regen_pct).round() as i64;
+                        ch["hp"] = json!((cur_hp + add_hp.max(5)).min(max_hp));
+                        ch["mp"] = json!((cur_mp + add_mp.max(5)).min(max_mp));
+                        check_auto_layer_up(&state, ch);
+                        p.hp = ch["hp"].as_i64().unwrap_or(p.hp);
+                        p.mp = ch["mp"].as_i64().unwrap_or(p.mp);
+                        p.realm = ch["realm"].as_i64().unwrap_or(p.realm);
+                        p.layer = ch["layer"].as_i64().unwrap_or(p.layer);
+                        p.max_hp = combat_effects::effective_max_hp(
+                            &state,
+                            ch["stats"]["maxHp"].as_i64().unwrap_or(p.max_hp),
+                            &p.effects,
+                            now_ms,
+                        );
+                        p.max_mp = ch["stats"]["maxMp"].as_i64().unwrap_or(p.max_mp);
+                        send_room_msg(
+                            &p.tx,
+                            "me",
+                            json!({
+                                "tuVi": ch["tuVi"],
+                                "tuViReq": ch["tuViReq"],
+                                "tuViNext": ch["tuViNext"],
+                                "canBreakthrough": ch["canBreakthrough"],
+                                "layer": ch["layer"],
+                                "hp": ch["hp"],
+                                "mp": ch["mp"],
+                                "now": now_ms
+                            }),
+                        );
+                    }
+                }
+                Ok(())
+            })
+            .await;
+            if let Err(error) = result {
+                tracing::error!(%error, "Could not commit meditation tick");
             }
         }
     }

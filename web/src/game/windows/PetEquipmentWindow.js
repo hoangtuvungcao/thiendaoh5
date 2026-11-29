@@ -102,6 +102,19 @@ function en(e2, t2, n2, r2) {
   return c2 && o2.add(new M(e2, { abs: n2.worn ? { x: 4, y: 2 } : { r: 4, y: 2 } }, { px: J(e2, 17, 12), weight: 900, color: A.danger, halo: `#ffffff`, stroke: 3, shadowY: 0 }, String(c2))), a2.add(new j(e2, { dir: `row`, align: `center`, justify: `center`, h: G(e2, 26, 17), pad: [0, G(e2, 10, 6)] }, `tc-cell-n`, { r: P.pill, fill: A.navy800, drop: [[1, 2, `rgba(20,30,60,0.25)`]] })).add(new M(e2, {}, { px: J(e2, 16.5, 11), weight: 800, color: `#ffffff` }, C(`ui.ml.linesN`, { n: t2.lines.length }))), a2;
 }
 var tn = wt(A.jade500);
+function petEquipmentEmptyStage(e2, t2) {
+  if (!oe.touch || !et()) return () => {};
+  let n2 = e2.hFn, r2 = null;
+  e2.hFn = () => {
+    if (!t2() || !r2?.c.active) return n2();
+    // The caption wraps during arrangement, after the art's first measure.
+    r2.measure();
+    return Math.max(n2(), (r2.lay.abs?.y ?? 0) + r2.mh + G(e2.root, 0, 4));
+  };
+  return (t3) => {
+    r2 = t3, e2.root.dirty();
+  };
+}
 function nn(r2) {
   let p2 = r2.root, h2 = new Rt(), y2 = h2.ui, b2 = new ve(), w2 = (e2) => r2.crash(e2);
   r2.onDispose(() => b2.done()), Nt.slot && (y2.slot = Nt.slot, Nt.slot = ``), Nt.tab ? (y2.tab = Nt.tab, Nt.tab = ``) : h2.pend && (y2.tab = `wash`);
@@ -154,6 +167,7 @@ function nn(r2) {
     }, w2);
   }, w2);
   let R2 = pt(r2, () => F2.shown ? F2.mh : 0, { sw: 345, band: () => G(p2, 0, 244), so: true }), { stage: B2, info: qe2 } = R2, U2 = et(), K2 = R2.infoW, wt2 = () => h2.pet ? St(h2.pet) : tn, Dt2 = B2.tl.add(new vt(p2, { white: true, tint: tn, h: G(p2, 39, 28), padX: G(p2, 12, 10), px: [J(p2, 17, 11.5), J(p2, 22, 14)], label: C(`ui.power.title`), icon: G(p2, 30, 20) }));
+  let reserveEmptyStage = petEquipmentEmptyStage(B2, () => !h2.pet);
   Dt2.icon.add(new Ce(p2, G(p2, 30, 20), `broadsword`)), B2.tl.lay.justify = `center`, B2.plate.shown = false;
   let Bt2 = B2.plate;
   ze(B2, () => {
@@ -173,7 +187,7 @@ function nn(r2) {
         let e3 = R2.short, n4 = Math.round(e3 ? b3 * 0.36 : f2(130, 70)), r4 = e3 ? w3 - b3 * 0.16 : w3 - f2(40, 28);
         t3.add(new Ke(p2, {}, n4, { name: ``, icon: `fox-tail`, on: false })).at(m2, r4);
         let i3 = t3.add(new N(p2, { abs: { x: m2 - b3 * 0.42, y: r4 + n4 / 2 + (e3 ? b3 * 0.03 : s2(10, 3)) }, w: b3 * 0.84, dir: `col`, align: `center`, gap: s2(8, 3) }));
-        e3 || i3.add(new Ve(p2, { w: b3 * 0.84 }, { px: J(p2, 15, 10.5), weight: 700, color: Se.body, align: `center` }, C(`ui.tc.noPetSub`), 1.2)), i3.add(new I(p2, {}, { size: `md`, variant: `line`, icon: `paw-heart`, text: C(`ui.win.companion`), dims: { h: s2(36, 26), pad: [0, s2(14, 9)] }, px: J(p2, 16, 11.5) }, () => se(`companion`)));
+        e3 || i3.add(new Ve(p2, { w: b3 * 0.84 }, { px: J(p2, 15, 10.5), weight: 700, color: Se.body, align: `center` }, C(`ui.tc.noPetSub`), 1.2)), i3.add(new I(p2, {}, { size: `md`, variant: `line`, icon: `paw-heart`, text: C(`ui.win.companion`), dims: { h: s2(36, 26), pad: [0, s2(14, 9)] }, px: J(p2, 16, 11.5) }, () => se(`companion`))), reserveEmptyStage(i3);
       }
       let T2 = Math.round(f2(79, 61)), oe2 = U2 ? ne2 / 2 - s2(0, 76) : b3 * 0.377, E2 = U2 ? [-0.27, 0.14] : [-0.26, 0.34];
       te.forEach((n4, a3) => {

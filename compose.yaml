@@ -48,6 +48,12 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/h5_postgres_password
       PUBLIC_ORIGIN: ${H5_PUBLIC_ORIGIN:?Set the public HTTPS origin in .env}
       CORS_ALLOWED_ORIGINS: ${H5_CORS_ALLOWED_ORIGINS:?Set explicit HTTPS origins in .env}
+      GAMOTA_ENABLED: "${GAMOTA_ENABLED:-false}"
+      GAMOTA_API_KEY: "${GAMOTA_API_KEY:-}"
+      GAMOTA_REF_CODE: "${GAMOTA_REF_CODE:-}"
+      GAMOTA_GAME_ID: "${GAMOTA_GAME_ID:-}"
+      GAMOTA_GOOGLE_CLIENT_ID: "${GAMOTA_GOOGLE_CLIENT_ID:-}"
+      GAMOTA_GTM_ID: "${GAMOTA_GTM_ID:-}"
     secrets:
       - h5_admin_token
       - h5_postgres_password

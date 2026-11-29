@@ -38,6 +38,7 @@ import { D as Pt, E as Ft, M as It, O as Lt, S as Rt, T as zt, b as Bt, c as Vt,
 import { Dt as Qt, M as $t, X as en, Y as tn, Z as nn, gi as rn, hi as an, i as on, kt as sn, li as cn, pt as ln, q as un, ri as dn, t as fn, ui as pn, yi as mn } from "../data/itemsAndEquipmentCatalog.js";
 import { r as hn } from "../core/art.js";
 import { b as gn } from "./itemAndSkillTooltipBuilder.js";
+import { touchUnits } from "./touchUiMetrics.js";
 import { a as _n, n as vn, o as yn, r as bn, t as K } from "../data/money.js";
 import { a as xn, s as Sn } from "../data/reward.js";
 var q = e(Me(), 1);
@@ -1679,7 +1680,7 @@ var Xa = class extends F {
   fitKey = ``;
   constructor(e2, t2, n2) {
     let r2 = D.narrow || D.short, i2 = n2.identity ? Ln[n2.identity] : void 0, a2 = !!i2, o2 = i2 ? Y(i2, 960, r2) : In(n2.identity, r2);
-    super(e2, { dir: `row`, align: `center`, gap: 8, h: o2, pad: n2.identity ? [0, 10, 0, 12] : [0, 6, 0, 8], ...t2 }, n2.identity ? `win-title` : `win-hub-title`, n2.identity ? null : Ka);
+    super(e2, { dir: `row`, align: `center`, gap: 8, h: o2, minH: D.touch ? Tt(e2) : 0, pad: n2.identity ? [0, 10, 0, 12] : [0, 6, 0, 8], ...t2 }, n2.identity ? `win-title` : `win-hub-title`, n2.identity ? null : Ka);
     let s2 = n2.identity ? this.add(new L(e2, { w: 30 })) : null;
     if (i2 && (this.plaque = { shell: i2, gap: s2, close: n2.onClose ? r2 ? `sm` : Bn(i2, o2) : null }), n2.icon && !n2.identity && this.add(qa(e2, n2.icon)), this.tl = this.add(new I(e2, { grow: 1, shrink: 1 }, n2.identity ? { px: e2.fs(a2 ? r2 ? `xl` : `x2` : o2 > 38 ? `xl` : `lg`), weight: 900, color: N.gold100, halo: N.navy950, stroke: 2.5, shadowY: 0, align: `center` } : Ja(e2), n2.title)), this.tl.setLetterSpacing((n2.identity ? 0.04 : 0.01) * e2.fs(`lg`)), n2.onClose) {
       let t3 = Tt(e2), r3 = this.add(new G(e2, { w: t3, h: t3 }, { variant: `seal`, size: this.plaque?.close ?? `xs`, icon: `cross-mark`, round: true, disc: a2 }, n2.onClose)).kids.find((e3) => e3 instanceof B);
@@ -1798,7 +1799,9 @@ var Qa = class {
       let e3 = i2.t / r2, t3 = n2 - i2.b / r2, a3 = e3 + Math.max(0, (t3 - e3 - x2) / 2);
       (this.py === null || !this.locked) && (this.py = a3), l2 = Math.max(e3 + 6 / r2, Math.min(this.py, t3 - 12 / r2 - x2));
     }
-    D.short && !this.moved && (l2 = Math.max(l2, i2.t / r2 + (n2 - (i2.t + i2.b) / r2 - x2) / 2)), D.narrow || (!this.moved && !g2 && (l2 = S2 ? Math.max(p2, Math.min(this.pos.y, n2 - m2 - x2)) : p2 + Math.max(0, (n2 - p2 - m2 - x2) / 2)), this.o.tall && l2 + x2 > n2 - 10 && (l2 = Math.max(p2, n2 - 10 - x2)), c2 + s2 > t2 - 8 && (c2 = Math.max(8, t2 - 8 - s2)), this.pos = { x: c2, y: l2 }), a2.lay.h = x2, a2.mh = x2, a2.arrange(c2, l2, s2, x2), this.apply();
+    D.short && !this.moved && (l2 = Math.max(l2, i2.t / r2 + (n2 - (i2.t + i2.b) / r2 - x2) / 2)), D.narrow || (!this.moved && !g2 && (l2 = S2 ? Math.max(p2, Math.min(this.pos.y, n2 - m2 - x2)) : p2 + Math.max(0, (n2 - p2 - m2 - x2) / 2)), this.o.tall && l2 + x2 > n2 - 10 && (l2 = Math.max(p2, n2 - 10 - x2)), c2 + s2 > t2 - 8 && (c2 = Math.max(8, t2 - 8 - s2)));
+    D.touch && this.shell && (l2 = Math.max(l2, Math.ceil(Vn(this.shell, Y(this.shell, s2, D.narrow || D.short))) + 2 + i2.t / r2));
+    D.narrow || (this.pos = { x: c2, y: l2 }), a2.lay.h = x2, a2.mh = x2, a2.arrange(c2, l2, s2, x2), this.apply();
   }
   homeX(e2, t2) {
     let n2 = (e2 - t2) / 2;
@@ -1818,9 +1821,13 @@ var Qa = class {
     e2.c.setScale(n2).setAlpha(this.f), e2.c.setPosition(Math.round((e2.x + e2.w * (1 - n2) / 2) * t2), Math.round((e2.y + e2.h * (1 - n2) / 2) * t2 - this.lift));
   }
 };
-function $a(e2, t2, n2, r2) {
+function $a(e2, t2, n2, r2, rowH = t2) {
   let i2 = X(e2, t2), a2 = Math.max(D.dev === `phone` ? 0 : -n2 / 2, (e2.panel.x1 - e2.closeX) * i2 - n2 / 2), o2 = Math.max(6, Math.round(a2));
-  return r2 && (r2.lay.dx = o2 - a2, r2.lay.dy = (e2.cut.close.cy - (e2.panel.y0 + e2.panel.paper) / 2) * i2), o2;
+  if (r2) {
+    let dy = (e2.cut.close.cy - (e2.panel.y0 + e2.panel.paper) / 2) * i2, room = Math.max(0, (rowH - n2) / 2);
+    r2.lay.dx = o2 - a2, r2.lay.dy = D.touch ? Math.max(-room, Math.min(room, dy)) : dy;
+  }
+  return o2;
 }
 var eo = (e2, t2, n2) => Math.max(0, Math.ceil((e2.cut.close.cy - (e2.panel.y0 + e2.panel.paper) / 2) * X(e2, t2) + (n2 - t2) / 2 + 2)), to = class extends L {
   im = null;
@@ -1891,6 +1898,9 @@ var io = class {
   titleStop = null;
   shell;
   headH = 38;
+  headerH(closeSize = 0) {
+    return D.touch ? touchUnits(this.root, 44, nt(), Math.max(this.headH, closeSize)) : this.headH;
+  }
   closeSz = `xs`;
   closeBtn;
   drop = 0;
@@ -1925,11 +1935,13 @@ var io = class {
       let [t3, r3, a3] = u2(this.shell);
       n2.innerR = (this.shell.innerR ?? 0) * X(this.shell, this.headH);
       let [o3, s3] = Wn(this.shell, this.headH), c3 = this.foot?.lay.pad, l3 = D.narrow ? 8 : 12;
-      c3 && (c3[1] = Math.max(l3, s3 - r3), c3[3] = Math.max(l3, o3 - t3)), h2.lay.h = this.headH, this.closeSz = D.narrow || D.short ? `sm` : Bn(this.shell, this.headH), this.closeBtn?.set({ size: this.closeSz });
+      c3 && (c3[1] = Math.max(l3, s3 - r3), c3[3] = Math.max(l3, o3 - t3)), this.closeSz = D.narrow || D.short ? `sm` : Bn(this.shell, this.headH), this.closeBtn?.set({ size: this.closeSz });
       let d3 = D.narrow || D.short ? Tt(n2) : Bt(n2, this.closeSz);
       this.closeBtn && (D.narrow || D.short) && (this.closeBtn.lay.w = this.closeBtn.lay.h = d3);
-      let f3 = $a(this.shell, this.headH, d3, this.closeBtn);
-      this.drop = i2 ? 0 : eo(this.shell, this.headH, d3), m2.lay.pad = [0, r3, a3, t3], n2.insetX = t3 + r3, this.body.pinPad = this.drop;
+      h2.lay.h = this.headerH(d3);
+      D.touch && this.titleL && (this.titleL.lay.dy = (this.headH - h2.lay.h) / 2);
+      let f3 = $a(this.shell, this.headH, d3, this.closeBtn, h2.lay.h);
+      this.drop = i2 || D.touch ? 0 : eo(this.shell, this.headH, d3), m2.lay.pad = [0, r3, a3, t3], n2.insetX = t3 + r3, this.body.pinPad = this.drop;
       let p3 = this.pad();
       this.body.content.lay.pad = [Math.max(this.padTop, this.drop), p3[1], p3[2], p3[3]], h2.lay.pad = [0, f3, 0, 12], h2.kids[0].lay.w = Math.max(0, f3 + d3 - 12), this.fitTitle();
     };
@@ -1945,10 +1957,11 @@ var io = class {
   titleBar(e2, t2) {
     let n2 = this.root, r2 = this.scene, i2 = Pn(e2.id, de.npc?.kind), a2 = this.headH, o2 = this.shell, s2 = !o2 && !i2 && D.narrow && !D.short, c2 = o2 ? D.narrow || D.short ? `sm` : Bn(o2, a2) : s2 ? `sm` : `xs`, l2 = o2 ? D.narrow || D.short ? Tt(n2) : Bt(n2, c2, false) : 0;
     this.closeSz = c2;
-    let u2 = o2 ? $a(o2, a2, l2) : 6, d2 = this.frame.add(new F(n2, { dir: `row`, align: `center`, gap: 8, h: a2, pad: [0, u2, 0, 8] }, i2 ? `win-title` : s2 ? `win-hub-title-p` : `win-hub-title`, i2 ? null : s2 ? { ...Ka, h: a2 } : Ka));
+    let u2 = o2 ? $a(o2, a2, l2) : 6, d2 = this.frame.add(new F(n2, { dir: `row`, align: `center`, gap: 8, h: this.headerH(l2), minH: D.touch ? Tt(n2) : 0, pad: [0, u2, 0, 8] }, i2 ? `win-title` : s2 ? `win-hub-title-p` : `win-hub-title`, i2 ? null : s2 ? { ...Ka, h: a2 } : Ka));
     i2 && d2.add(new L(n2, { w: o2 ? Math.max(0, u2 + l2 - 12) : 30 })), e2.icon && !i2 && d2.add(s2 ? qa(n2, e2.icon, Wa.icon, Wa.medal, a2) : qa(n2, e2.icon, dt(20))), this.titleL = d2.add(new I(n2, { grow: 1, shrink: 1 }, o2 ? { px: n2.fs(D.narrow || D.short ? `xl` : `x2`), weight: 800, color: `#ffffff`, halo: N.navy950, stroke: 3, shadowY: 1, align: `center` } : s2 ? { ...Ja(n2), px: Wa.px * Ue() * n2.tz / (ne() * ie()) } : Ja(n2), e2.title)), this.titleL.setLetterSpacing(0.01 * n2.fs(`lg`)), this.titleFull = e2.title, this.titleRole = D.narrow || D.short ? `xl` : `x2`, this.fitTitle();
+    o2 && D.touch && (this.titleL.lay.dy = (a2 - d2.lay.h) / 2);
     let f2 = o2 ? l2 : Tt(n2);
-    if (this.closeBtn = d2.add(new G(n2, { w: f2, h: f2 }, { variant: `seal`, size: c2, icon: `cross-mark`, round: true, disc: !!o2 }, () => this.close())), o2 && $a(o2, a2, l2, this.closeBtn), !t2) {
+    if (this.closeBtn = d2.add(new G(n2, { w: f2, h: f2 }, { variant: `seal`, size: c2, icon: `cross-mark`, round: true, disc: !!o2 }, () => this.close())), o2 && $a(o2, a2, l2, this.closeBtn, d2.lay.h), !t2) {
       d2.c.setInteractive(new q.Geom.Rectangle(0, 0, 1, 1), q.Geom.Rectangle.Contains);
       let e3 = null;
       d2.c.on(q.Input.Events.GAMEOBJECT_POINTER_DOWN, (t4) => {
@@ -2039,7 +2052,7 @@ var io = class {
         n4.shown && !n4.lay.abs && (i2 += n4.mh + (e3.lay.gap ?? 0));
       }
     }
-    return Math.max(80, this.root.maxH - this.headH - r2 - n2 - (this.nav?.mh ?? 0) - t2[0] - t2[2] - i2);
+    return Math.max(80, this.root.maxH - (this.frame.kids[0]?.lay.h ?? this.headerH()) - r2 - n2 - (this.nav?.mh ?? 0) - t2[0] - t2[2] - i2);
   }
   roomBelow(e2) {
     return this.bodyMax() - (this.body.offsetOf(e2) - this.pad()[0]);

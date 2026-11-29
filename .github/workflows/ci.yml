@@ -45,7 +45,7 @@ jobs:
         run: make test
 
       - name: Build backend and production frontend
-        run: make build fe-build
+        run: make release
 
       - name: Verify PostgreSQL import and rollback
         run: make test-postgres-import

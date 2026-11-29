@@ -99,6 +99,8 @@ fn native_cards_and_only_current_room_wine_affect_cultivation_before_receipt_onc
                     username: format!("native-{aid}"),
                     password: "unused".into(),
                     token: p.auth_token.clone(),
+                    gamota_user_id: None,
+                    gamota_real: false,
                     banned: false,
                     ban_reason: None,
                     created_at: 0,

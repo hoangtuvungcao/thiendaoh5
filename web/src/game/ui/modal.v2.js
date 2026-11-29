@@ -46,11 +46,14 @@ var w = e(i(), 1), T = class {
     this.title instanceof g ? this.title.title = e2 : this.titleL && (this.titleL.text = e2);
   }
   bodyMax() {
-    return this.cap === 1 / 0 ? 1 / 0 : Math.max(60, this.cap - 2 - this.title.mh - this.bottom - (this.foot.shown ? this.foot.mh : 0));
+    if (this.cap === 1 / 0) return 1 / 0;
+    this.title.measure(), this.foot.shown && this.foot.measure();
+    return Math.max(t.touch && t.narrow ? 0 : 60, this.cap - 2 - this.title.mh - this.bottom - (this.foot.shown ? this.foot.mh : 0));
   }
   bottom = 0;
   fit() {
     let { w: e2, h: n2 } = this.scrim.inner, r2 = this.o.size(e2, n2), i2 = this.panel;
+    if (t.touch && t.narrow) r2 = { ...r2, w: Math.min(r2.w, e2), ...r2.h === void 0 ? {} : { h: Math.min(r2.h, n2) }, maxH: Math.min(r2.maxH ?? n2, n2) };
     i2.lay.w = r2.w, i2.lay.h = r2.h, this.cap = r2.h ?? r2.maxH ?? 1 / 0;
     let a2 = this.root.shell, o2 = !!this.o.hub, [s2, c2, l2] = a2 ? _(a2, x(a2, r2.w, t.narrow || t.short)) : o2 ? [5, 5, 5] : [0, 0, 0];
     this.bottom = l2, a2 && (this.body.parent.lay.pad = [0, c2, l2, s2]), this.body.hintW = r2.w - (o2 ? 0 : 2) - s2 - c2, this.title instanceof g && this.title.fitPlaque(r2.w), this.title.measure(), this.root.dirty();

@@ -578,7 +578,7 @@ function ai(e2, t2, n2) {
 }
 var oi = (e2) => ({ ...Ye.white, r: e2 });
 function si(e2, n2, i2, a2) {
-  let o2 = n2.root, s2 = (t2) => e2.crash(t2), c2 = (e3) => X(o2, e3), l2 = (e3) => J(o2, e3), u2 = O.dev === `phone`, d2 = u2 && _e.w <= 360, f2 = n2.add(new G(o2, { pad: [c2(i2.hGap), 0, 0, 0] }, { cols: 2, gap: c2(i2.cardGap[0]), rowGap: c2(i2.cardGap[1]), width: () => n2.w || e2.inner() })), p2 = oi(c2(i2.cardR)), m2 = r.map((e3) => {
+  let o2 = n2.root, s2 = (t2) => e2.crash(t2), c2 = (e3) => X(o2, e3), l2 = (e3) => J(o2, e3), u2 = O.dev === `phone`, d2 = u2, f2 = n2.add(new G(o2, { pad: [c2(i2.hGap), 0, 0, 0] }, { cols: 2, gap: c2(i2.cardGap[0]), rowGap: c2(i2.cardGap[1]), width: () => n2.w || e2.inner() })), p2 = oi(c2(i2.cardR)), m2 = r.map((e3) => {
     let t2 = f2.add(new P(o2, { dir: `row`, align: `center`, gap: c2(i2.cGap), h: c2(i2.cardH), pad: [0, c2(i2.plusR), 0, c2(i2.cPad)] }, `attr-card-${c2(i2.cardR)}`, p2)), n3 = new R(o2, c2(i2.icon), Qt[e3]);
     d2 || t2.add(n3);
     let r2 = t2.add(new L(o2, { dir: `col`, align: `stretch`, gap: 0, grow: 1, shrink: 1, w: 0 })), s3 = r2.add(new L(o2, { dir: `col`, align: `stretch` })), u3 = d2 ? s3.add(new L(o2, { dir: `row`, align: `center`, gap: c2(i2.cGap) })) : s3;
@@ -592,17 +592,21 @@ function si(e2, n2, i2, a2) {
     };
     return x2(b2, false), x2(v2, false), { k: e3, value: h3, after: g3, gain: _2, plus: b2, minus: v2, bk: y2, ink: x2, card: t2, mid: r2, top: s3, name: u3, vr: m3 };
   });
-  for (let e3 of m2) {
-    e3.bk.measure(), e3.minus.measure();
-    let t2 = d2 ? e3.vr : e3.top;
-    t2.lay.pad = [0, e3.bk.mw + c2(i2.mGap) + e3.minus.mw, 0, 0], d2 && (t2.lay.minH = Math.max(e3.bk.mh, e3.minus.mh));
-  }
-  let h2 = Math.max(c2(i2.cardH), ...m2.map((e3) => (e3.mid.measure(), e3.mid.mh + c2(8))));
-  for (let e3 of m2) {
-    e3.card.lay.h = h2;
-    let t2 = d2 ? (h2 - e3.mid.mh) / 2 + e3.name.mh + (e3.vr.mh - e3.bk.mh) / 2 : (h2 - c2(i2.plus)) / 2 - h2 * 0.08, n3 = e3.bk.mw, r2 = c2(i2.mGap);
-    e3.bk.lay.abs = { r: c2(i2.plusR), y: t2 }, e3.minus.lay.abs = { r: c2(i2.plusR) + n3 + r2, y: t2 };
-  }
+  let layoutCards = () => {
+    for (let e3 of m2) {
+      e3.bk.measure(), e3.minus.measure();
+      let t2 = d2 ? e3.vr : e3.top, n3 = !u2 || e3.bk.shown || e3.minus.shown;
+      // Portrait names use the whole title row; hidden controls reserve no space.
+      t2.lay.pad = [0, n3 ? e3.bk.mw + c2(i2.mGap) + e3.minus.mw : 0, 0, 0], d2 && (t2.lay.minH = n3 ? Math.max(e3.bk.mh, e3.minus.mh) : 0);
+    }
+    let h2 = Math.max(c2(i2.cardH), ...m2.map((e3) => (e3.mid.measure(), e3.mid.mh + c2(8))));
+    for (let e3 of m2) {
+      e3.card.lay.h = h2;
+      let t2 = d2 ? (h2 - e3.mid.mh) / 2 + e3.name.mh + (e3.vr.mh - e3.bk.mh) / 2 : (h2 - c2(i2.plus)) / 2 - h2 * 0.08, n3 = e3.bk.mw, r2 = c2(i2.mGap);
+      e3.bk.lay.abs = { r: c2(i2.plusR), y: t2 }, e3.minus.lay.abs = { r: c2(i2.plusR) + n3 + r2, y: t2 };
+    }
+  };
+  layoutCards();
   H(f2, () => {
     k.stats, k.attrs, k.sect, pe.locale;
     let e3 = t(gn);
@@ -622,6 +626,7 @@ function si(e2, n2, i2, a2) {
       let y2 = r2 > 0 && l3.has(i3);
       p3.variant !== (y2 ? `green` : `line`) && (p3.set({ variant: y2 ? `green` : `line` }), _2(p3, y2)), g3.set(r2 > 0 && !a2.drafted && i3 === d3), g3.on && s3 && g3.pulse();
     }
+    u2 && layoutCards();
   }, s2);
 }
 var ci = { w: 340, val: 27, gain: 16, icon: 21, lbl: 16.5, row: 27, indent: 0, right: 0, desc: 13.5, btn: [268, 39, 22.5], pad: [9, 15, 14, 21] }, li = { w: 343, val: 20, gain: 13, icon: 14.5, lbl: 12, row: 16.6, indent: 10, right: 20, desc: 10, btn: [195, 30, 15], pad: [8, 15, 6, 15.5] };

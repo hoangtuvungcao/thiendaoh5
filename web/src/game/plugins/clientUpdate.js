@@ -1,5 +1,7 @@
 // Thiên Kiếp Lục — src/game/plugins/clientUpdate.js
-const baseline = document.querySelector("script[data-revision]")?.dataset.revision;
+// Vite's dev HTML is not the built artifact whose revision the backend serves.
+// HMR owns development updates; comparing the two would reload forever.
+const baseline = import.meta.env.DEV ? null : document.querySelector("script[data-revision]")?.dataset.revision;
 let updating = false;
 const updates = baseline ? new EventSource("/api/client-updates") : null;
 function checkRevision(revision) {
@@ -53,7 +55,9 @@ async function update() {
   if ("caches" in window) {
     try {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((key) => key.startsWith("tkl-")).map((key) => caches.delete(key)));
+      // Hash-pinned code is valid across releases; retaining it avoids another
+      // download of every unchanged chunk. The worker bounds this cache.
+      await Promise.all(keys.filter((key) => key.startsWith("tkl-app-")).map((key) => caches.delete(key)));
     } catch {
     }
   }

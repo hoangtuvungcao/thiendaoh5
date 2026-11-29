@@ -57,7 +57,12 @@ var jt = 0.48, Mt = class extends F {
   arrange(e2, t2, n2, r2) {
     this.x = e2, this.y = t2, this.w = n2, this.h = r2, this.c.x = Math.round((e2 + (this.lay.dx ?? 0)) * this.k), this.placeY(t2 + (this.lay.dy ?? 0)), this.bar.lay.w = n2, this.bar.measure();
     let i2 = this.bar.mh, a2 = this.stageOn ? i2 + Math.round(Math.min(Math.max((r2 - i2) * (1 - this.bodyK), this.minStage), Math.max((r2 - i2) * 0.62, (r2 - i2) * (1 - this.bodyK)))) : i2;
-    this.bar.arrange(0, 0, n2, i2), this.stageOn && (this.stage.lay.w = n2, this.stage.lay.h = a2 - i2, this.stage.measure(), this.stage.arrange(0, i2, n2, a2 - i2));
+    this.bar.arrange(0, 0, n2, i2);
+    if (this.stageOn) {
+      this.stage.lay.w = n2, delete this.stage.lay.h, this.stage.measure();
+      // Equipment, power and tools keep their minimum sizes as text grows.
+      a2 = Math.max(a2, i2 + this.stage.mh), this.stage.lay.h = a2 - i2, this.stage.measure(), this.stage.arrange(0, i2, n2, a2 - i2);
+    }
     let [o2, s2] = this.inset;
     this.body?.arrange(o2, a2, n2 - o2 - s2, Math.max(0, r2 - a2)), this.paint();
   }

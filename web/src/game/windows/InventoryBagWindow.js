@@ -12,7 +12,7 @@ import "../data/shared.js";
 import { fo as _, o as v, qo as y, ti as b } from "../network/net.js";
 import { h as x } from "../hud/PartyAndTargetFramesHud.js";
 import { t as S } from "../engine/phaser.js";
-import { F as C, L as ee, Q as w, R as te, U as T, ct as ne, dt as re, i as E, n as D, r as O, rt as ie, tt as k } from "../ui/canvasFlexLayoutNode.js";
+import { F as C, L as ee, Q as w, R as te, U as T, ct as ne, dt as re, i as E, n as D, r as O, rt as ie, tt as k, z as inventoryDensity } from "../ui/canvasFlexLayoutNode.js";
 import { D as ae } from "../ui/layout.js";
 import { _ as oe, c as se, s as ce } from "../ui/pop.js";
 import { a as A, c as le, r as ue } from "../ui/scroll.js";
@@ -150,12 +150,13 @@ var gt = class e2 {
     return this.w.inner();
   }
   fit(e3) {
+    let root = this.w.root, minimum = u.touch ? 44 * inventoryDensity() / root.k : 0;
     if (q()) {
-      let t3 = W(J(this.w.root, Q.m.cell), this.gap)(e3), n3 = V();
-      return { cols: n3 ? Math.ceil(n3 / Math.ceil(n3 / t3.cols)) : t3.cols, size: Math.min(t3.size, J(this.w.root, Q.m.cell) * 1.15) };
+      let t3 = W(Math.max(minimum, J(root, Q.m.cell)), this.gap)(e3), n3 = V();
+      return { cols: n3 ? Math.ceil(n3 / Math.ceil(n3 / t3.cols)) : t3.cols, size: Math.min(t3.size, Math.max(minimum, J(root, Q.m.cell) * 1.15)) };
     }
     if (!u.touch) return Me(ot() ? ct : 8, 4)(e3);
-    let t2 = !u.narrow, n2 = W(de(this.w.root, 33, 44) + (t2 ? 20 : 6), t2 ? 6 : 4)(e3), r2 = V();
+    let t2 = !u.narrow, n2 = W(Math.max(minimum, de(root, 33, 44) + (t2 ? 20 : 6)), t2 ? 6 : 4)(e3), r2 = V();
     return { cols: r2 ? Math.ceil(r2 / Math.ceil(r2 / n2.cols)) : n2.cols, size: n2.size };
   }
   groups(e3) {

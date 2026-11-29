@@ -19,7 +19,7 @@ o(() => {
   D.open = false, O = false;
 });
 function k(e2) {
-  if (D.open || O || !u.on || !a.quests || !g({ here: h.cfg && p(), account: u.account, linked: m(), seen: l(d(u.account)) === `1` }) || x() || _.dialog || _.npc || Object.values(_.windows).some(Boolean) || v(a) < 3 || y()) return;
+  if (D.open || O || h.linkGift !== true || !u.on || !a.quests || !g({ here: h.cfg && p(), account: u.account, linked: m(), seen: l(d(u.account)) === `1` }) || x() || _.dialog || _.npc || Object.values(_.windows).some(Boolean) || v(a) < 3 || y()) return;
   let t2 = n[s.mapId];
   if (!(!t2 || t2.vault || t2.war || t2.instanced)) {
     if (b()) return setTimeout(e2, 600);

@@ -792,11 +792,13 @@ fn strike_player(
     store_runtime(state, db, room, id, &target_ch);
     let mut applied_hits = Vec::new();
     let mut deaths = Vec::new();
+    let mut fallen = Vec::new();
     if lost > 0 {
         applied_hits.push((source.account_id, target_account, lost));
     }
     if target_dead {
         deaths.push((source.account_id, target_account));
+        fallen.push(id.to_owned());
     }
     if lost > 0 {
         if let Some(p) = room
@@ -847,6 +849,7 @@ fn strike_player(
             store_runtime(state, db, room, &source.session_id, &source_ch);
             if source_dead {
                 deaths.push((target_account, source.account_id));
+                fallen.push(source.session_id.clone());
             }
         }
     }
@@ -870,6 +873,18 @@ fn strike_player(
                 super::soul::record_pvp_death(state, db, room, killer, victim, now);
             }
         }
+    }
+    // Record provenance after the runtime snapshots have been stored, then
+    // dispatch each actual death through the same altar rules as direct PvP.
+    for sid in fallen {
+        let Some(player) = room.players.get(&sid) else {
+            continue;
+        };
+        let (x, y) = (player.x, player.y);
+        if room.map_id != super::arena::MAP {
+            super::combat::bi_ngan::record_death(db, player, "player", now);
+        }
+        super::combat::bi_ngan::enemy_fell(state, db, room, x, y, Some(&sid), now)?;
     }
     Ok(())
 }
@@ -900,6 +915,7 @@ fn strike(
         .unwrap_or("")
         .to_owned();
     let reward_presence = super::consumables::room_reward_presence(state, db, room);
+    let near_partners = super::partner_combat::nearby(state, db, room, now);
     let Some(m) = room.monsters.get_mut(id).filter(|m| m.hp > 0) else {
         return Ok(());
     };
@@ -990,7 +1006,10 @@ fn strike(
     let Some(m) = room.monsters.get_mut(id) else {
         return Ok(());
     };
-    if m.hp == 0 {
+    let fallen = if m.hp == 0 {
+        let fallen = (m.x, m.y);
+        let hunt_eligible =
+            !crate::ws::sect_stage::is_training_dummy(id) && !super::tong_van::is_cart(&m.kind);
         m.action = "dead".into();
         if !event && !super::tong_van::is_cart(&m.kind) && !m.is_world_boss {
             m.respawn_at = monster_respawn_at(m, now, respawn_mult);
@@ -1023,6 +1042,22 @@ fn strike(
                 killer_name: p.name.clone(),
                 damage_contributors: std::mem::take(&mut m.damage_contributors),
             });
+        }
+        Some((fallen, hunt_eligible, m.respawn_at))
+    } else {
+        None
+    };
+    if let Some(((x, y), hunt_eligible, respawn_at)) = fallen {
+        super::combat::bi_ngan::enemy_fell(state, db, room, x, y, None, now)?;
+        if hunt_eligible {
+            let receipt = super::combat::monster_death_receipt(&room.room_id, id, respawn_at, now);
+            super::partner_combat::grant_hunt_kill(
+                db,
+                room,
+                near_partners.get(&p.account_id),
+                &receipt,
+                now,
+            );
         }
     }
     Ok(())
@@ -1260,6 +1295,10 @@ fn tick_in_db(
 #[cfg(test)]
 #[path = "phap_tuong_activity_tests.rs"]
 mod activity_tests;
+
+#[cfg(test)]
+#[path = "phap_tuong_death_tests.rs"]
+mod death_tests;
 
 #[cfg(test)]
 mod tests {

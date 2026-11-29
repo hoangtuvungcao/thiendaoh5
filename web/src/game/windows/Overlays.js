@@ -32,7 +32,7 @@ import { J as Ne, nt as Pe, zt as Fe } from "../ui/window.js";
 import { t as Ie } from "../data/money.js";
 import { n as Le } from "../ui/mauPick.js";
 import { t as Re } from "../ui/scrim.js";
-import { r as ze, t as Be } from "../core/community.js";
+import { r as ze, t as Be, a as HasDiscord } from "../core/community.js";
 import { a as Ve, o as He, t as S } from "../core/text.js";
 import { i as Ue, n as We, r as Ge, t as Ke } from "../core/overlays.js";
 f();
@@ -193,7 +193,7 @@ function C(f2) {
       if (J.shown = t2, hn = t2 && n2.update ? Date.now() + 1e4 : 0, gn = 10, !t2) return;
       sn.name(n2.icon), ln.text = n2.title;
       let r2 = a(`ui.conn.saved`), i2 = !n2.banned && !n2.update && n2.msg.includes(r2);
-      un.text = i2 ? n2.msg.replace(r2, ``).trim() : n2.msg, un.shown = !!un.text, dn.shown = i2, fn.text = r2, $.clear(), $.add(new x(w2, {}, { variant: `gold`, size: `lg`, icon: n2.banned ? `exit-door` : n2.update ? `cycle` : `portal`, text: n2.main }, We)), n2.toLogin && $.add(new x(w2, {}, { variant: `line`, size: s.ctl, icon: `exit-door`, text: a(`ui.conn.toLogin`), ...s.short ? { skin: Le } : {} }, () => void ee())), n2.banned && $.add(new x(w2, {}, { variant: `line`, size: s.ctl, icon: `discord`, text: a(`ui.menu.discord`), ...s.short ? { skin: Le } : {} }, () => ze(Be))), J.pre?.(f2.scale.width / w2.k, f2.scale.height / w2.k), e2 || (on.fadeIn(), mn = true);
+      un.text = i2 ? n2.msg.replace(r2, ``).trim() : n2.msg, un.shown = !!un.text, dn.shown = i2, fn.text = r2, $.clear(), $.add(new x(w2, {}, { variant: `gold`, size: `lg`, icon: n2.banned ? `exit-door` : n2.update ? `cycle` : `portal`, text: n2.main }, We)), n2.toLogin && $.add(new x(w2, {}, { variant: `line`, size: s.ctl, icon: `exit-door`, text: a(`ui.conn.toLogin`), ...s.short ? { skin: Le } : {} }, () => void ee())), n2.banned && HasDiscord() && $.add(new x(w2, {}, { variant: `line`, size: s.ctl, icon: `discord`, text: a(`ui.menu.discord`), ...s.short ? { skin: Le } : {} }, () => ze(Be()))), J.pre?.(f2.scale.width / w2.k, f2.scale.height / w2.k), e2 || (on.fadeIn(), mn = true);
     });
   })];
   return { root: w2, tick: () => {

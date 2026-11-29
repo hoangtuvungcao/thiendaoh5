@@ -576,6 +576,8 @@ mod persistence_tests {
                 username: "reforge".into(),
                 password: "test".into(),
                 token: "reforge-token".into(),
+                gamota_user_id: None,
+                gamota_real: false,
                 banned: false,
                 ban_reason: None,
                 created_at: 0,

@@ -35,6 +35,16 @@ import { n as St, t as Ct } from "../shared/ctx.v2.js";
 import { t as wt } from "../shared/ctx.js";
 import { n as Q, r as $, t as Tt } from "../shared/parts.js";
 import { u as Et } from "../shared/bosses.js";
+import { touchUnits } from "../ui/touchUiMetrics.js";
+
+function reserveMobileActivityTask(row, action) {
+  if (!D.touch || !D.narrow || !action) return row;
+  row.lay.minH = touchUnits(row.root, 44, ue(), row.lay.minH ?? 0);
+  row.tapFloor = true;
+  row.tapMin = Math.max(row.tapMin ?? 0, 44);
+  return row;
+}
+
 function Dt(e3, t2, n2) {
   let r2 = e3.length;
   if (!r2 || t2 >= e3[r2 - 1]) return 1;
@@ -95,6 +105,15 @@ var Ft = class extends H {
     super.arrange(e3, t2, n2, r2);
   }
 };
+function activityResetInset(e3, t2, n2) {
+  return D.touch && !kt() ? Math.max(n2, Math.max(0, 44 * ue() / e3.k - t2) / 2 + ue() / e3.k) : n2;
+}
+function activityForegroundTop(top, titleY, resetY, resetRow) {
+  if (!D.touch || !kt()) return top;
+  resetRow.measure();
+  // Only the artwork may extend into the pinned tabs' complete touch band.
+  return Math.min(top, titleY, resetY - resetRow.mh / 2);
+}
 function It(e3, t2, n2) {
   let r2 = e3.r, a2 = e3.sec(), o2 = ut(a2), s2 = mt(a2), c2 = kt(), l2 = c2 ? jt.m : jt.d, u2 = k, d2 = (e4) => Q(r2, e4 * n2) / (c2 ? ee : 1), f2 = (e4) => $(r2, e4), p2 = () => e3.top?.() ?? 0, [, m2, , h2] = Ge(), g2 = d2(l2.artH), v2 = Ze(X(a2), a2), x2 = [...v2.timed, ...v2.allDay].reduce((e4, t3) => e4 + t3.points, 0), w2 = i.map((t3, n3) => {
     let r3 = { k: `act`, i: n3 }, i2 = yt(r3);
@@ -102,9 +121,9 @@ function It(e3, t2, n2) {
   }), T2 = (e4) => d2(l2.sizes[e4]) * (w2[e4].ready && !w2[e4].got ? 1.15 : 1), E2 = 2.1, D2 = (e4) => {
     let t3 = e4 / g2 > 2.8 ? `art/act-hero-tam-d` : `art/act-hero-tam-m`;
     return b(t3) ? t3 : `art/win-activity`;
-  }, O2 = t2.add(new Ft(r2, g2, p2, (e4) => {
-    let t3 = p2(), n3 = (e5) => d2(e5) - h2;
-    A2.lay.abs = { x: -h2, y: -t3 }, A2.lay.w = e4 + h2 + m2 + 8, A2.lay.h = g2, A2.src(y(D2(e4))), te2.lay.abs = { x: n3(l2.tx), y: d2(l2.ty) - t3 }, j2.lay.abs = { x: n3(l2.tx), y: d2(l2.ny) - t3 }, M2.measure(), M2.lay.abs = { r: d2(l2.nr) - m2, y: d2(l2.ncy) - t3 - M2.mh / 2 };
+  }, foregroundTop = () => activityForegroundTop(p2(), d2(l2.ty), d2(l2.ncy), M2), O2 = t2.add(new Ft(r2, g2, foregroundTop, (e4) => {
+    let t3 = foregroundTop(), n3 = (e5) => d2(e5) - h2;
+    A2.lay.abs = { x: -h2, y: -p2() }, A2.lay.w = e4 + h2 + m2 + 8, A2.lay.h = g2 + p2() - t3, A2.src(y(D2(e4))), te2.lay.abs = { x: n3(l2.tx), y: d2(l2.ty) - t3 }, j2.lay.abs = { x: n3(l2.tx), y: d2(l2.ny) - t3 }, M2.measure(), M2.lay.abs = { r: activityResetInset(r2, activityHelp.mw, d2(l2.nr)) - m2, y: d2(l2.ncy) - t3 - M2.mh / 2 };
     let r3 = c2 ? Math.min(d2(l2.col), e4 / w2.length) : d2(l2.col), i2 = (t4) => e4 / 2 + (t4 - (w2.length - 1) / 2) * r3;
     w2.forEach((e5, n4) => {
       let r4 = T2(n4), a4 = ne2[n4];
@@ -117,7 +136,9 @@ function It(e3, t2, n2) {
   })), A2 = O2.add(new K(r2, { abs: { x: 0, y: 0 } }, ``, { focus: [0.5, c2 ? 0.55 : 0.6], overlay: (e4, t3, n3) => qe(e4, t3, n3, l2.fade) })), te2 = O2.add(new V(r2, {}, { px: f2(l2.tpx), weight: 800, ...At }, c2 ? S(`ui.activity.pointsToday`).replace(/[:：]\s*$/, ``) : S(`ui.activity.pointsToday`))), j2 = O2.add(new H(r2, { dir: `row`, align: `end` }));
   j2.add(new V(r2, {}, { px: f2(l2.npx), weight: 900, ...At, color: c2 ? `#ffffff` : `#ffd84a` }, String(s2))), j2.add(new V(r2, {}, { px: f2(l2.npx), weight: 900, ...At }, ` / ${x2}`));
   let M2 = O2.add(new H(r2, { dir: `row`, align: `center`, gap: d2(c2 ? 6 : 8) }));
-  M2.add(new V(r2, {}, { px: f2(l2.npx2), weight: 800, ...At, stroke: 3.5 }, S(`ui.activity.resetAt`))), M2.add(new ze(r2, {}, () => S(`ui.activity.tab.daily`), () => [[`checklist`, S(`ui.activity.help`)]], Math.round(d2(l2.coin)))).tapFloor = !c2;
+  M2.add(new V(r2, {}, { px: f2(l2.npx2), weight: 800, ...At, stroke: 3.5 }, S(`ui.activity.resetAt`)));
+  let activityHelp = M2.add(new ze(r2, {}, () => S(`ui.activity.tab.daily`), () => [[`checklist`, S(`ui.activity.help`)]], Math.round(d2(l2.coin))));
+  activityHelp.tapFloor = !c2;
   let N2 = [], P2 = O2.add(Nt(r2, w2.map((e4) => e4.at), s2, N2, d2(l2.knob), c2)), F2 = [], ne2 = [], I2 = [];
   return w2.forEach((t3, n3) => {
     let i2 = T2(n3), a3 = t3.ready && !t3.got, o3 = a3 ? O2.add(Mt(r2, i2 * E2)) : null;
@@ -157,7 +178,7 @@ var Lt = { key: (e3) => {
       f3 && e5.add(new Oe(n2, { w: 12, h: 12 }, Ce(n2.scene, ce(z.sky700, 70, z.navy800), e5.k)));
     }
     let E3 = e4.add(new Tt(n2, { pad: [0, w3, 0, C3], minH: l2(s2 ? m3 ? 33 : r3 ? 25.7 : 23.8 : r3 ? 34 : 30) }, { icon: t3.icon, iconSize: Math.round(l2(s2 ? 22.5 : r3 ? 32 : 30)), title: M.liveops(t3.key, t3.name), titleLines: 2, titlePx: u2(s2 ? 10.5 : 14), sub: Ot(t3, c3, p3), subLines: 9, subPx: u2(s2 ? 9.5 : 11.6), ...!d3 && p3?.live && { subColor: W.warn, subWeight: 700 }, width: () => g2() - (w3 - C3) - l2(s2 ? 4 : 8), highlight: m3, lh: [1.15, 1.1], titleFit: 0.85 }, f3));
-    E3.lay.gap = l2(s2 ? 9.5 : 12), E3.tapFloor = !s2, E3.trail.add(T3), b2.push([E3, t3]);
+    E3.lay.gap = l2(s2 ? 9.5 : 12), E3.tapFloor = !s2, reserveMobileActivityTask(E3, f3), E3.trail.add(T3), b2.push([E3, t3]);
   }, C2 = (e4, t3) => {
     let r3 = e4.add(new H(n2, { dir: `row`, align: `center`, gap: l2(s2 ? 5 : 7), pad: [0, 0, 0, l2(3)] }));
     r3.add(Me(n2, Math.round(l2(s2 ? 7.5 : 11)))), r3.add(new V(n2, { shrink: 1 }, { px: u2(s2 ? 13 : 17.5), weight: 800, color: ce(z.blue500, 72, z.navy900) }, t3));

@@ -41,6 +41,8 @@ async fn fixture() -> (
                 banned: false,
                 ban_reason: None,
                 created_at: 0,
+                gamota_user_id: None,
+                gamota_real: false,
             },
         );
     }
@@ -353,6 +355,8 @@ async fn socket_disconnect_keeps_real_offline_fighter_and_reconnect_reclaims_exa
                 banned: false,
                 ban_reason: None,
                 created_at: 0,
+                gamota_user_id: None,
+                gamota_real: false,
             },
         );
     }

@@ -245,7 +245,7 @@ var El = (e2, t2) => {
 }, Dl = () => !!A.xinfo.home, Ol = /* @__PURE__ */ new Set([`map`, `settings`, `bosses`, `inspect`, `rank`]), kl = (e2) => Dl() && !Ol.has(e2);
 function Al(e2) {
   if (kl(e2) || e2 === `soDuyen` && Ea(T)) return false;
-  if (e2 === `gamotaLink`) return A.on && !!A.account && !A.linkGift && !ls();
+  if (e2 === `gamotaLink`) return fs.linkGift === true && A.on && !!A.account && !A.linkGift && !ls();
   let t2 = Sl[e2];
   if (!t2 || e2 === `guild` && j.guild) return true;
   let n2 = I(T);
@@ -2714,16 +2714,18 @@ function jx() {
   };
 }
 var Mx, Nx;
-function $(e2, t2) {
+function $(e2, t2, transportOptions) {
   if (e2 === `chat` && typeof t2?.text === `string` && [`/admin`, `/sepay`].includes(t2.text.trim().toLowerCase())) {
     window.dispatchEvent(new Event(t2.text.trim().toLowerCase() === `/sepay` ? `tkl-sepay-open` : `tkl-admin-open`));
     return;
   }
-  if (Z.room?.send(e2, t2), e2 === `auto` && ({ hunt: Mx, lead: Nx } = t2), e2 === `equip` || e2 === `swordSkin` || e2 === `petOut` || (e2 === `cos` || e2 === `title`) && t2.id) Co.sfx(`equip`);
+  const sent = Z.room?.send(e2, t2, transportOptions) ?? false;
+  if (e2 === `auto` && ({ hunt: Mx, lead: Nx } = t2), e2 === `equip` || e2 === `swordSkin` || e2 === `petOut` || (e2 === `cos` || e2 === `title`) && t2.id) Co.sfx(`equip`);
   else if (e2 === `useItem`) {
     let e3 = T.inventory?.find((e4) => e4.uid === t2.uid), n2 = e3 && h[e3.id]?.use;
     n2 && (n2.hpPct || n2.mpPct || n2.effect) && Co.sfx(`potion`);
   }
+  return sent;
 }
 async function Px(e2, t2 = ``, n2 = ``, r2 = 0) {
   let i2 = Q;
@@ -2888,6 +2890,16 @@ var Bx = /* @__PURE__ */ new Map(), Vx = { "msg.gv.planted": `gv-plant`, "msg.gv
   let { now: n2, ...r2 } = e2, i2 = T, a2 = `id` in e2;
   for (let e3 in r2) {
     let t3 = r2[e3];
+    if (e3 === `effects`) {
+      const entries = Array.isArray(t3) ? t3.map((effect) => [effect?.id, effect]) : Object.entries(t3 ?? {});
+      t3 = entries.flatMap(([id, effect]) => effect && typeof effect === `object` && (effect.id ?? id) ? [{
+        ...effect,
+        id: effect.id ?? id,
+        until: Number(effect.until ?? effect.ends ?? 0),
+        ends: Number(effect.ends ?? effect.until ?? 0),
+        stacks: Number(effect.stacks ?? 1)
+      }] : []);
+    }
     if (e3 === `inventory`) {
       let n3 = localBagReuse(i2[e3], t3);
       i2[e3] !== n3 && (i2[e3] = n3);
@@ -2992,9 +3004,9 @@ function Xx(e2) {
   installSoulPkUi(e2);
   let t2 = Q;
   for (let [n3, r3] of Object.entries(Yx)) e2.onMessage(n3, n3 === `me` || n3 === `fx` ? (e3) => {
-    t2 === Q && r3(e3);
+    t2 === Q && Z.room === e2 && r3(e3);
   } : (e3) => {
-    t2 === Q && (ic(e3), r3(e3));
+    t2 === Q && Z.room === e2 && (ic(e3), r3(e3));
   });
   e2.onError((e3, t3) => {
     console.error(`[room ${e3}]`, t3);

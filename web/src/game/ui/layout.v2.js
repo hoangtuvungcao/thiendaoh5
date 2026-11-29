@@ -11,6 +11,7 @@ import { i as f } from "./theme.js";
 import { u as p } from "../core/assets.v2.js";
 import { t as m } from "../engine/phaser.js";
 import { O as h, P as g, S as _, r as v } from "./node.js";
+import { touchRoleFont } from "./touchUiMetrics.js";
 var y = null, b = new ee();
 function te(e2, t2) {
   let n2 = y;
@@ -85,7 +86,8 @@ var E = class {
     this.bad = true;
   }
   fs(e2) {
-    return this.screen ? f.wide[e2] * p * u() * this.z : g(e2) * this.tz;
+    let font = this.screen ? f.wide[e2] * p * u() * this.z : g(e2) * this.tz;
+    return i.touch && i.narrow ? touchRoleFont(e2, p, font) : font;
   }
   get shown() {
     return this.top.shown;

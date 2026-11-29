@@ -17,6 +17,8 @@ import { t as te } from "../engine/phaser.js";
 import { E as ne, F as T, N as re, O as ie, V as ae, a as oe, c as se, f as ce, i as E, m as le, n as D, o as ue, p as de, r as O, s as fe, v as pe, y as me } from "./node.js";
 import { o as k, r as A } from "./parts.v2.js";
 import { E as he, F as ge, T as j, _ as _e, j as ve } from "./layout.v2.js";
+import { u as popupPixelRatio } from "../core/assets.v2.js";
+import { touchUnits } from "./touchUiMetrics.js";
 var M = e(te(), 1), N = class extends D {
   lh;
   max;
@@ -881,10 +883,18 @@ var bt = { r: w.lg, fill: `#ffffff`, drop: [[2, 0, x(0.24)], [18, 46, `rgba(10,1
 }, wt = class extends E {
   constructor(e2, t2, n2, r2) {
     let i2 = (r2 ?? (u.narrow ? 24 : 28)) * T() * e2.tz / e2.k;
-    super(e2, { w: i2, h: i2, dir: `row`, align: `center`, justify: `center`, ...t2 }, `pop-x4`, St), this.add(Ct(e2, t2.w ?? i2)), this.onTap(n2);
+    let dims = { w: i2, h: i2, ...t2 };
+    if (u.touch) {
+      dims.w = touchUnits(e2, 44, popupPixelRatio, dims.w);
+      dims.h = touchUnits(e2, 44, popupPixelRatio, dims.h);
+      dims.minW = touchUnits(e2, 44, popupPixelRatio, dims.minW ?? 0);
+      dims.minH = touchUnits(e2, 44, popupPixelRatio, dims.minH ?? 0);
+    }
+    super(e2, { dir: `row`, align: `center`, justify: `center`, ...dims }, `pop-x4`, St), this.add(Ct(e2, dims.w)), this.onTap(n2);
   }
 }, Tt = class extends E {
   constructor(e2, t2, n2) {
+    if (u.touch) t2 = touchUnits(e2, 44, popupPixelRatio, t2);
     super(e2, { w: t2, h: t2, dir: `row`, align: `center`, justify: `center` }, `pop-x4`, St), this.add(Ct(e2, t2)), this.onTap(n2);
   }
 };

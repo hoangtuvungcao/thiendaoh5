@@ -122,7 +122,7 @@ fn live_player<'a>(
     let session = state.active_sessions.get(&account)?;
     let player = room.players.get(session.value())?;
     let ch = db.characters.get(&account)?;
-    let instance = room_instance(room)?;
+    let instance = crate::ws::room_garden_instance(room)?;
     (player.account_id == account
         && player.session_id == *session.value()
         && !player.tx.is_closed()
@@ -169,6 +169,11 @@ pub(crate) fn event_player_attack(
     {
         return Some(false);
     }
+    if let Some(allowed) = crate::systems::social_economy::tournament::can_attack(
+        db, room, attacker, target, now,
+    ) {
+        return Some(allowed);
+    }
     if let Some(allowed) =
         crate::systems::tong_van::allow_player_damage(state, db, room, attacker, target, now)
     {
@@ -204,6 +209,11 @@ pub(crate) fn event_can_support(
     target: u64,
     now: i64,
 ) -> Option<bool> {
+    if let Some(allowed) = crate::systems::social_economy::tournament::can_support(room, actor, target) {
+        return Some(allowed
+            && live_player(state, db, room, actor).is_some_and(available)
+            && live_player(state, db, room, target).is_some_and(available));
+    }
     if let Some(allowed) =
         crate::systems::tong_van::can_support(state, db, room, actor, target, now)
     {

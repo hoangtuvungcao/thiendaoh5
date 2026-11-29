@@ -1211,11 +1211,17 @@ function Zc(e2, t2) {
   let n2 = new bl(e2, t2);
   e2.watch(() => n2.sync()), e2.onDispose(() => n2.expanding.done());
 }
+function bankHelp(e2, t2, n2, r2) {
+  let i2 = new Ii(e2, {}, t2, n2, r2);
+  if (!j.touch || !j.short) return i2;
+  let a2 = Math.ceil(44 * Hr() / e2.k), o2 = new z(e2, { w: a2, h: a2, shrink: 0, dir: `row`, align: `center`, justify: `center` });
+  return o2.add(i2), o2;
+}
 var Qc = () => j.dev === `desktop` || j.dev === `laptop`, $c = () => j.dev === `phone` && !j.short, el = () => Qc() || $c(), Z = (e2, t2) => Nr(e2, t2) ?? ($c() ? Wi(t2, e2) / cn() : t2), tl = (e2, t2) => Pr(t2, e2) ?? ($c() ? t2 * Fr() / sn() : j.short ? t2 * Fr() * e2.tz : t2 * e2.k) * Mr(t2), nl = (e2, t2) => $c() ? t2 : e2, rl = `#0d1433`, il = 57, al = 6.6, ol = 4, sl = 279, cl = 2, ll = 8.7, ul = 42, dl = (e2, t2, n2, r2) => {
   if (!$c() || !r2) return Wo(t2, n2)(e2);
-  let i2 = Ho(Z(r2, 42), n2)(e2);
-  return ul = Math.floor(Math.min(i2.size, Z(r2, 42) * 1.15) * 100) / 100, { cols: i2.cols, size: ul };
-}, fl = () => j.short ? 40 : Qc() ? il : $c() ? ul : qr.bag, pl = () => $c() ? 1 : Kr(), ml = () => fl() * pl(), hl = (e2) => Qc() ? al : $c() ? Z(e2, cl) : 3, gl = (e2) => Qc() ? ol : $c() ? Z(e2, cl) : 3, _l = class {
+  let i2 = Ho(Math.max(t2, Z(r2, 42)), n2)(e2);
+  return ul = Math.floor(Math.min(i2.size, Math.max(t2, Z(r2, 42) * 1.15)) * 100) / 100, { cols: i2.cols, size: ul };
+}, fl = (e2) => Math.max(j.short ? 40 : Qc() ? il : $c() ? ul : qr.bag, j.touch && e2 ? Math.ceil(44 * Hr() / e2.k / pl()) : 0), pl = () => $c() ? 1 : Kr(), ml = (e2) => fl(e2) * pl(), hl = (e2) => Qc() ? al : $c() ? Z(e2, cl) : 3, gl = (e2) => Qc() ? ol : $c() ? Z(e2, cl) : 3, _l = class {
   node;
   btns;
   grid;
@@ -1230,7 +1236,7 @@ var Qc = () => j.dev === `desktop` || j.dev === `laptop`, $c = () => j.dev === `
     u2.add(n2), this.btns = u2.add(new z(e2, { dir: `row`, align: `center`, gap: s2 ? 7 : $c() ? Z(e2, 7) : 3, ...l2 ? { h: l2 } : {} })), r2 && (n2.shown = false, this.btns.lay.grow = 1), c2 && this.node.add(new z(e2, { h: 3.75 }));
     let d2 = this.node.add(new z(e2, { dir: `row`, align: `center`, gap: s2 ? 10 : 8, ...c2 ? { h: 16 } : {} }));
     this.n = d2.add(new R(e2, {}, { px: s2 ? tl(e2, 20) : j.touch ? e2.fs(`sm`) : Ri(e2, 17), weight: 800, color: rl }, ``)), this.bar = d2.add(new Ia(e2, { w: c2 ? o2.rail ?? 150 : j.touch ? 96 : 150 }, j.narrow ? 8 : 11)), c2 && o2.full && (this.full = d2.add(new R(e2, { pad: [0, 0, 0, 3] }, { px: tl(e2, 20), weight: 800, color: V.down }, k(`ui.bank.full`))), this.full.shown = false), d2.shown = !r2, c2 && this.node.add(new z(e2, { h: 16.5 }));
-    let f2 = ml(), p2 = hl(e2), m2 = gl(e2), h2 = (n3) => n3.add(new Uo(e2, {}, { width: t2, fit: (t3) => dl(t3, f2, p2, e2), gap: p2, rowGap: m2, center: i2, make: (t3) => new z(e2, { w: t3, h: t3 }) }));
+    let f2 = ml(e2), p2 = hl(e2), m2 = gl(e2), h2 = (n3) => n3.add(new Uo(e2, {}, { width: t2, fit: (t3) => dl(t3, f2, p2, e2), gap: p2, rowGap: m2, center: i2, make: (t3) => new z(e2, { w: t3, h: t3 }) }));
     if (r2) this.grid = h2(this.node);
     else {
       let t3 = this.node.add(new si(e2, {}, { ...s2 ? { fade: false, bar: false } : {}, max: () => {
@@ -1301,16 +1307,16 @@ var Qc = () => j.dev === `desktop` || j.dev === `laptop`, $c = () => j.dev === `
       let t3 = new z(n2, { dir: `row`, align: `center`, gap: i2 ? 12.75 : 8, shrink: 0.05, pad: [0, 0, 0, i2 ? 1.5 : 3] });
       return t3.add(Si(n2, i2 ? 11 : 9)), t3.add(new R(n2, { shrink: 1 }, { px: i2 ? tl(n2, 24) : j.touch ? n2.fs(`md`) : Ri(n2, 22), weight: 800, color: rl }, e3)), t3;
     }, d2 = i2 ? 33 : a2 ? Z(n2, 26.7) : 0, f2 = (e3) => d2 ? { px: tl(n2, i2 ? 13.5 : 11.5), iconSize: Z(n2, i2 ? 22 : 20), dims: { h: d2, w: Z(n2, e3) } } : {}, p2 = i2 ? 29 : a2 ? Z(n2, 24) : j.touch ? 24 : 28, m2 = (e3) => (d2 && this.fixH.push([e3, d2]), e3);
-    this.bag = new _l(n2, s2, u2(k(`ui.win.inventory`)), r2, r2, () => e2.bodyMax(l2), i2 ? { rail: 163 } : {}), i2 && (this.bag.node.lay.w = 376.5), this.dep = this.bag.btns.add(m2(new U(n2, {}, { size: j.row, variant: `line`, icon: `herbs-bundle`, text: k(`ui.bank.depositMats`), reason: k(`ui.bank.depositMatsTip`), ...f2(nl(169, 154)) }, () => this.depositMats()))), o2 || (this.bag.btns.add(m2(new U(n2, {}, { size: j.row, variant: `line`, icon: `sap-xep`, tip: k(`ui.item.sort`) }, () => F(`sortBag`, {})))), this.bag.btns.add(new Ii(n2, {}, k(`ui.win.inventory`), [[`knapsack`, k(`ui.bank.tapHint`)], [`herbs-bundle`, k(`ui.bank.depositMatsTip`)]], p2))), this.bank = new _l(n2, s2, u2(k(`ui.bank.title`)), r2, r2, () => e2.bodyMax(l2), i2 ? { rail: 137, full: true, gridPad: 25 } : {});
+    this.bag = new _l(n2, s2, u2(k(`ui.win.inventory`)), r2, r2, () => e2.bodyMax(l2), i2 ? { rail: 163 } : {}), i2 && (this.bag.node.lay.w = 376.5), this.dep = this.bag.btns.add(m2(new U(n2, {}, { size: j.row, variant: `line`, icon: `herbs-bundle`, text: k(`ui.bank.depositMats`), reason: k(`ui.bank.depositMatsTip`), ...f2(nl(169, 154)) }, () => this.depositMats()))), o2 || (this.bag.btns.add(m2(new U(n2, {}, { size: j.row, variant: `line`, icon: `sap-xep`, tip: k(`ui.item.sort`) }, () => F(`sortBag`, {})))), this.bag.btns.add(bankHelp(n2, k(`ui.win.inventory`), [[`knapsack`, k(`ui.bank.tapHint`)], [`herbs-bundle`, k(`ui.bank.depositMatsTip`)]], p2))), this.bank = new _l(n2, s2, u2(k(`ui.bank.title`)), r2, r2, () => e2.bodyMax(l2), i2 ? { rail: 137, full: true, gridPad: 25 } : {});
     let h2 = a2 ? this.bag.btns : this.bank.btns;
     this.wd = h2.add(m2(new U(n2, {}, { size: j.row, variant: `line`, icon: a2 ? `cycle` : `herbs-bundle`, text: k(`ui.bank.withdrawMats`), reason: k(`ui.bank.withdrawMatsTip`), ...f2(nl(160, 158.5)) }, () => this.withdrawMats())));
     let g2 = o2 ? [[`locked-chest`, k(`ui.bank.tapHint`)], [`herbs-bundle`, k(`ui.bank.depositMatsTip`)], [`cycle`, k(`ui.bank.withdrawMatsTip`)]] : [[`locked-chest`, k(`ui.bank.tapHint`)]];
-    if (h2.add(new Ii(n2, {}, k(`ui.bank.title`), g2, p2)), r2) {
+    if (h2.add(bankHelp(n2, k(`ui.bank.title`), g2, p2)), r2) {
       let t3 = l2.add(new vl(n2));
       for (let e3 of [this.bag, this.bank]) e3.grid.parent.detach(e3.grid), t3.add(e3.node);
       a2 && (t3.lay.pad = [0, 0, 0, 0]), this.gridScroll = l2.add(new si(n2, {}, { max: () => {
         for (let e3 of [this.bag, this.bank]) e3.grid.measure();
-        let r3 = ml(), i3 = r3 + gl(n2), a3 = Math.min(Math.max(this.bag.grid.mh, this.bank.grid.mh), e2.bodyMax(l2) - t3.mh - 4), o3 = Math.max(r3, Math.floor((a3 + gl(n2)) / i3) * i3 - gl(n2));
+        let r3 = ml(n2), i3 = r3 + gl(n2), a3 = Math.min(Math.max(this.bag.grid.mh, this.bank.grid.mh), e2.bodyMax(l2) - t3.mh - 4), o3 = Math.max(r3, Math.floor((a3 + gl(n2)) / i3) * i3 - gl(n2));
         return this.gridScroll.lay.minH = o3, o3;
       }, content: { dir: `col`, align: `stretch`, ...a2 ? { pad: [0, Z(n2, 2.1999999999999993), 0, Z(n2, 2.1999999999999993)] } : {} } })), this.gridScroll.content.add(this.bag.grid), this.gridScroll.content.add(this.bank.grid), this.bank.node.shown = this.bank.grid.shown = false;
     } else if (i2) l2.add(this.bag.node), l2.add(new z(n2, { w: 21, shrink: 0 })), l2.add(new L(n2, { w: 2, shrink: 0 }, `bank-vline`, { r: 1, fill: [[0, `rgba(216,222,232,0)`], [0.04, `#d8dee8`], [0.96, `#d8dee8`], [1, `rgba(216,222,232,0)`]] })), l2.add(new z(n2, { w: 19.5, shrink: 0 })), this.bank.node.lay.grow = 1, this.bank.node.lay.w = 0, l2.add(this.bank.node);
@@ -1328,7 +1334,7 @@ var Qc = () => j.dev === `desktop` || j.dev === `laptop`, $c = () => j.dev === `
   }
   cell(e2, t2, n2) {
     let r2 = this.cells.get(e2);
-    r2 || (e2.clear(), r2 = e2.add(new Sa(this.r, {}, { size: fl(), k: pl(), compare: true })), this.cells.set(e2, r2)), r2.item !== t2 && (r2.item = t2);
+    r2 || (e2.clear(), r2 = e2.add(new Sa(this.r, {}, { size: fl(this.r), k: pl(), compare: true })), this.cells.set(e2, r2)), r2.item !== t2 && (r2.item = t2);
     let i2 = r2;
     if (!t2) {
       i2.set({ onuse: void 0, actions: void 0 });
@@ -1402,7 +1408,7 @@ var Qc = () => j.dev === `desktop` || j.dev === `laptop`, $c = () => j.dev === `
         return;
       }
       let i3 = e3.kids[0];
-      i3 instanceof Go || (this.cells.delete(e3), e3.clear(), i3 = e3.add(new Go(this.r, ml(), () => this.askExpand(e3)))), i3.poor = a2 < r2, i3.disabled = this.expanding.on;
+      i3 instanceof Go || (this.cells.delete(e3), e3.clear(), i3 = e3.add(new Go(this.r, ml(this.r), () => this.askExpand(e3)))), i3.poor = a2 < r2, i3.disabled = this.expanding.on;
     }), this.bal.amount = a2, this.expTwo ? (this.expTwo.shown = n2 < 200, this.expTwo.set(k(`ui.bank.expandN`, { n: 20 }), r2, a2 < r2, this.expanding.on)) : (this.exp.shown = n2 < 200, this.exp.set({ busy: this.expanding.on }), this.expPrice.set({ amount: r2, have: a2 }));
     for (let [e3, t3] of this.fixH) e3.lay.h = t3;
   }

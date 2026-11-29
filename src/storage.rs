@@ -12,12 +12,119 @@ use crate::{
 use anyhow::{anyhow, bail, Context, Result};
 use serde_json::Value;
 use sqlx::{postgres::PgPoolOptions, types::Json, Connection, PgConnection, PgPool, Row};
-use std::{collections::HashMap, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, Instant},
+};
 
 const CONFIRMED_RECEIPT_QUEUE_CAPACITY: usize = 4096;
 const CONFIRMED_RECEIPT_BATCH_SIZE: usize = 256;
 const CONFIRMED_RECEIPT_FLUSH_INTERVAL: Duration = Duration::from_millis(250);
 const CONFIRMED_RECEIPT_RETRY_INTERVAL: Duration = Duration::from_secs(1);
+const SLOW_PERSISTENCE_THRESHOLD: Duration = Duration::from_millis(100);
+const SLOW_PERSISTENCE_LOG_INTERVAL_SECS: u64 = 10;
+static LAST_SLOW_MUTATION_LOG: AtomicU64 = AtomicU64::new(0);
+static LAST_SLOW_SAVE_LOCK_LOG: AtomicU64 = AtomicU64::new(0);
+
+fn permit_slow_log(last: &AtomicU64) -> bool {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let previous = last.load(Ordering::Relaxed);
+    now.saturating_sub(previous) >= SLOW_PERSISTENCE_LOG_INTERVAL_SECS
+        && last
+            .compare_exchange(previous, now, Ordering::Relaxed, Ordering::Relaxed)
+            .is_ok()
+}
+
+pub(crate) fn record_save_lock_wait(operation: &'static str, waited: Duration) {
+    tracing::debug!(
+        target: "h5::persistence",
+        operation,
+        save_lock_wait_ms = waited.as_secs_f64() * 1000.0,
+        "Persistence writer acquired"
+    );
+    if waited >= SLOW_PERSISTENCE_THRESHOLD && permit_slow_log(&LAST_SLOW_SAVE_LOCK_LOG) {
+        tracing::warn!(
+            target: "h5::persistence",
+            operation,
+            save_lock_wait_ms = waited.as_secs_f64() * 1000.0,
+            "Persistence writer queue is slow"
+        );
+    }
+}
+
+/// Fixed-size phase measurements; no per-player labels, allocation or worker.
+/// Drop also records failed/cancelled staging without modifying game behavior.
+struct MutationTimings {
+    started: Instant,
+    last: Instant,
+    phases: [Duration; 8],
+    next_phase: usize,
+    completed: bool,
+}
+
+impl MutationTimings {
+    fn new() -> Self {
+        let now = Instant::now();
+        Self {
+            started: now,
+            last: now,
+            phases: [Duration::ZERO; 8],
+            next_phase: 0,
+            completed: false,
+        }
+    }
+
+    fn mark(&mut self, phase: usize) {
+        let now = Instant::now();
+        self.phases[phase] = now.duration_since(self.last);
+        self.last = now;
+        self.next_phase = phase + 1;
+    }
+}
+
+impl Drop for MutationTimings {
+    fn drop(&mut self) {
+        if self.next_phase < self.phases.len() {
+            self.phases[self.next_phase] += self.last.elapsed();
+        }
+        let elapsed = self.started.elapsed();
+        let ms = |phase: usize| self.phases[phase].as_secs_f64() * 1000.0;
+        tracing::debug!(
+            target: "h5::persistence",
+            completed = self.completed,
+            elapsed_ms = elapsed.as_secs_f64() * 1000.0,
+            load_ms = ms(0),
+            clone_ms = ms(1),
+            rules_ms = ms(2),
+            sql_ms = ms(3),
+            cache_delta_ms = ms(4),
+            publication_wait_ms = ms(5),
+            commit_ms = ms(6),
+            publish_ms = ms(7),
+            "Persistence mutation finished"
+        );
+        if elapsed >= SLOW_PERSISTENCE_THRESHOLD && permit_slow_log(&LAST_SLOW_MUTATION_LOG) {
+            tracing::warn!(
+                target: "h5::persistence",
+                completed = self.completed,
+                elapsed_ms = elapsed.as_secs_f64() * 1000.0,
+                load_ms = ms(0),
+                clone_ms = ms(1),
+                rules_ms = ms(2),
+                sql_ms = ms(3),
+                cache_delta_ms = ms(4),
+                publication_wait_ms = ms(5),
+                commit_ms = ms(6),
+                publish_ms = ms(7),
+                "Persistence mutation is slow"
+            );
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct PgRepository {
@@ -289,7 +396,7 @@ impl PgRepository {
             ..PersistentDb::default()
         };
 
-        for row in sqlx::query("SELECT id, username, password_hash, session_token, banned, ban_reason, created_at FROM accounts")
+        for row in sqlx::query("SELECT id, username, password_hash, session_token, banned, ban_reason, created_at, gamota_user_id, gamota_real FROM accounts")
             .fetch_all(&mut *connection).await?
         {
             let account = AccountRecord {
@@ -300,6 +407,8 @@ impl PgRepository {
                 banned: row.try_get("banned")?,
                 ban_reason: row.try_get("ban_reason")?,
                 created_at: row.try_get("created_at")?,
+                gamota_user_id: row.try_get("gamota_user_id")?,
+                gamota_real: row.try_get("gamota_real")?,
             };
             db.accounts.insert(account.username.clone(), account);
         }
@@ -638,6 +747,7 @@ impl PgRepository {
         F: FnOnce(&PersistentDb, &mut PersistentDb) -> Result<T>,
         P: std::future::Future<Output = G>,
     {
+        let mut timings = MutationTimings::new();
         let mut tx = self.begin_runtime().await?;
         let revision: i64 =
             sqlx::query_scalar("SELECT revision FROM runtime_meta WHERE singleton=1")
@@ -659,9 +769,12 @@ impl PgRepository {
         // The immutable cache is already the rollback snapshot. Keep it in
         // place instead of cloning the entire database a second time.
         let before = cache.as_ref().expect("Canonical snapshot loaded above");
+        timings.mark(0);
         let mut draft = before.clone();
+        timings.mark(1);
         let result = change(before, &mut draft)?;
         let changed = draft != *before;
+        timings.mark(2);
         // Room ticks also include intervals with no persistent change. Keep
         // those reads authoritative without rewriting every runtime table.
         let revision = if !changed {
@@ -677,9 +790,15 @@ impl PgRepository {
             RuntimeDocuments::CatalogRow { .. } => true,
         };
         Self::store_documents_in_transaction(&mut tx, documents).await?;
+        timings.mark(3);
         draft.revision = revision;
-        let committed_cache = changed.then(|| canonical_snapshot(&draft));
+        // Stage only changed rows for the canonical cache. A second full-world
+        // clone here duplicates every offline character on every combat tick.
+        // The rollback snapshot remains untouched until COMMIT is confirmed.
+        let committed_cache = changed.then(|| CanonicalDelta::between(before, &draft));
+        timings.mark(4);
         let publication = prepare_publication.await;
+        timings.mark(5);
         if !changed && !has_documents {
             // No SQL changes exist to acknowledge. Dropping/rolling back a read
             // cannot lose a durable action, and needs no persistent receipt.
@@ -687,10 +806,14 @@ impl PgRepository {
         } else {
             self.commit_runtime(tx).await?;
         }
+        timings.mark(6);
         if let Some(committed) = committed_cache {
-            *cache = Some(committed);
+            committed.apply(cache.as_mut().expect("Canonical snapshot loaded above"));
         }
-        Ok((result, publish(publication, draft)))
+        let published = publish(publication, draft);
+        timings.mark(7);
+        timings.completed = true;
+        Ok((result, published))
     }
 
     /// Movement changes one existing character and the commit revision only.
@@ -1061,6 +1184,18 @@ impl PgRepository {
             .collect::<Result<_>>()?;
         delete_number_rows(tx, "accounts", "id", removed_accounts).await?;
         for account in before.accounts.values() {
+            // Release changed provider identities before UPSERT, independent
+            // of HashMap iteration order, while preserving account children.
+            if account.gamota_user_id.is_some()
+                && after_accounts
+                    .get(&account.id)
+                    .is_some_and(|next| next.gamota_user_id != account.gamota_user_id)
+            {
+                sqlx::query("UPDATE accounts SET gamota_user_id=NULL,gamota_real=FALSE WHERE id=$1")
+                    .bind(to_i64(account.id, "account id")?)
+                    .execute(&mut **tx)
+                    .await?;
+            }
             if let Some(next) = after_accounts
                 .get(&account.id)
                 .filter(|next| next.username != account.username || next.token != account.token)
@@ -1154,10 +1289,11 @@ impl PgRepository {
             if before.is_some_and(|old| old.accounts.get(&account.username) == Some(account)) {
                 continue;
             }
-            sqlx::query("INSERT INTO accounts (id, username, password_hash, session_token, banned, ban_reason, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO UPDATE SET username=EXCLUDED.username,password_hash=EXCLUDED.password_hash,session_token=EXCLUDED.session_token,banned=EXCLUDED.banned,ban_reason=EXCLUDED.ban_reason,created_at=EXCLUDED.created_at")
+            sqlx::query("INSERT INTO accounts (id, username, password_hash, session_token, banned, ban_reason, created_at, gamota_user_id, gamota_real) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO UPDATE SET username=EXCLUDED.username,password_hash=EXCLUDED.password_hash,session_token=EXCLUDED.session_token,banned=EXCLUDED.banned,ban_reason=EXCLUDED.ban_reason,created_at=EXCLUDED.created_at,gamota_user_id=EXCLUDED.gamota_user_id,gamota_real=EXCLUDED.gamota_real")
                 .bind(to_i64(account.id, "account id")?)
                 .bind(&account.username).bind(&account.password).bind(&account.token)
                 .bind(account.banned).bind(&account.ban_reason).bind(account.created_at)
+                .bind(&account.gamota_user_id).bind(account.gamota_real)
                 .execute(&mut **tx).await?;
         }
 
@@ -1178,7 +1314,7 @@ impl PgRepository {
                 .bind(name).bind(name.to_lowercase())
                 .bind(character.get("realm").and_then(Value::as_i64).unwrap_or(0))
                 .bind(character.get("layer").and_then(Value::as_i64).unwrap_or(1))
-                .bind(map_id).bind(Json(character.clone()))
+                .bind(map_id).bind(Json(character))
                 .execute(&mut **tx).await?;
         }
 
@@ -1188,7 +1324,7 @@ impl PgRepository {
             }
             sqlx::query("INSERT INTO giftcodes (code, linh_thach, ngoc, max_uses, items, used_by) VALUES ($1,$2,$3,$4,$5,$6)")
                 .bind(&gift.code).bind(gift.linh_thach).bind(gift.ngoc).bind(gift.max_uses)
-                .bind(Json(gift.items.clone())).bind(Json(gift.used_by.clone()))
+                .bind(Json(&gift.items)).bind(Json(&gift.used_by))
                 .execute(&mut **tx).await?;
         }
 
@@ -1212,7 +1348,7 @@ impl PgRepository {
                 continue;
             }
             sqlx::query("INSERT INTO sepay_transactions (provider_id, receipt, received_at) VALUES ($1,$2,$3)")
-                .bind(provider_id).bind(Json(receipt.clone()))
+                .bind(provider_id).bind(Json(receipt))
                 .bind(receipt.get("at").and_then(Value::as_i64).unwrap_or_default())
                 .execute(&mut **tx).await?;
         }
@@ -1226,7 +1362,7 @@ impl PgRepository {
                 .bind(id)
                 .bind(i64::try_from(position).context("market listing position overflow")?)
                 .bind(listing.get("sellerId").and_then(Value::as_u64).map(|id| to_i64(id, "seller account_id")).transpose()?)
-                .bind(Json(listing.clone()))
+                .bind(Json(listing))
                 .execute(&mut **tx).await?;
         }
 
@@ -1236,7 +1372,7 @@ impl PgRepository {
             }
             sqlx::query("INSERT INTO market_sales (position, payload) VALUES ($1,$2)")
                 .bind(i64::try_from(position).context("market sale position overflow")?)
-                .bind(Json(sale.clone()))
+                .bind(Json(sale))
                 .execute(&mut **tx)
                 .await?;
         }
@@ -1247,7 +1383,7 @@ impl PgRepository {
             }
             sqlx::query("INSERT INTO shop_stock (stock_key, payload) VALUES ($1,$2)")
                 .bind(key)
-                .bind(Json(stock.clone()))
+                .bind(Json(stock))
                 .execute(&mut **tx)
                 .await?;
         }
@@ -1258,7 +1394,7 @@ impl PgRepository {
             }
             sqlx::query("INSERT INTO liveops_state (state_key, payload) VALUES ($1,$2)")
                 .bind(key)
-                .bind(Json(value.clone()))
+                .bind(Json(value))
                 .execute(&mut **tx)
                 .await?;
         }
@@ -1270,7 +1406,7 @@ impl PgRepository {
             }
             let name = required_string(guild, "name", "guild")?;
             sqlx::query("INSERT INTO guilds (guild_id, name, name_normalized, payload) VALUES ($1,$2,$3,$4)")
-                .bind(id).bind(name).bind(name.to_lowercase()).bind(Json(guild.clone()))
+                .bind(id).bind(name).bind(name.to_lowercase()).bind(Json(guild))
                 .execute(&mut **tx).await?;
         }
 
@@ -1281,7 +1417,7 @@ impl PgRepository {
             .unwrap_or(db.admin_history.len());
         for event in db.admin_history[..new_events].iter().rev() {
             sqlx::query("INSERT INTO admin_history (event) VALUES ($1)")
-                .bind(Json(event.clone()))
+                .bind(Json(event))
                 .execute(&mut **tx)
                 .await?;
         }
@@ -1392,6 +1528,139 @@ fn canonical_snapshot(db: &PersistentDb) -> PersistentDb {
     snapshot
 }
 
+/// A prepared cache update owns only changed rows. Building and dropping this
+/// value is side-effect free, including when SQL staging or COMMIT fails.
+struct MapDelta<K, V> {
+    removed: Vec<K>,
+    updated: Vec<(K, V)>,
+}
+
+impl<K, V> MapDelta<K, V>
+where
+    K: Clone + Eq + std::hash::Hash,
+    V: Clone + PartialEq,
+{
+    fn between(before: &HashMap<K, V>, after: &HashMap<K, V>) -> Self {
+        Self {
+            removed: before
+                .keys()
+                .filter(|key| !after.contains_key(*key))
+                .cloned()
+                .collect(),
+            updated: after
+                .iter()
+                .filter(|(key, value)| before.get(*key) != Some(*value))
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+        }
+    }
+
+    fn apply(self, target: &mut HashMap<K, V>) {
+        for key in self.removed {
+            target.remove(&key);
+        }
+        target.extend(self.updated);
+    }
+}
+
+struct CanonicalDelta {
+    revision: u64,
+    next_account_id: u64,
+    accounts: MapDelta<String, AccountRecord>,
+    characters: MapDelta<u64, Value>,
+    orders: MapDelta<String, SepayOrder>,
+    giftcodes: MapDelta<String, GiftcodeRecord>,
+    market_listings: Option<Vec<Value>>,
+    market_sales: Option<Vec<Value>>,
+    shop_stock: MapDelta<String, Value>,
+    liveops_state: MapDelta<String, Value>,
+    guilds: Option<Vec<Value>>,
+    admin_history: Option<Vec<Value>>,
+    tu_vi_rate: f64,
+    full_realm_opening: bool,
+    sepay_transactions: MapDelta<String, Value>,
+}
+
+impl CanonicalDelta {
+    fn between(before: &PersistentDb, after: &PersistentDb) -> Self {
+        // Keep this exhaustive: a newly persisted domain must also be included
+        // in cache publication, rather than silently remaining at an old value.
+        let PersistentDb {
+            revision,
+            next_account_id,
+            accounts,
+            characters,
+            orders,
+            giftcodes,
+            market_listings,
+            market_sales,
+            shop_stock,
+            liveops_state,
+            guilds,
+            admin_history,
+            tu_vi_rate,
+            full_realm_opening,
+            sepay_transactions,
+        } = after;
+        Self {
+            revision: *revision,
+            next_account_id: *next_account_id,
+            accounts: MapDelta::between(&before.accounts, accounts),
+            characters: MapDelta::between(&before.characters, characters),
+            orders: MapDelta::between(&before.orders, orders),
+            giftcodes: MapDelta::between(&before.giftcodes, giftcodes),
+            market_listings: (before.market_listings != *market_listings)
+                .then(|| market_listings.clone()),
+            market_sales: (before.market_sales != *market_sales).then(|| market_sales.clone()),
+            shop_stock: MapDelta::between(&before.shop_stock, shop_stock),
+            liveops_state: MapDelta::between(&before.liveops_state, liveops_state),
+            guilds: (before.guilds != *guilds).then(|| {
+                let mut canonical = guilds.clone();
+                canonical.sort_by(|left, right| {
+                    left["id"].as_str().cmp(&right["id"].as_str())
+                });
+                canonical
+            }),
+            admin_history: (before.admin_history != *admin_history)
+                .then(|| admin_history.iter().take(5000).cloned().collect()),
+            tu_vi_rate: *tu_vi_rate,
+            full_realm_opening: *full_realm_opening,
+            sepay_transactions: MapDelta::between(&before.sepay_transactions, sepay_transactions),
+        }
+    }
+
+    /// Called synchronously between confirmed COMMIT and public publication.
+    fn apply(self, target: &mut PersistentDb) {
+        target.revision = self.revision;
+        target.next_account_id = self.next_account_id;
+        self.accounts.apply(&mut target.accounts);
+        self.characters.apply(&mut target.characters);
+        self.orders.apply(&mut target.orders);
+        self.giftcodes.apply(&mut target.giftcodes);
+        if let Some(rows) = self.market_listings {
+            target.market_listings = rows;
+        }
+        if let Some(rows) = self.market_sales {
+            target.market_sales = rows;
+        }
+        self.shop_stock.apply(&mut target.shop_stock);
+        self.liveops_state.apply(&mut target.liveops_state);
+        if let Some(rows) = self.guilds {
+            target.guilds = rows;
+        }
+        if let Some(rows) = self.admin_history {
+            target.admin_history = rows;
+        }
+        target.tu_vi_rate = self.tu_vi_rate;
+        target.full_realm_opening = self.full_realm_opening;
+        self.sepay_transactions.apply(&mut target.sepay_transactions);
+    }
+}
+
+#[cfg(test)]
+#[path = "storage_delta_tests.rs"]
+mod canonical_delta_tests;
+
 async fn delete_text_rows(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     table: &str,
@@ -1483,6 +1752,7 @@ fn validate_snapshot(db: &PersistentDb) -> Result<()> {
 
     let mut account_ids = std::collections::HashSet::new();
     let mut tokens = std::collections::HashSet::new();
+    let mut gamota_user_ids = std::collections::HashSet::new();
     let mut max_id = 0_u64;
     for (key, account) in &db.accounts {
         if key != &account.username || account.username.trim().is_empty() {
@@ -1496,6 +1766,13 @@ fn validate_snapshot(db: &PersistentDb) -> Result<()> {
         }
         if account.token.is_empty() || !tokens.insert(&account.token) {
             bail!("Account session tokens must be non-empty and unique");
+        }
+        if let Some(user_id) = &account.gamota_user_id {
+            if user_id.trim().is_empty() || !gamota_user_ids.insert(user_id) {
+                bail!("Gamota user IDs must be non-empty and unique");
+            }
+        } else if account.gamota_real {
+            bail!("Verified Gamota accounts must have a Gamota user ID");
         }
         max_id = max_id.max(account.id);
     }
@@ -1847,6 +2124,8 @@ mod postgres_import_integration_tests {
                 banned: false,
                 ban_reason: None,
                 created_at: 1,
+                gamota_user_id: Some(format!("gamota-test-{id}")),
+                gamota_real: true,
             },
         );
         snapshot
@@ -1874,6 +2153,47 @@ mod postgres_import_integration_tests {
             serde_json::to_value(restarted.load().await?)?
                 == serde_json::to_value(Some(&snapshot))?,
             "Restart/bootstrap overwrote committed runtime state"
+        );
+        state
+            .mutate_persisted(|db| {
+                let account = db
+                    .accounts
+                    .values_mut()
+                    .find(|account| account.id == id)
+                    .unwrap();
+                let original_user_id = format!("gamota-test-{id}");
+                anyhow::ensure!(
+                    account.gamota_user_id.as_deref() == Some(original_user_id.as_str())
+                        && account.gamota_real,
+                    "Linked Gamota identity did not survive SQL bootstrap/load"
+                );
+                account.gamota_user_id = Some(format!("gamota-test-updated-{id}"));
+                account.gamota_real = false;
+                Ok(())
+            })
+            .await?;
+        snapshot = state.db.read().await.clone();
+        anyhow::ensure!(
+            restarted.load().await? == Some(canonical_snapshot(&snapshot)),
+            "Gamota identity update did not round-trip SQL and canonical cache"
+        );
+        let mut duplicate_link = restarted.pool.begin().await?;
+        let duplicate_result = sqlx::query("INSERT INTO accounts (id,username,password_hash,session_token,banned,ban_reason,created_at,gamota_user_id,gamota_real) SELECT $1,$2,password_hash,$3,banned,ban_reason,created_at,gamota_user_id,gamota_real FROM accounts WHERE id=$4")
+            .bind(to_i64(snapshot.next_account_id, "duplicate account id")?)
+            .bind(format!("gamota-duplicate-{id}"))
+            .bind(format!("gamota-duplicate-token-{id}"))
+            .bind(to_i64(id, "account id")?)
+            .execute(&mut *duplicate_link)
+            .await;
+        duplicate_link.rollback().await?;
+        let duplicate_error =
+            duplicate_result.expect_err("SQL accepted the same Gamota identity for two accounts");
+        anyhow::ensure!(
+            duplicate_error.as_database_error().is_some_and(|error| {
+                error.code().as_deref() == Some("23505")
+                    && error.constraint() == Some("accounts_gamota_user_id_unique")
+            }),
+            "Duplicate Gamota identity did not fail its unique index: {duplicate_error}"
         );
         anyhow::ensure!(
             restarted
@@ -1947,7 +2267,10 @@ mod postgres_import_integration_tests {
         anyhow::ensure!(pending.await.unwrap_err().is_cancelled());
         drop(memory_reader);
         anyhow::ensure!(
-            restarted.load().await? == Some(snapshot.clone()) && *state.db.read().await == snapshot,
+            restarted.load().await? == Some(snapshot.clone())
+                && *state.db.read().await == snapshot
+                && repository.canonical_cache.lock().await.as_ref()
+                    == Some(&canonical_snapshot(&snapshot)),
             "Cancellation before publication committed a staged action"
         );
 
@@ -2277,7 +2600,9 @@ mod postgres_import_integration_tests {
         let confirmed_after_lost_reply = restarted.load().await?.unwrap();
         anyhow::ensure!(
             confirmed_after_lost_reply.characters[&id]["linhThach"] == 13
-                && *state.db.read().await == confirmed_after_lost_reply,
+                && *state.db.read().await == confirmed_after_lost_reply
+                && repository.canonical_cache.lock().await.as_ref()
+                    == Some(&canonical_snapshot(&confirmed_after_lost_reply)),
             "A committed transaction with a lost acknowledgement was not published"
         );
         repository
@@ -2292,7 +2617,9 @@ mod postgres_import_integration_tests {
             .is_err());
         anyhow::ensure!(
             restarted.load().await? == Some(confirmed_after_lost_reply.clone())
-                && *state.db.read().await == confirmed_after_lost_reply,
+                && *state.db.read().await == confirmed_after_lost_reply
+                && repository.canonical_cache.lock().await.as_ref()
+                    == Some(&canonical_snapshot(&confirmed_after_lost_reply)),
             "A reconciled SQL rollback published an uncommitted candidate"
         );
 
@@ -2392,6 +2719,8 @@ mod postgres_import_integration_tests {
                 account.id = secondary_id;
                 account.username = format!("delta-account-{secondary_id}");
                 account.token = format!("delta-token-{secondary_id}");
+                account.gamota_user_id = None;
+                account.gamota_real = false;
                 db.accounts.insert(account.username.clone(), account);
                 db.next_account_id += 1;
                 db.characters.insert(

@@ -140,7 +140,9 @@ function hydratePlayer(raw, existing) {
   target.color = Number(raw.color ?? target.color ?? 0);
   target.pk = Number(raw.pk ?? target.pk ?? 0);
   target.guildRank = Number(raw.guildRank ?? target.guildRank ?? 0);
-  target.effects = hydrateEffects(raw.effects);
+  if (Object.prototype.hasOwnProperty.call(raw, "effects") || !target.effects) {
+    target.effects = hydrateEffects(raw.effects);
+  }
   return target;
 }
 function hydrateMonster(raw, existing) {
@@ -151,7 +153,9 @@ function hydrateMonster(raw, existing) {
   target.hp = Number(raw.hp ?? target.hp ?? 100);
   target.maxHp = Number(raw.maxHp ?? target.maxHp ?? 100);
   target.action = String(raw.action ?? target.action ?? "");
-  target.effects = hydrateEffects(raw.effects);
+  if (Object.prototype.hasOwnProperty.call(raw, "effects") || !target.effects) {
+    target.effects = hydrateEffects(raw.effects);
+  }
   return target;
 }
 function hydrateZone(raw, existing) {
@@ -170,6 +174,7 @@ class Room {
     this.sessionId = "";
     this.roomId = "";
     this.id = "";
+    this.capabilities = { moveAck: false };
     this.state = {
       players: new SchemaMap(),
       monsters: new SchemaMap(),
@@ -196,6 +201,7 @@ class Room {
     this._pingSequence = 0;
     this._ws = null;
     this._left = false;
+    this.transportStats = { movementDeferred: 0, maxBufferedBytes: 0 };
     this.connection = {
       isOpen: false,
       transport: { ws: null },
@@ -321,10 +327,23 @@ class Room {
     }
     return () => set.delete(callback);
   }
-  send(type, message) {
+  send(type, message, options) {
     if (this._ws && this._ws.readyState === WebSocket.OPEN) {
-      this._ws.send(JSON.stringify({ _op: "msg", type, data: message ?? {} }));
-      return true;
+      const buffered = Number(this._ws.bufferedAmount) || 0;
+      this.transportStats.maxBufferedBytes = Math.max(this.transportStats.maxBufferedBytes, buffered);
+      // The controller retains its last successful send sample on false and
+      // retries the newest position. Never queue stale positions across travel.
+      // A forced position immediately preceding portal/combat remains ordered.
+      if (type === "pos" && !options?.reliable && buffered >= 65536) {
+        this.transportStats.movementDeferred++;
+        return false;
+      }
+      try {
+        this._ws.send(JSON.stringify({ _op: "msg", type, data: message ?? {} }));
+        return true;
+      } catch {
+        return false;
+      }
     }
     return false;
   }
@@ -406,6 +425,7 @@ class Client {
           room.sessionId = String(packet.sessionId || "s_1");
           room.roomId = String(packet.roomId || "map_vanKhe_1");
           room.id = room.roomId;
+          room.capabilities.moveAck = packet.capabilities?.moveAck === true;
           if (packet.state) {
             room._applyState(packet.state, true);
           }

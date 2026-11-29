@@ -225,6 +225,10 @@ fn apply(
             &destination["spawn"][1],
         )?
     };
+    ensure!(
+        valid_player_map_position(state, target, x, y),
+        "Vị trí truyền tống bị địa hình cản trở."
+    );
     let price = if vip_free(state, ch) {
         0
     } else {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { csvText, integer, adminItemQuantity, parseStarterItems, orderState, parseGiftItems, rowKey, sepayConfigDraft, sepayConfigPayload, sepayWebhookEndpoint } from "../src/admin/adminUtils.js";
+import { csvText, integer, adminItemQuantity, parseStarterItems, orderState, parseGiftItems, communityUrl, communityConfigPayload, rowKey, sepayConfigDraft, sepayConfigPayload, sepayWebhookEndpoint } from "../src/admin/adminUtils.js";
 
 test("admin numbers reject fractions, NaN, negative grants and unsafe integers", () => {
   assert.equal(integer("42", "Số lượng", 1, 100), 42);
@@ -15,6 +15,16 @@ test("gift item input validates catalog identity and positive quantity", () => {
   assert.deepEqual(parseGiftItems("", items), []);
   assert.deepEqual(parseGiftItems("hoiKhiDan:10000", items), [{ id: "hoiKhiDan", qty: 10000 }]);
   for (const value of ["missing:5", "hoiKhiDan:-1", "hoiKhiDan:0", "hoiKhiDan:1.5", "hoiKhiDan:10001", "hoiKhiDan:2:3"]) assert.throws(() => parseGiftItems(value, items));
+});
+
+test("community links allow blank to hide and require safe HTTPS destinations", () => {
+  assert.deepEqual(communityConfigPayload({ zalo_url: " https://zalo.me/g/example ", discord_url: "" }), {
+    zalo_url: "https://zalo.me/g/example",
+    discord_url: "",
+  });
+  for (const value of ["javascript:alert(1)", "//discord.gg/example", "http://discord.gg/example", "https://user:pass@example.com", "x".repeat(2049)]) {
+    assert.throws(() => communityUrl(value), /HTTPS|hợp lệ|ký tự/);
+  }
 });
 
 test("admin grants and starter items share the authoritative 10,000 item cap", () => {

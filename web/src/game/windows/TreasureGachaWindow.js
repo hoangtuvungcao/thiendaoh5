@@ -15,7 +15,7 @@ import { nt as S } from "../hud/BossDamageRankingHud.js";
 import "../data/shared.js";
 import { a as te } from "../core/indexClient.js";
 import { $r as ne, Qr as C, Xr as re, Yo as ie, Zr as ae, a as oe, o as se, qo as w } from "../network/net.js";
-import "../core/assets.js";
+import { u as treasurePixelRatio } from "../core/assets.js";
 import { Q as T, dt as ce, i as E, n as D, r as O, rt as k, tt as A } from "../ui/canvasFlexLayoutNode.js";
 import { r as le } from "../ui/parts.js";
 import { F as ue, M as j, c as M } from "../ui/pop.js";
@@ -33,6 +33,18 @@ import { t as Ue } from "../data/shopAsk.js";
 import { t as We } from "./CharacterEquipmentWindow.js";
 import { l as Ge } from "../shared/parts.v4.js";
 import { n as Ke, r as qe, t as Y } from "../shared/ware.js";
+import { touchUnits } from "../ui/touchUiMetrics.js";
+
+function reserveMobileTreasureSidebar(nav) {
+  if (!g.touch || !g.narrow) return nav;
+  for (const row of nav.btns) {
+    row.lay.minH = touchUnits(nav.root, 44, treasurePixelRatio, row.lay.minH ?? 0);
+    row.tapFloor = true;
+    row.tapMin = Math.max(row.tapMin ?? 0, 44);
+  }
+  return nav;
+}
+
 function Je() {
   return e({ tab: `hot`, pay: `ngoc`, days: 7 });
 }
@@ -184,9 +196,10 @@ function X(e2) {
   }));
   else {
     let e3 = I2.add(new pe(n2, { w: o2 ? 120 : 164, grow: 0, shrink: 0 }, { gutter: false, content: { dir: `col`, align: `stretch`, pad: [c2 ? 5 : h2 ? 8 : 0, 6, 0, 0] } }));
-    if (R2 = e3.content.add(new He(n2, h2 && !c2 ? { minW: 165 } : {}, { items: Ee2, value: i2.tab, heads: De2, wrap: true, ...h2 && !c2 && { fit: { s: 34, h: 37.5, ix: 4, tx: 49, fs: n2.fs(`md`), sub: n2.fs(`xs`), lh: 1.2, gap: 4.8 } } }, (e4) => {
+    R2 = e3.content.add(new He(n2, h2 && !c2 ? { minW: 165 } : {}, { items: Ee2, value: i2.tab, heads: De2, wrap: true, ...h2 && !c2 && { fit: { s: 34, h: 37.5, ix: 4, tx: 49, fs: n2.fs(`md`), sub: n2.fs(`xs`), lh: 1.2, gap: 4.8 } } }, (e4) => {
       i2.tab = e4;
-    })), R2.measure(), Oe2 = e3.lay.w = o2 ? Math.min(Math.round(_2 * 0.18), Math.ceil(R2.mw) + 6) : Math.min(180, Math.max(h2 && !c2 ? 0 : 164, Math.ceil(R2.mw) + 6)), c2) for (let e4 of R2.kids) e4.tapFloor = false, e4.tapMin = 30;
+    }));
+    reserveMobileTreasureSidebar(R2), R2.measure(), Oe2 = e3.lay.w = o2 ? Math.min(Math.round(_2 * 0.18), Math.ceil(R2.mw) + 6) : Math.min(180, Math.max(h2 && !c2 ? 0 : 164, Math.ceil(R2.mw) + 6));
   }
   e2.watch(() => {
     R2.value = i2.tab;

@@ -419,7 +419,7 @@ function En(e2, t2, n2, r2, i2) {
     let e3 = $(t2, p(`ui.mentor.alumni`, { n: f2.alumni.length }));
     for (let t3 of f2.alumni) b2(e3, t3, G(t3)).trail.add(new z(a2, Ve(A2 ? 34 : 40), `scroll-quill`));
   }
-  let le2 = t2.add(new Ie(a2, M2 ? { minH: M2 } : {}, { icon: `shop`, title: p(`ui.mentor.shop`), chevron: true }, () => lt(a2.scene, he(le2), (e3, t3) => Ut(e3, `danhSu`, { note: p(`ui.mentor.shopNote`), foot: t3, fail: o2, art: `art/win-friends`, pop: true }), { width: 420 })));
+  let le2 = t2.add(new Ie(a2, M2 ? { minH: M2 } : {}, { icon: `shop`, title: p(`ui.mentor.shop`), chevron: true }, () => lt(a2.scene, he(le2), (e3, t3) => Ut(e3, `danhSu`, { note: `${p(`ui.mentor.shopNote`)} Quy tắc cân bằng cục bộ: mỗi cặp mỗi ngày đủ 30 quái cùng hạ được nhận thư; sư phụ có 1 Sư Đức, đệ tử có thêm tổng tu vi máy chủ đã cấp cho người hạ quái trong 30 lượt đó. Lượng thưởng này không có trong nguồn public.`, foot: t3, fail: o2, art: `art/win-friends`, pop: true }), { width: 420 })));
   U(le2, () => le2.set({ value: h(Ht(`danhSu`).have) }), o2), ce2 || Dn(e2, t2, f2.pupils, !i2);
 }
 function Dn(e2, t2, n2, r2, i2 = false, a2) {

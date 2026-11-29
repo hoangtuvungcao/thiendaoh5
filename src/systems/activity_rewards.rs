@@ -125,6 +125,15 @@ fn resolve<F: FnMut() -> f64>(
                 want.push(("honTinh", kills / 270. * 24.));
             }
         }
+        "thiDau" => {
+            // Public qc.thiDau = 750 * 2/7. Both explicitly sourced gems
+            // enter il at level 50; this activity has no value floor.
+            if level >= 50 {
+                let scale = kills / (750. * (2. / 7.));
+                want.push(("gem_voTuong_3", scale * 0.07));
+                want.push(("gem_thienVong_3", scale * 0.07));
+            }
+        }
         _ => bail!("Chưa có công thức thưởng hoạt động này."),
     }
     if kills == 0. {

@@ -12,11 +12,14 @@ use sqlx::{Connection, PgConnection};
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc,
+        Arc, Mutex,
     },
     time::Duration,
 };
-use tokio::{sync::watch, task::JoinHandle};
+use tokio::{
+    sync::{watch, Notify},
+    task::JoinHandle,
+};
 
 // The session lock and all runtime transaction locks use different keys. The
 // connection owning this lock is never returned to a pool or reconnected.
@@ -25,17 +28,88 @@ const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(1);
 const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
-pub struct AuthorityHealth(Arc<AtomicBool>);
+pub struct AuthorityHealth(Arc<AtomicBool>, Arc<RequestDrain>);
+
+#[derive(Default)]
+struct RequestDrain {
+    active: Mutex<usize>,
+    idle: Notify,
+}
+
+struct AdmittedRequest(Arc<RequestDrain>);
+
+impl Drop for AdmittedRequest {
+    fn drop(&mut self) {
+        let mut active = self
+            .0
+            .active
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        *active -= 1;
+        if *active == 0 {
+            self.0.idle.notify_waiters();
+        }
+    }
+}
 
 impl AuthorityHealth {
-    pub async fn admit(&self, request: Request, next: Next) -> Response {
+    fn new() -> Self {
+        Self(
+            Arc::new(AtomicBool::new(true)),
+            Arc::new(RequestDrain::default()),
+        )
+    }
+
+    fn stop_admission(&self) {
+        // Serialize admission and the drain boundary so a request accepted
+        // immediately before shutdown is always included in the wait.
+        let _active = self
+            .1
+            .active
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        self.0.store(false, Ordering::Release);
+    }
+
+    fn try_admit(&self) -> Option<AdmittedRequest> {
+        let mut active = self
+            .1
+            .active
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         if !self.0.load(Ordering::Acquire) {
+            return None;
+        }
+        *active += 1;
+        Some(AdmittedRequest(self.1.clone()))
+    }
+
+    async fn wait_drained(&self) {
+        loop {
+            let notified = self.1.idle.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if *self
+                .1
+                .active
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                == 0
+            {
+                return;
+            }
+            notified.await;
+        }
+    }
+
+    pub async fn admit(&self, request: Request, next: Next) -> Response {
+        let Some(_request) = self.try_admit() else {
             return (
                 StatusCode::SERVICE_UNAVAILABLE,
                 Json(json!({"ok":false,"authority":"unavailable"})),
             )
                 .into_response();
-        }
+        };
         next.run(request).await
     }
 }
@@ -76,7 +150,7 @@ impl AuthorityLease {
         let repository = PgRepository::connect_existing(database_url).await?;
         let repository = Arc::new(repository.with_authority_fence(fence));
         repository.check_ready().await?;
-        let health = AuthorityHealth(Arc::new(AtomicBool::new(true)));
+        let health = AuthorityHealth::new();
         let (lost_tx, lost) = watch::channel(None);
         let monitored_repository = repository.clone();
         let monitored_health = health.clone();
@@ -105,7 +179,7 @@ impl AuthorityLease {
                     Err(_) => "PostgreSQL authority session heartbeat timed out".into(),
                 };
                 monitored_repository.revoke_authority();
-                monitored_health.0.store(false, Ordering::Release);
+                monitored_health.stop_admission();
                 tracing::error!(%reason, "Stopping after authority loss; reconnect is forbidden");
                 let _ = lost_tx.send(Some(reason));
                 break;
@@ -133,9 +207,19 @@ impl AuthorityLease {
         self.health.clone()
     }
 
+    /// Refuse new HTTP work while allowing already staged room transactions
+    /// to finish under this process's still-monitored authority fence.
+    pub(crate) fn stop_admission(&self) {
+        self.health.stop_admission();
+    }
+
+    pub(crate) async fn wait_requests_drained(&self) {
+        self.health.wait_drained().await;
+    }
+
     pub fn begin_shutdown(&self) {
+        self.stop_admission();
         self.repository.revoke_authority();
-        self.health.0.store(false, Ordering::Release);
     }
 
     pub async fn wait_lost(&mut self) -> anyhow::Error {
@@ -161,6 +245,89 @@ impl Drop for AuthorityLease {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn shutdown_rejects_new_http_work_and_waits_for_admitted_handlers() {
+        use axum::{body::Body, routing::get, Router};
+        use tower::ServiceExt;
+
+        let health = AuthorityHealth::new();
+        let started = Arc::new(Notify::new());
+        let finish = Arc::new(Notify::new());
+        let app = Router::new()
+            .route(
+                "/mutation",
+                get({
+                    let started = started.clone();
+                    let finish = finish.clone();
+                    move || async move {
+                        started.notify_one();
+                        finish.notified().await;
+                        "committed"
+                    }
+                }),
+            )
+            .layer(axum::middleware::from_fn({
+                let health = health.clone();
+                move |request, next| {
+                    let health = health.clone();
+                    async move { health.admit(request, next).await }
+                }
+            }));
+        let running = tokio::spawn(
+            app.clone().oneshot(
+                Request::builder()
+                    .uri("/mutation")
+                    .body(Body::empty())
+                    .unwrap(),
+            ),
+        );
+        started.notified().await;
+        health.stop_admission();
+        let rejected = app
+            .oneshot(
+                Request::builder()
+                    .uri("/mutation")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(rejected.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(20), health.wait_drained())
+                .await
+                .is_err()
+        );
+        finish.notify_one();
+        assert_eq!(running.await.unwrap().unwrap().status(), StatusCode::OK);
+        tokio::time::timeout(Duration::from_secs(1), health.wait_drained())
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn request_cancellation_releases_the_shutdown_drain() {
+        let health = AuthorityHealth::new();
+        let admitted = health.try_admit().unwrap();
+        let started = Arc::new(Notify::new());
+        let running = tokio::spawn({
+            let started = started.clone();
+            async move {
+                let _admitted = admitted;
+                started.notify_one();
+                std::future::pending::<()>().await;
+            }
+        });
+        started.notified().await;
+        health.stop_admission();
+        running.abort();
+        assert!(running.await.unwrap_err().is_cancelled());
+        tokio::time::timeout(Duration::from_secs(1), health.wait_drained())
+            .await
+            .unwrap();
+        assert!(health.try_admit().is_none());
+    }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn postgres_authority_rejects_second_owner_and_fails_closed_after_connection_loss(
@@ -189,6 +356,21 @@ mod tests {
         tokio::time::sleep(HEARTBEAT_INTERVAL + Duration::from_millis(100)).await;
         assert!(lease.health.0.load(Ordering::Acquire));
         fenced.check_ready().await?;
+
+        // Quiescing ingress must not revoke the fence needed to finish the
+        // world scheduler's in-flight durable transactions during shutdown.
+        lease.stop_admission();
+        assert!(!lease.health.0.load(Ordering::Acquire));
+        fenced.check_ready().await?;
+        fenced
+            .mutate(
+                |_| Ok(()),
+                crate::storage::RuntimeDocuments::Configurations {
+                    server: None,
+                    sepay: None,
+                },
+            )
+            .await?;
 
         let mut killer = PgConnection::connect(&database_url).await?;
         let terminated: bool = sqlx::query_scalar("SELECT pg_terminate_backend($1)")

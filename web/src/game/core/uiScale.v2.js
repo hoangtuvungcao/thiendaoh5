@@ -2,7 +2,7 @@
 import { s as e } from "./settings.js";
 import { v as t, y as n } from "./t.v2.js";
 import { i as r, n as i } from "./store.js";
-var a = 0.75, o = 0.9, s = 0.8, c = 0.85, l = 0.9, u = () => t.dev === `desktop` || t.dev === `laptop` ? l : 1, d = 0.9, f = () => t.narrow ? d : 1, p = { phone: [440, 600], land: [780, 370], tablet: [900, 600], laptop: [1e3, 700], desktop: [1e3, 700] }, m = 0.85, h = 1.3;
+var a = 0.75, o = 0.9, s = 0.9, c = 0.85, l = 0.9, u = () => t.dev === `desktop` || t.dev === `laptop` ? l : 1, d = 0.9, f = () => t.narrow ? d : 1, p = { phone: [440, 600], land: [780, 370], tablet: [900, 600], laptop: [1e3, 700], desktop: [1e3, 700] }, m = 0.85, h = 1.3;
 function g() {
   let [e2, r2] = p[t.dev];
   return [m, Math.max(m, Math.min(h, Math.min(n.w / e2, n.max / r2) / (w() * S() * b() * __displayScale())))];
@@ -14,14 +14,14 @@ function v() {
   let [t2, n2] = g();
   return Math.min(n2, Math.max(t2, e.uiScale || 1));
 }
-var __displayScale = () => t.dev === `tablet` ? 0.9 : !t.touch && !t.narrow && !t.short ? Math.max(0.8, Math.min(1, n.max / 1080)) : 1;
-var y = 0.9, b = () => t.narrow ? y : 1, x = 0.8, S = () => t.short ? x : 1;
+var __displayScale = () => t.dev === `tablet` && !t.touch ? 0.9 : !t.touch && !t.narrow && !t.short ? Math.max(0.8, Math.min(1, n.max / 1080)) : 1;
+var y = 0.9, b = () => t.narrow && !t.touch ? y : 1, x = 0.8, S = () => t.short && !t.touch ? x : 1;
 function C(e2 = _()) {
   let r2 = e2 * w() * S(), [i2, a2] = p[t.dev];
   return Math.min(r2, n.w / i2, n.max / a2);
 }
 function w() {
-  return t.narrow ? a : t.touch ? s : t.mid ? o : 1;
+  return t.touch ? t.narrow ? t.short ? 0.9 : 0.85 : s : t.narrow ? a : t.mid ? o : 1;
 }
 function T() {
   return C() / C(1) * S();

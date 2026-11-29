@@ -81,6 +81,8 @@ async fn fixture() -> Arc<AppState> {
             banned: false,
             ban_reason: None,
             created_at: 0,
+            gamota_user_id: None,
+            gamota_real: false,
         },
     );
     db.characters.insert(1,json!({"name":"Payer","hp":41,"mp":19,"wallet":{"phieu":7,"topupVnd":0,"topupN":0,"firstPkgs":[]}}));

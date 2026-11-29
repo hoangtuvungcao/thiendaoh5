@@ -7,9 +7,15 @@
  */
 import React, { useState, useEffect } from "react";
 import { ReactQuickAdminDock } from "./components/ReactQuickAdminDock.jsx";
-import { ReactAdminModal } from "./components/ReactAdminModal.jsx";
+import { DeferredReactAdminModal } from "./components/DeferredReactAdminModal.jsx";
+import { developerToolsEnabled } from "./game/plugins/customHooks.js";
 
 export function ThienKiepLucReactApp() {
+  if (!developerToolsEnabled) return null;
+  return <DeveloperAdminTools />;
+}
+
+function DeveloperAdminTools() {
   const [isReactAdminOpen, setIsReactAdminOpen] = useState(false);
 
   useEffect(() => {
@@ -33,8 +39,8 @@ export function ThienKiepLucReactApp() {
 
   return (
     <>
-      <ReactQuickAdminDock onOpenReactAdminModal={() => setIsReactAdminOpen(true)} />
-      <ReactAdminModal
+      <ReactQuickAdminDock enabled onOpenReactAdminModal={() => setIsReactAdminOpen(true)} />
+      <DeferredReactAdminModal
         isOpen={isReactAdminOpen}
         onClose={() => setIsReactAdminOpen(false)}
         isStandalonePage={false}

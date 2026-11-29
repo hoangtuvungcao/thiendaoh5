@@ -308,10 +308,10 @@ fn action_inner(
         }
         "smithTransfer" => {
             forge::validate_npc(state, ch, data)?;
-            let serial = ch
-                .get("smithSerial")
-                .map_or(Some(0), Value::as_u64)
-                .context("Số lượt luyện khí không hợp lệ.")?;
+            let serial = match ch.get("smithSerial") {
+                None | Some(Value::Null) => 0,
+                Some(value) => value.as_u64().context("Số lượt luyện khí không hợp lệ.")?,
+            };
             ensure!(
                 serial < 9_007_199_254_740_991 && data["at"].as_u64() == Some(serial),
                 "Yêu cầu luyện khí đã cũ."
@@ -320,7 +320,16 @@ fn action_inner(
             let to_uid = uid(data, "to")?;
             ensure!(from_uid != to_uid, "Hai trang bị phải khác nhau.");
             let (from_path, from) = editable(ch, from_uid)?;
-            let (_, mut to) = editable(ch, to_uid)?;
+            let to_path = owned(ch, to_uid)?;
+            let mut to = item_at(ch, &to_path).clone();
+            // Public tongVan.js zt protects the consumed donor's lock. The
+            // recipient survives unchanged except for its improved line, so
+            // a locked recipient remains eligible and keeps that lock.
+            ensure!(to["shop"] != true, "Trang bị nhận không hợp lệ.");
+            ensure!(
+                ch["rfPend"]["uid"] != to_uid,
+                "Hãy hoàn tất tái tạo trang bị trước."
+            );
             ensure!(
                 from_path[0] == "inventory"
                     && from["sock"]
@@ -343,7 +352,11 @@ fn action_inner(
                     && a["sect"] == b["sect"]
                     && a["tier"].as_i64().unwrap_or(99) <= b["tier"].as_i64().unwrap_or(0)
                     && a["unique"] != true
-                    && b["unique"] != true,
+                    && b["unique"] != true
+                    && !from["id"].as_str().unwrap_or("").starts_with("macNgoc")
+                    && !to["id"].as_str().unwrap_or("").starts_with("macNgoc")
+                    && from.get("qty").is_none_or(|qty| qty.as_i64() == Some(1))
+                    && to.get("qty").is_none_or(|qty| qty.as_i64() == Some(1)),
                 "Phôi không cùng ô/phái/bậc hoặc là thần khí."
             );
             let key = data["key"].as_str().context("Dòng chuyển không hợp lệ.")?;

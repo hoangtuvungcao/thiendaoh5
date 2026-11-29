@@ -1,25 +1,22 @@
+pub use super::client_release::{api_client_updates, api_client_version};
 use crate::password::{hash_password, valid_password, verify_password};
 use crate::routes::{authenticated_account, extract_bearer, resolve_origin_url};
-use crate::state::{AccountRecord, AppState, GateTicket, CLIENT_REVISION, CLIENT_VERSION};
+use crate::state::{AccountRecord, AppState, GateTicket, CLIENT_VERSION};
 use axum::{
     body::Bytes,
     extract::{Path, State},
     http::{header, HeaderMap, StatusCode},
-    response::{
-        sse::{Event, KeepAlive, Sse},
-        IntoResponse, Response,
-    },
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::Utc;
-use futures::{stream, StreamExt};
 use serde_json::{json, Value};
-use std::convert::Infallible;
 use std::sync::Arc;
+#[cfg(test)]
 use std::time::Duration;
 use uuid::Uuid;
 
-static AUTH_WRITES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(super) static AUTH_WRITES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[derive(Debug)]
 enum AuthMutationError {
@@ -42,11 +39,11 @@ impl std::fmt::Display for AuthMutationError {
 
 impl std::error::Error for AuthMutationError {}
 
-fn auth_rejection((status, Json(body)): (StatusCode, Json<Value>)) -> anyhow::Error {
+pub(super) fn auth_rejection((status, Json(body)): (StatusCode, Json<Value>)) -> anyhow::Error {
     anyhow::anyhow!(AuthMutationError::Rejected(status, body))
 }
 
-fn auth_write_error(error: anyhow::Error) -> Response {
+pub(super) fn auth_write_error(error: anyhow::Error) -> Response {
     match error.downcast_ref::<AuthMutationError>() {
         Some(AuthMutationError::UsernameTaken) => (
             StatusCode::CONFLICT,
@@ -80,7 +77,7 @@ fn auth_write_error(error: anyhow::Error) -> Response {
     }
 }
 
-fn auth_session_changed() -> Response {
+pub(super) fn auth_session_changed() -> Response {
     (
         StatusCode::CONFLICT,
         Json(json!({
@@ -91,7 +88,7 @@ fn auth_session_changed() -> Response {
         .into_response()
 }
 
-async fn publish_auth_session(
+pub(super) async fn publish_auth_session(
     state: &AppState,
     username: &str,
     account_id: u64,
@@ -203,29 +200,6 @@ pub async fn api_geo() -> impl IntoResponse {
     Json(json!({"country": "VN"}))
 }
 
-pub async fn api_client_version() -> impl IntoResponse {
-    Json(json!({
-        "revision": CLIENT_REVISION,
-        "client": CLIENT_VERSION
-    }))
-}
-
-pub async fn api_client_updates() -> Sse<impl futures::Stream<Item = Result<Event, Infallible>>> {
-    let initial = Event::default().data(
-        json!({
-            "revision": CLIENT_REVISION,
-            "client": CLIENT_VERSION
-        })
-        .to_string(),
-    );
-    let stream = stream::once(async move { Ok(initial) }).chain(stream::pending());
-    Sse::new(stream).keep_alive(
-        KeepAlive::new()
-            .interval(Duration::from_secs(25))
-            .text("keep-alive"),
-    )
-}
-
 pub async fn api_test_calendar(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let db = state.db.read().await;
     Json(json!({
@@ -255,6 +229,19 @@ pub async fn api_status(State(state): State<Arc<AppState>>) -> impl IntoResponse
     }))
 }
 
+/// Public projection for the optional community buttons. Keep this separate
+/// from the admin server-config response so operational settings never leak.
+pub async fn api_community_config(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    let config = state.config.read().await;
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(json!({
+            "zalo_url": config.community.zalo_url,
+            "discord_url": config.community.discord_url,
+        })),
+    )
+}
+
 pub async fn api_notices() -> impl IntoResponse {
     Json(json!({
         "list": [
@@ -278,10 +265,6 @@ pub async fn api_google() -> impl IntoResponse {
     Json(json!({"clientId": null}))
 }
 
-pub async fn api_gamota() -> impl IntoResponse {
-    Json(json!({"enabled": false}))
-}
-
 pub async fn api_servers(
     headers: HeaderMap,
     State(state): State<Arc<AppState>>,
@@ -303,8 +286,8 @@ pub async fn api_servers(
             {
                 account_val = json!({
                     "username": acc.username,
-                    "gamota": false,
-                    "gamotaReal": false,
+                    "gamota": acc.gamota_user_id.is_some(),
+                    "gamotaReal": acc.gamota_real,
                     "linkGift": false,
                     "last": cfg.server_id
                 });
@@ -371,6 +354,13 @@ pub async fn api_register(State(state): State<Arc<AppState>>, Json(body): Json<V
         )
             .into_response();
     }
+    if username.starts_with("gm_") {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": "Tên đăng nhập này được dành cho tài khoản Gamota."})),
+        )
+            .into_response();
+    }
     if !valid_password(&password) {
         return (
             StatusCode::BAD_REQUEST,
@@ -403,6 +393,8 @@ pub async fn api_register(State(state): State<Arc<AppState>>, Json(body): Json<V
                 banned: false,
                 ban_reason: None,
                 created_at: Utc::now().timestamp_millis(),
+                gamota_user_id: None,
+                gamota_real: false,
             };
             db.accounts.insert(username_for_write, record);
             db.next_account_id = next_id;
@@ -445,7 +437,7 @@ pub async fn api_login(State(state): State<Arc<AppState>>, Json(body): Json<Valu
             })),
         ).into_response();
     }
-    if !verify_password(password, &acc.password).await {
+    if acc.is_gamota_only() || !verify_password(password, &acc.password).await {
         return (
             StatusCode::UNAUTHORIZED,
             Json(json!({"error": "Sai tên đăng nhập hoặc mật khẩu."})),
@@ -483,15 +475,15 @@ pub async fn api_login(State(state): State<Arc<AppState>>, Json(body): Json<Valu
             if let Some(hash) = upgraded {
                 current.password = hash;
             }
-            Ok((current.id, old_token))
+            Ok((current.id, old_token, super::gamota::account_metadata(current)))
         })
         .await;
     match committed {
-        Ok((id, old_token)) => {
+        Ok((id, old_token, account)) => {
             if !publish_auth_session(&state, &username, id, Some(&old_token), &token, true).await {
                 return auth_session_changed();
             }
-            (StatusCode::OK, Json(json!({"token": token}))).into_response()
+            (StatusCode::OK, Json(json!({"token": token, "account": account}))).into_response()
         }
         Err(error) => auth_write_error(error),
     }
@@ -606,6 +598,11 @@ pub async fn api_me(headers: HeaderMap, State(state): State<Arc<AppState>>) -> R
     };
 
     let db = state.db.read().await;
+    let account = db
+        .accounts
+        .values()
+        .find(|account| account.id == acc_id)
+        .map(super::gamota::account_metadata);
     let char_summary = db.characters.get(&acc_id).map(|ch| {
         json!({
             "name": ch.get("name").and_then(|v| v.as_str()).unwrap_or("Đạo Hữu"),
@@ -619,6 +616,7 @@ pub async fn api_me(headers: HeaderMap, State(state): State<Arc<AppState>>) -> R
         Json(json!({
             "open": 1700000000000_i64,
             "sectsOff": [],
+            "account": account,
             "character": char_summary
         })),
     )
@@ -768,6 +766,7 @@ pub async fn api_password(
     };
     let bearer = extract_bearer(&headers).unwrap_or_default();
     if snapshot.banned
+        || snapshot.is_gamota_only()
         || snapshot.token != bearer
         || !verify_password(old, &snapshot.password).await
     {

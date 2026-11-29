@@ -1,19 +1,26 @@
-.PHONY: run build fe-build fe-dev desktop android ios-open db-check test test-postgres-import
+.PHONY: run build build-release release fe-build fe-dev desktop android ios-open db-check test test-postgres-import
 
 CARGO_TARGET_DIR ?= $(CURDIR)/target
 PORT ?= 3000
 
 ## Khởi chạy máy chủ Rust + Web Frontend + Admin tại http://127.0.0.1:3000
 run:
-	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" PORT="$(PORT)" cargo run --bin thiendaoh5-server
+	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" PORT="$(PORT)" cargo run --locked --bin thiendaoh5-server
 
 ## Biên dịch nhanh máy chủ Rust
 build:
-	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" cargo build --bin thiendaoh5-server
+	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" cargo build --locked --bin thiendaoh5-server
+
+## Build máy chủ tối ưu, giữ nguyên phiên bản dependency trong Cargo.lock
+build-release:
+	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" cargo build --locked --release --bin thiendaoh5-server
+
+## Build máy chủ release và frontend đã qua kiểm tra tham chiếu production
+release: build-release fe-build
 
 ## Kiểm tra backend, hợp đồng UI/server, mạng và tài nguyên frontend
 test:
-	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" env -u DATABASE_URL -u THIENDAOH5_TEST_DATABASE_URL -u GAME2_TEST_DATABASE_URL cargo test --all-targets
+	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" env -u DATABASE_URL -u THIENDAOH5_TEST_DATABASE_URL -u GAME2_TEST_DATABASE_URL cargo test --locked --all-targets
 	cd web && npm test
 	node --test scripts/*.test.mjs scripts/dual-capacity/*.test.mjs
 
@@ -35,12 +42,12 @@ desktop:
 
 ## Build APK Android debug (Capacitor) -> web/android/app/build/outputs/apk/
 android:
-	cd web && ( [ -d android ] || npx cap add android ) && ANDROID_HOME="$${ANDROID_HOME:-$${ANDROID_SDK_ROOT:-$$HOME/Android/Sdk}}" npm run android:build
+	cd web && ( [ -d android ] || npm run android:add ) && ANDROID_HOME="$${ANDROID_HOME:-$${ANDROID_SDK_ROOT:-$$HOME/Android/Sdk}}" npm run android:build
 
 ## Mở project iOS trong Xcode (cần macOS/Xcode; archive/sign release trong Xcode).
 ios-open:
 	@if [ "$$(uname -s)" != "Darwin" ]; then echo "iOS build requires macOS and Xcode." >&2; exit 2; fi
-	cd web && ( [ -d ios ] || npx cap add ios ) && npm run ios:open
+	cd web && ( [ -d ios ] || npm run ios:add ) && npm run ios:open
 
 ## Kiểm tra thống kê PostgreSQL của H5 (chỉ đọc DATABASE_URL đã cấu hình)
 db-check:

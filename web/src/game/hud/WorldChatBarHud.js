@@ -6,7 +6,7 @@ import "../data/shared.js";
 import { a as r } from "../core/indexClient.js";
 import { G as i, J as a } from "../network/net.js";
 import { t as o } from "../engine/phaser.js";
-import { Q as s, U as c, X as l, c as u, i as d, n as f, r as p, rt as m } from "../ui/canvasFlexLayoutNode.js";
+import { Q as s, U as c, X as l, c as u, i as d, n as f, r as p, rt as m, z as chatDensity } from "../ui/canvasFlexLayoutNode.js";
 import { r as h, t as g } from "../ui/parts.js";
 import { I as _, M as v, _ as y, u as b, v as x } from "../ui/layout.js";
 import { I as ee, L as S } from "../ui/canvasButtonsAndInputs.js";
@@ -26,9 +26,15 @@ function j(e2, n2, r2 = true) {
   return l2 && o2.push(...o2.length ? [{ s: ` `, color: n2 }] : [], { s: l2, color: s.gold300, weight: 700 }), o2;
 }
 var ue = 3, de = 3, M = 10, N = 9, P = 13, F = 4;
+function chatTickerLines(root, requested, lineHeight, nudgeHeight, padTop, bottom) {
+  if (!n.touch || !n.short) return requested;
+  let height = root.scene.scale.height / root.k, clearance = 12 * chatDensity() / root.k;
+  let available = Math.min(height * 0.42, height - bottom - y().bandTop - clearance) - nudgeHeight - padTop - 7;
+  return Math.max(1, Math.min(requested, Math.floor((available + F) / (lineHeight + F))));
+}
 function I(o2) {
-  let C2 = y().chatW, w2 = n.short, T2 = n.narrow && !w2, E2 = () => y().chatBottom, D2 = new v(o2, { depth: 50, place: (e2, t2, n2, r2) => [w2 ? b(e2, n2) : y().edge, t2 - E2() - r2], lay: { w: C2 } }), k2 = (e2, t2) => ({ r: m.lg, feather: 10, fill: [[0, `rgba(23,40,63,${e2})`], [1, `rgba(23,40,63,${t2})`]] }), I2 = { on: k2(0, 0.2), hover: k2(0.06, 0.3), quiet: k2(0, 0.1) }, L2 = `chat-ticker-a`, R = le(D2, 28), z = w2 ? R + 2 : 9, B = D2.top.add(new d(D2, { dir: `col`, gap: F, pad: [7, z, 7, 9], w: C2, justify: n.narrow ? `end` : `start` }, L2, I2.on)), V = C2 - (z + 9), H = u(D2.fs(n.dev === `desktop` || n.dev === `laptop` ? `sm` : `xs`)), U = u(D2.fs(`xs`)), W = Math.round(U * 1.7 / D2.k), G = B.add(new p(D2, { dir: `row`, gap: 6, abs: { x: 7, y: -W / 2 }, maxW: V })), fe = [`whisper`, `guild`, `party`].map((e2, t2) => {
-    let n2 = G.add(new d(D2, { dir: `row`, gap: 4, align: `center`, h: W, pad: [0, 8, 0, 6] }, `chat-nudge`, l(m.pill))), r2 = n2.add(new h(D2, x(13), ``)), i2 = n2.add(new f(D2, {}, { px: U, weight: 700, color: s.ink900 })), a2 = n2.add(new f(D2, { shrink: 0 }, { px: U, weight: 800, color: s.rose600 }));
+  let C2 = y().chatW, w2 = n.short, T2 = n.narrow && !w2, E2 = () => y().chatBottom, D2 = new v(o2, { depth: 50, place: (e2, t2, n2, r2) => [w2 ? b(e2, n2) : y().edge, t2 - E2() - r2], lay: { w: C2 } }), k2 = (e2, t2) => ({ r: m.lg, feather: 10, fill: [[0, `rgba(23,40,63,${e2})`], [1, `rgba(23,40,63,${t2})`]] }), I2 = { on: k2(0, 0.2), hover: k2(0.06, 0.3), quiet: k2(0, 0.1) }, L2 = `chat-ticker-a`, touchSlot = n.touch ? 44 * chatDensity() / D2.k : 0, R = Math.max(le(D2, 28), touchSlot), z = w2 ? R + 2 : 9, B = D2.top.add(new d(D2, { dir: `col`, gap: F, pad: [7, z, 7, 9], w: C2, justify: n.narrow ? `end` : `start` }, L2, I2.on)), V = C2 - (z + 9), H = Math.max(u(D2.fs(n.dev === `desktop` || n.dev === `laptop` ? `sm` : `xs`)), n.touch ? 12 * chatDensity() : 0), U = Math.max(u(D2.fs(`xs`)), n.touch ? 12 * chatDensity() : 0), W = Math.max(Math.round(U * 1.7 / D2.k), touchSlot), G = B.add(new p(D2, { dir: `row`, gap: 6, abs: { x: 7, y: -W / 2 }, maxW: V })), fe = [`whisper`, `guild`, `party`].map((e2, t2) => {
+    let n2 = G.add(new d(D2, { dir: `row`, gap: 4, align: `center`, h: W, minW: touchSlot, maxW: n.touch ? Math.max(touchSlot, (V - 12) / 3) : void 0, pad: [0, 8, 0, 6] }, `chat-nudge`, l(m.pill))), r2 = n2.add(new h(D2, x(13), ``)), i2 = n2.add(new f(D2, { shrink: 1 }, { px: U, weight: 700, color: s.ink900 })), a2 = n2.add(new f(D2, { shrink: 0 }, { px: U, weight: 800, color: s.rose600 }));
     return n2.onTap(() => {
       let e3 = O.nudges[t2];
       e3 && ne(e3.ch);
@@ -53,6 +59,7 @@ function I(o2) {
     let l2 = te(r.sec), u2 = O.callN, d2 = O.nudges;
     B.shown = !O.open, X = l2.quiet && !n.narrow, Q();
     let f2 = T2 ? ue : w2 ? a.tall ? M : de : n.dev === `tablet` ? P : N, p2 = d2.length ? W / 2 + 5 : 7;
+    f2 = chatTickerLines(D2, f2, H * 1.35 / D2.k, d2.length ? W / 2 : 0, p2, E2());
     B.lay.pad[0] = p2, n.narrow && (B.lay.minH = p2 + 7 + f2 * H * 1.35 / D2.k + (f2 - 1) * F), Y && (Y.text = a.tall ? `▼` : `▲`), G.shown = d2.length > 0, fe.forEach((e2, t2) => {
       let n2 = d2[t2];
       e2.row.shown = !!n2, n2 && (e2.ic.name(ce[n2.ch]), e2.lb.text = n2.label, e2.lb.style({ color: S(`var(--ch-${n2.ch})`, 75, s.ink900) }), e2.n.text = n2.n > 9 ? `9+` : String(n2.n));
@@ -63,14 +70,18 @@ function I(o2) {
     }, h2 = re(f2).filter((e2) => e2.id !== l2.horn?.id).reverse(), g2 = JSON.stringify([f2, X, u2, d2.length, p2, a.tall, l2.horn ? m2(l2.horn) : 0, h2.map(m2)]);
     if (g2 === $) return;
     $ = g2;
-    let _2 = H * 1.35 / D2.k, v2 = f2 * _2 + (f2 - 1) * F - (d2.length ? W / 2 - 2 : 0), y2 = /* @__PURE__ */ new Set(), b2 = (e2, t2, n2, r2 = false) => {
+    let _2 = H * 1.35 / D2.k, v2 = f2 * _2 + (f2 - 1) * F - (!n.touch && d2.length ? W / 2 - 2 : 0), y2 = /* @__PURE__ */ new Set(), b2 = (e2, t2, n2, r2 = false, reserve = 0) => {
+      let available = v2 - (y2.size ? F : 0) - reserve, lines = n.touch ? Math.floor(available / _2) : 99;
+      if (lines < 1) return false;
+      e2.r.style({ lines });
       e2.r.set(n2);
       let i2 = t2?.gain ? t2.id : -1;
       i2 !== e2.gid && (e2.grid && e2.box.remove(e2.grid), e2.grid = t2?.gain ? e2.box.add(se(D2, t2.gain, 23, V)) : null, e2.gid = i2), e2.grid?.measure();
-      let a2 = e2.r.lineCount * _2 + (e2.grid?.mh ?? 0) + (y2.size ? F : 0);
-      return !r2 && a2 > v2 ? false : (y2.add(e2), v2 -= a2, true);
+      e2.grid && (e2.grid.shown = !n.touch || e2.r.lineCount * _2 + e2.grid.mh <= available);
+      let a2 = e2.r.lineCount * _2 + (e2.grid?.shown ? e2.grid.mh : 0) + (y2.size ? F : 0);
+      return (n.touch || !r2) && a2 > v2 ? false : (y2.add(e2), v2 -= a2, true);
     };
-    h2[0] && b2(K.at(-1), h2[0], m2(h2[0]), true), l2.horn && b2(K[0], l2.horn, m2(l2.horn), true);
+    h2[0] && b2(K.at(-1), h2[0], m2(h2[0]), true, n.touch && l2.horn ? _2 + F : 0), l2.horn && b2(K[0], l2.horn, m2(l2.horn), true);
     let x2 = K.length - 2;
     for (let e2 of h2.slice(1)) if (x2 < 1 || !b2(K[x2--], e2, m2(e2))) break;
     y2.size || b2(K.at(-1), null, [{ s: ``, color: `#ffffff`, gap: 4, box: { size: U * 1.25, bg: ``, r: 0, img: A(o2, `chat-bubble`, `#ffffff`, () => q.forEach((e2) => e2.redraw())), imgPx: U * 1.25 } }, { s: t(`ui.chat.open`), color: `#ffffff` }], true), K.forEach((e2) => {

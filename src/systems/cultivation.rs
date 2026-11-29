@@ -23,6 +23,9 @@ mod ordinary_boundary_tests;
 #[path = "progression.rs"]
 mod progression;
 #[cfg(test)]
+#[path = "progression_runtime_tests.rs"]
+mod progression_runtime_tests;
+#[cfg(test)]
 #[path = "cultivation_liveops_progress_tests.rs"]
 mod tu_luyen_progress_tests;
 
@@ -774,6 +777,7 @@ pub async fn handle_cultivation_message(
                         anyhow::ensure!(character_matches_room(ch, room), "Bản đồ đã thay đổi.");
                     }
                     let ngoc_before = ch["wallet"]["ngoc"].as_i64().unwrap_or(0);
+                    let quit_trial = (msg_type == "lkQuit").then(|| ch["trial"].clone());
                     cultivation_action(state, ch, msg_type, data, &day, &mut |p| {
                         rand::thread_rng().gen_bool(p.clamp(0.0, 1.0))
                     })?;
@@ -792,10 +796,12 @@ pub async fn handle_cultivation_message(
                         .and_then(|ch| ch.remove("_ltCrit"))
                         .and_then(|v| v.as_i64())
                         .unwrap_or(0);
+                    let lightning_result = quit_trial
+                        .map(|trial| late::lightning_result(ch, &trial, now, false, true));
                     state.recalculate_character_stats(ch);
-                    Ok((ch.clone(), lt_crit))
+                    Ok((ch.clone(), lt_crit, lightning_result))
                 },
-                |db, (ch, _)| {
+                |db, (ch, _, _)| {
                     if let Some(committed) = db.characters.get(&account_id) {
                         *ch = committed.clone();
                     }
@@ -803,14 +809,21 @@ pub async fn handle_cultivation_message(
             )
             .await;
         match result {
-            Ok((ch, lt_crit)) => {
+            Ok((ch, lt_crit, lightning_result)) => {
                 if msg_type == "ptDraw" {
                     send_room_msg(tx, "ptDraw", json!({"got":ch["tuLuyen"]["nt"]["lastDraw"]}));
                 }
                 if msg_type == "ttDraw" {
-                    send_room_msg(tx, "ttDrawn", json!({"got":ch["tt"]["lastDraw"]}));
+                    send_room_msg(
+                        tx,
+                        "ttDrawn",
+                        json!({"got":ch["tt"]["lastDraw"],"wp":ch["tt"]["wp"]}),
+                    );
                 }
                 send_room_msg(tx, "me", ch);
+                if let Some(result) = lightning_result {
+                    send_room_msg(tx, "actResult", result);
+                }
                 if lt_crit > 0 {
                     send_room_msg(
                         tx,
@@ -836,7 +849,7 @@ pub async fn handle_cultivation_message(
             return true;
         }
         let result = state
-            .mutate_persisted(|db| {
+            .mutate_persisted_finalized(|db| {
                 let full_realm_opening = db.full_realm_opening;
                 let ch = db
                     .characters
@@ -902,6 +915,10 @@ pub async fn handle_cultivation_message(
                     state.recalculate_character_stats(ch);
                 }
                 Ok((ch.clone(), success, realm, layer))
+            }, |db, (ch, _, _, _)| {
+                if let Some(committed) = db.characters.get(&account_id) {
+                    *ch = committed.clone();
+                }
             })
             .await;
         let (snapshot, success, realm, layer) = match result {

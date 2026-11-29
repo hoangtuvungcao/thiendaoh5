@@ -1,6 +1,8 @@
 pub mod admin;
 pub mod auth;
+mod client_release;
 pub mod database;
+pub mod gamota;
 pub mod payment;
 #[cfg(test)]
 mod security_tests;

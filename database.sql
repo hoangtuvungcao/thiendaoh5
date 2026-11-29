@@ -86,8 +86,14 @@ CREATE TABLE IF NOT EXISTS accounts (
     session_token TEXT NOT NULL UNIQUE,
     banned BOOLEAN NOT NULL DEFAULT FALSE,
     ban_reason TEXT,
-    created_at BIGINT NOT NULL
+    created_at BIGINT NOT NULL,
+    gamota_user_id TEXT,
+    gamota_real BOOLEAN NOT NULL DEFAULT FALSE
 );
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS gamota_user_id TEXT;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS gamota_real BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_gamota_user_id_unique
+    ON accounts(gamota_user_id) WHERE gamota_user_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS characters (
     account_id BIGINT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,

@@ -315,9 +315,17 @@ fn transaction(
                 object(&mut ch["svPartner"]);
                 ch["svPartner"]["wedding"] = json!(selected);
                 buff(state, db, room, id, now)?;
-                let own = &db.characters[&id];
-                let partner = if id == aid { partner_id } else { aid };
-                let other = &db.characters[&partner];
+                let maps = room
+                    .players
+                    .values()
+                    .filter(|player| {
+                        state
+                            .active_sessions
+                            .get(&player.account_id)
+                            .is_some_and(|session| session.value() == &player.session_id)
+                    })
+                    .map(|player| (player.account_id, room.map_id.clone()))
+                    .collect();
                 let player = room
                     .players
                     .values()
@@ -326,12 +334,7 @@ fn transaction(
                 send_room_msg(
                     &player.tx,
                     "partner",
-                    json!({"partner":{"name":other["name"],"sect":other["sect"],
-                    "gender":other["appearance"]["gender"],"realm":other["realm"],"layer":other["layer"],
-                    "online":true,"map":room.map_id,"since":own["svPartner"]["since"]},"wedding":selected,
-                    "love":own["svPartner"]["love"],"loveLv":1+own["svPartner"]["love"].as_i64().unwrap_or(0)/100,
-                    "daily":own["svPartner"]["daily"],"gift":own["svPartner"]["gift"],
-                    "milestones":own["svPartner"]["milestones"],"day":own["partnerDay"]}),
+                    super::social_bonds::partner_snapshot(db, id, &maps),
                 );
             }
         }

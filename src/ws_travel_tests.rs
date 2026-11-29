@@ -20,6 +20,9 @@ async fn fixture() -> (
             "spawn":[7,8],"npcs":[{"id":"testTele","x":30,"y":25}],
             "spawns":[{"monster":"travelMob","x":1,"y":1,"w":2,"h":2,"n":1}]}),
         );
+        // These synthetic pricing maps intentionally have no static obstacles.
+        s.map_terrain.remove("vanKhe");
+        s.map_terrain.remove("lacPhong");
         s.monsters_catalog
             .insert("travelMob".into(), json!({"id":"travelMob","level":6}));
         s.npcs_catalog.insert(
@@ -62,6 +65,80 @@ fn drain(rx: &mut mpsc::UnboundedReceiver<String>) -> Vec<Value> {
     std::iter::from_fn(|| rx.try_recv().ok())
         .map(|packet| serde_json::from_str(&packet).unwrap())
         .collect()
+}
+
+#[tokio::test]
+async fn quick_travel_rejects_blocked_terrain_before_charging_and_keeps_valid_costs() {
+    let state = crate::state::test_support::state();
+    let map = "vanKhe";
+    let terrain = &state.map_terrain[map];
+    assert!(!terrain.can_occupy(18.0, 16.0, PLAYER_BODY_RADIUS));
+    assert!(terrain.can_occupy(12.0, 16.0, PLAYER_BODY_RADIUS));
+    let mut ch = state
+        .build_new_character(1, "Traveler", "thaiHu", &json!({}), "kim")
+        .await;
+    let sx = state.maps[map]["spawn"][0].as_f64().unwrap();
+    let sy = state.maps[map]["spawn"][1].as_f64().unwrap();
+    ch["map"] = json!(map);
+    ch["instance"] = json!("");
+    ch["x"] = json!(sx);
+    ch["y"] = json!(sy);
+    ch["linhThach"] = json!(10_000);
+    ch["wallet"]["topupVnd"] = json!(0);
+    ch["hp"] = json!(100);
+    ch["mp"] = json!(40);
+    state.db.write().await.characters.insert(1, ch.clone());
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let mut player = crate::state::test_support::player(1, tx.clone());
+    player.x = sx;
+    player.y = sy;
+    player.hp = 100;
+    player.mp = 40;
+    let room = state.get_or_create_room(map, 1).await;
+    room.write().await.players.insert("test".into(), player);
+    state.active_sessions.insert(1, "test".into());
+    handle(
+        &state,
+        &room,
+        "test",
+        1,
+        &tx,
+        "teleport",
+        &json!({"map":map,"x":18,"y":16}),
+    )
+    .await;
+    assert_eq!(state.db.read().await.characters[&1], ch);
+    let current = room.read().await;
+    assert_eq!(
+        (current.players["test"].x, current.players["test"].y),
+        (sx, sy)
+    );
+    drop(current);
+    let delivered = drain(&mut rx);
+    assert!(delivered
+        .iter()
+        .any(|p| p["type"] == "toast" && p.to_string().contains("địa hình")));
+    assert!(delivered
+        .iter()
+        .all(|p| p["type"] != "me" && p["type"] != "travel" && p["type"] != "correct"));
+
+    handle(
+        &state,
+        &room,
+        "test",
+        1,
+        &tx,
+        "teleport",
+        &json!({"map":map,"x":12,"y":16}),
+    )
+    .await;
+    let saved = state.db.read().await.characters[&1].clone();
+    assert_eq!(saved["x"], 12.0);
+    assert_eq!(saved["y"], 16.0);
+    assert!(saved["linhThach"].as_i64().unwrap() < 10_000);
+    assert!(drain(&mut rx)
+        .iter()
+        .any(|p| p["type"] == "correct" && p["data"]["teleport"] == true));
 }
 
 #[tokio::test]

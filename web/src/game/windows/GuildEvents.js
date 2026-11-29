@@ -23,7 +23,7 @@ import { n as it } from "../engine/motion.js";
 import { h as at } from "../hud/PartyAndTargetFramesHud.js";
 import { C as ot, S as st, T as ct, i as lt, n as ut, r as dt, y as ft } from "../ui/copy.js";
 import "../core/assets.js";
-import { L as pt, P as mt, Q as R, R as ht, U as gt, dt as _t, i as z, n as B, r as V, rt as H, tt as U, ut as vt } from "../ui/canvasFlexLayoutNode.js";
+import { L as pt, P as mt, Q as R, R as ht, U as gt, dt as _t, i as z, n as B, r as V, rt as H, tt as U, ut as vt, z as uiDensity } from "../ui/canvasFlexLayoutNode.js";
 import { r as yt } from "../ui/parts.js";
 import { c as bt } from "../engine/canvasFilter.js";
 import { v as xt } from "../ui/layout.js";
@@ -182,6 +182,41 @@ var Or = () => j.narrow && !j.short, Q = (e2, t2) => ht(t2, e2) ?? (Or() ? Math.
     })));
   }
 }, jr = () => !j.short;
+function guildRewardTabs(e2, t2, n2, r2, i2) {
+  let a2 = new Gt(e2, {}, t2, n2, r2, i2);
+  // Keep the native touch area inside the camera, including the lower shadow inset.
+  j.touch && j.short && (a2.kids[0].lay.minH = Math.ceil(46 * uiDensity() / e2.k + 7));
+  return a2;
+}
+function guildContestPortraitStage(e2, t2, n2, a2 = 56) {
+  let r2 = new class extends qn {
+    header = null;
+    headerStatus = null;
+    headerYs = new WeakMap();
+    intrinsic() {
+      if (this.header) {
+        let n3 = this.L(this.dw - 22.5);
+        this.header.lay.w = n3, this.headerStatus?.setWrap(n3), this.header.measure();
+        // Reserve the full help hit and the measured top of any boss/stat groups.
+        let r3 = this.L(a2) + 22 * uiDensity() / this.root.k;
+        for (let e3 of this.spots) {
+          if (e3.n === this.header || !e3.n.parent) continue;
+          this.headerYs.has(e3) || this.headerYs.set(e3, e3.y);
+          e3.n.measure(), r3 = Math.min(r3, this.L(this.headerYs.get(e3)) - e3.ay * e3.n.mh);
+        }
+        let i2 = Math.max(0, this.L(5) + this.header.mh + 4 * uiDensity() / this.root.k - r3) / this.L(1);
+        this.dh = t2 + i2;
+        for (let e3 of this.spots) e3.n !== this.header && this.headerYs.has(e3) && (e3.y = this.headerYs.get(e3) + i2);
+      }
+      return super.intrinsic();
+    }
+    helpSlot(e3) {
+      let t3 = Math.ceil(44 * uiDensity() / this.root.k), n3 = new V(this.root, { w: t3, h: t3, shrink: 0, dir: `row`, align: `center`, justify: `center` });
+      return n3.add(e3), n3;
+    }
+  }(e2, {}, 374.7, t2, n2);
+  return r2.header = new V(e2, { dir: `col`, align: `stretch`, gap: 4 * uiDensity() / e2.k }), r2;
+}
 function Mr(e2, t2, n2, r2) {
   if (jr()) {
     ti(e2, t2, n2, r2);
@@ -211,7 +246,7 @@ function Mr(e2, t2, n2, r2) {
       let s3 = u3.add(new dn(i2, {}, 6, 4));
       if (ae(n2, r4.r) && s3.add(new K(i2, {}, { text: k(`ui.contest.lotCount`, { n: ae(n2, r4.r) }), tone: `accent`, icon: `open-treasure-chest` })), s3.add(new K(i2, {}, { text: k(`ui.contest.tierExp`, { n: A(f(r4.r)) }), icon: `pagoda` })), d2) for (let e4 of s3.kids) e4 instanceof K && e4.tx.style({ px: Q(i2, 8.1) });
     };
-    r3.add(new Gt(i2, {}, a3.map((e3, t4) => [String(t4), e3.label]), String(o3), (e3) => {
+    r3.add(guildRewardTabs(i2, a3.map((e3, t4) => [String(t4), e3.label]), String(o3), (e3) => {
       o3 = +e3, m3();
     }, { size: `sm`, scroll: true, ...d2 && { fit: { px: an(i2, 12), h: $(i2, 21.7), w: $(i2, 66.8) } } })), r3.add(u3), m3();
     let h3 = r3.add(new V(i2, { dir: `row`, align: `center`, gap: 6, pad: [4, 0, 0, 0] }));
@@ -454,13 +489,13 @@ function ti(e2, t2, n2, r2) {
     j.narrow ? ci(e2, o2, n2, r2) : si(e2, o2, n2, r2);
   }, a2);
 }
-function ni(e2, t2, n2, r2) {
-  let i2 = new B(e2, {}, n2, ``);
-  return Y(i2, () => {
+function ni(e2, t2, n2, r2, i2 = false) {
+  let a2 = i2 ? new W(e2, {}, n2, 1.45, 0, ``) : new B(e2, {}, n2, ``);
+  return Y(a2, () => {
     F.sec;
     let e3 = I.msg[t2], n3 = (e3?.startsAt ?? 0) - F.now;
-    i2.text = e3?.startsAt ? k(`ui.contest.nextDot`, { time: Le(e3.startsAt), left: ot(Math.max(0, n3)) }) : k(`ui.contest.scheduleLoading`);
-  }, r2), i2;
+    a2.text = e3?.startsAt ? k(`ui.contest.nextDot`, { time: Le(e3.startsAt), left: ot(Math.max(0, n3)) }) : k(`ui.contest.scheduleLoading`);
+  }, r2), a2;
 }
 function ri(e2, t2, n2, r2, i2, a2) {
   let o2 = Z(t2), s2 = new z(e2, { dir: `row`, align: `center`, justify: `center`, gap: Math.round(a2 * 0.45), h: n2, pad: [0, a2] }, `ct-room-${Math.round(n2)}`, Gn(n2 / 2));
@@ -557,23 +592,30 @@ function si(e2, t2, n2, r2) {
   ee2.measure(), G(ee2, p2(14.6), f2(560), 0.65), N.guild || w2.add(Dr(i2)).set({ dims: { h: f2(40.5) } }), w2.add(ai(i2, n2, f2(148.5), f2(40.5), p2(15.5)));
 }
 function ci(e2, t2, n2, r2) {
-  let i2 = e2.root, a2 = (t3) => e2.crash(t3), o2 = Z(n2), s2 = o2.open, c2 = n2 === `thanTuong`, l2 = zn(e2), u2 = e2.inner() + l2[1] + l2[3], d2 = c2 ? s2 ? 318 : 257 : s2 ? 251.3 : 196, f2 = t2.add(new qn(i2, {}, 374.7, d2, u2 / Vn(i2, 374.7)));
+  let i2 = e2.root, a2 = (t3) => e2.crash(t3), o2 = Z(n2), s2 = o2.open, c2 = n2 === `thanTuong`, l2 = zn(e2), u2 = e2.inner() + l2[1] + l2[3], d2 = c2 ? s2 ? 318 : 257 : s2 ? 251.3 : 196, f2 = t2.add(j.touch && j.narrow && !j.short ? guildContestPortraitStage(i2, d2, u2 / Vn(i2, 374.7), s2 ? 63 : 56) : new qn(i2, {}, 374.7, d2, u2 / Vn(i2, 374.7)));
   ei(e2, f2, 4.7, false);
   let p2 = (e3) => f2.L(e3), m2 = (e3) => f2.F(e3), h2 = (e3, t3 = `#ffffff`, n3) => Un(m2(e3), e3, t3, n3), g2 = f2.add(new Tt(i2, { abs: { x: 0, y: 0 } })), _2 = c2 ? [`art/than-tuong-stage-tam-m`, `art/than-tuong-stage`].find(O) : [`art/tien-minh-stage`, `art/win-contest`].find(O);
+  f2.header && f2.put(f2.header, 10.5, 5);
   f2.after = (e3) => {
     g2.lay.abs = { x: e3[0], y: e3[1] }, g2.lay.w = e3[2], g2.lay.h = e3[3], g2.measure(), g2.arrange(e3[0], e3[1], e3[2], e3[3]), _2 && g2.src(Pe(_2), { focus: [0.5, c2 ? 0.35 : s2 ? 0.5 : 0.3] });
-  }, f2.put(new B(i2, {}, h2(c2 ? 17.7 : 16.8, `#ffffff`, 0.17), ut(n2)), s2 && !c2 ? 12 : 10.5, s2 && !c2 ? 4.5 : 5);
+  };
+  let guildTitle = new B(i2, {}, h2(c2 ? 17.7 : 16.8, `#ffffff`, 0.17), ut(n2));
+  f2.header ? f2.header.add(guildTitle) : f2.put(guildTitle, s2 && !c2 ? 12 : 10.5, s2 && !c2 ? 4.5 : 5);
   let v2 = () => new Yt(i2, {}, k(`ui.contest.rules`, { name: ut(n2) }), ir(n2, Z(n2)), p2(19));
   if (s2) {
-    let e3 = f2.put(new Ar(i2, { seal: true, h: p2(18), px: m2(10), padX: p2(8), icon: p2(11), retry: () => L(`contestInfo`, { id: n2 }) }), 12.3, 30.3);
+    let e3 = new Ar(i2, { seal: true, h: p2(18), px: m2(10), padX: p2(8), icon: p2(11), retry: () => L(`contestInfo`, { id: n2 }) });
+    f2.header ? f2.header.add(e3) : f2.put(e3, 12.3, 30.3);
     Y(e3, () => {
       F.sec;
       let t3 = I.msg[n2];
       e3.sync({ phase: t3?.phase, startsAt: t3?.startsAt, endsAt: t3?.endsAt });
     }, a2);
-  } else f2.put(ni(i2, n2, h2(12.4), a2), 14.8, 29);
-  let y2 = f2.put(new V(i2, { dir: `row`, align: `center`, gap: p2(7) }), s2 ? 12 : 19, s2 ? 63 : 56, { ay: 0.5 });
-  if (o2.tier >= 0 && y2.add(ri(i2, n2, p2(s2 ? 21 : 19.5), m2(s2 ? 10.6 : 9), p2(13), p2(s2 ? 8 : 9))), y2.add(v2()), c2 && oi(f2, f2.layer(), n2, { xs: [79.4, 187.7, 297.8], foot: s2 ? [149, 240] : [157, 248], colW: 105, figH: 77, name: 12.1, nameDy: 7, ph: true }, a2), s2) {
+  } else {
+    let e3 = ni(i2, n2, h2(12.4), a2, !!f2.header);
+    f2.header ? (f2.headerStatus = e3, f2.header.add(e3)) : f2.put(e3, 14.8, 29);
+  }
+  let guildControls = new V(i2, { dir: `row`, align: `center`, gap: p2(7) }), y2 = f2.header ? f2.header.add(guildControls) : f2.put(guildControls, s2 ? 12 : 19, s2 ? 63 : 56, { ay: 0.5 });
+  if (o2.tier >= 0 && y2.add(ri(i2, n2, p2(s2 ? 21 : 19.5), m2(s2 ? 10.6 : 9), p2(13), p2(s2 ? 8 : 9))), y2.add(f2.header ? f2.helpSlot(v2()) : v2()), c2 && oi(f2, f2.layer(), n2, { xs: [79.4, 187.7, 297.8], foot: s2 ? [149, 240] : [157, 248], colW: 105, figH: 77, name: 12.1, nameDy: 7, ph: true }, a2), s2) {
     let e3 = f2.layer();
     J(e3, () => {
       let e4 = I.msg[n2];

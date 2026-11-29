@@ -1,11 +1,11 @@
 // Thiên Kiếp Lục — vỏ Desktop (Electron).
-// Game là online (máy chủ Rust quyết định logic) và ~4.8 GB ảnh/âm thanh nằm trên máy chủ,
-// nên bản desktop mở thẳng máy chủ game. Đổi máy chủ: TKL_SERVER_URL=http://ip:3000
+// Game và tài nguyên được tải từ máy chủ; bản cài đặt chỉ đóng gói vỏ ứng dụng.
+// npm run desktop:start/build chuẩn bị cấu hình; có thể đổi máy chủ bằng TKL_SERVER_URL.
 const { app, BrowserWindow, shell } = require("electron");
 const path = require("path");
 
 function createWindow() {
-  const serverUrl = new URL(process.env.TKL_SERVER_URL || "http://127.0.0.1:3000");
+  const serverUrl = new URL(process.env.TKL_SERVER_URL || process.env.GAME_SERVER_URL || require("./server-config.json").serverUrl);
   if (!["http:", "https:"].includes(serverUrl.protocol) || serverUrl.username || serverUrl.password) {
     throw new Error("TKL_SERVER_URL must be an HTTP(S) game server URL without credentials.");
   }
@@ -15,7 +15,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 540,
     title: "Thiên Kiếp Lục — Thế giới tu tiên",
-    icon: path.join(__dirname, "dist/icons/icon-512.png"),
+    icon: path.join(__dirname, "native-shell/icon-512.png"),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false },
   });
@@ -40,7 +40,16 @@ function createWindow() {
   win.webContents.on("will-attach-webview", (event) => event.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   win.webContents.session.setPermissionCheckHandler(() => false);
-  win.loadURL(serverUrl.href);
+  win.webContents.on("did-fail-load", (_event, code, _description, failedUrl, isMainFrame) => {
+    if (!isMainFrame || code === -3) return;
+    try {
+      if (new URL(failedUrl).origin !== serverUrl.origin) return;
+    } catch { return; }
+    void win.loadFile(path.join(__dirname, "native-shell/index.html"), {
+      query: { server: serverUrl.href },
+    }).catch(() => {});
+  });
+  void win.loadURL(serverUrl.href).catch(() => {});
 }
 
 app.whenReady().then(() => {

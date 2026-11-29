@@ -22,22 +22,51 @@ pub(crate) fn record_market_sale(state: &AppState, ch: &mut Value, amount: i64, 
     ranks::record_market_sale(state, ch, amount, now);
 }
 
-pub(crate) fn before_mutation(
+/// Reuse the repository's rollback snapshot instead of cloning every
+/// character's nested progression state for each persisted mutation.
+pub(crate) struct MutationBaseline<'a> {
+    committed: &'a PersistentDb,
+    // Expired pools update claim bits before the user action. The previous
+    // implementation took its snapshot after this sweep, so preserve just
+    // these exceptional event baselines when a sweep actually changes them.
+    swept_events: std::collections::HashMap<u64, Value>,
+}
+
+pub(crate) fn before_mutation<'a>(
     state: &AppState,
+    committed: &'a PersistentDb,
     db: &mut PersistentDb,
     now: i64,
-) -> Result<PersistentDb> {
-    event_pool::sweep_expired(state, db, now)?;
-    ranks::before_mutation(state, db, now)
+) -> Result<MutationBaseline<'a>> {
+    let swept = event_pool::sweep_expired(state, db, now)?;
+    ranks::before_mutation(state, db, now)?;
+    let swept_events = if swept {
+        db.characters
+            .iter()
+            .filter(|(aid, ch)| {
+                committed
+                    .characters
+                    .get(aid)
+                    .is_some_and(|previous| previous["welfare"]["ev"] != ch["welfare"]["ev"])
+            })
+            .map(|(aid, ch)| (*aid, ch["welfare"]["ev"].clone()))
+            .collect()
+    } else {
+        std::collections::HashMap::new()
+    };
+    Ok(MutationBaseline {
+        committed,
+        swept_events,
+    })
 }
 
 pub(crate) fn after_mutation(
     state: &AppState,
-    before: &PersistentDb,
+    before: &MutationBaseline<'_>,
     db: &mut PersistentDb,
     now: i64,
 ) -> Result<()> {
-    firsts::capture(state, before, db, now)?;
+    firsts::capture(state, before.committed, db, now)?;
     ranks::after_mutation(state, before, db, now)
 }
 

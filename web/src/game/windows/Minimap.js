@@ -1,6 +1,7 @@
 // Thiên Kiếp Lục — src/game/windows/Minimap.js
 import { a as pingConnection } from "../network/net.js";
 import { startPing } from "../plugins/wsPing.js";
+import { developerToolsEnabled } from "../plugins/customHooks.js";
 import "../core/rolldownRuntime.js";
 import { $ as e } from "../core/client.js";
 import { t } from "../data/maps.js";
@@ -104,12 +105,24 @@ function Me(e2, t2, n2, r2, i2) {
   }
   return t2;
 }
+function touchControlLayout(size, scale) {
+  // Reserve separate CSS-sized cells so zoom and line switching cannot steal
+  // each other's taps when the HUD is scaled down on a phone.
+  const hit = 44 / scale, gap = 6 / scale, edge = 2, x = size - edge - hit, y = (size - hit * 2 - gap) / 2;
+  return {
+    button: 32 / scale,
+    glyph: 14 / scale,
+    zoom: [{ x, y, w: hit, h: hit }, { x, y: y + hit + gap, w: hit, h: hit }],
+    line: { x: edge, y: size - edge - hit, w: x - gap - edge, h: hit },
+    north: { x: edge, y: size - edge - hit - gap - 24 },
+  };
+}
 function R(e2) {
   const networkPing = startPing(() => {
-    We.text = `${m.fps} FPS  ${networkPing.text}`;
+    We.text = developerToolsEnabled ? `${m.fps} FPS  ${networkPing.text}` : networkPing.text;
     d2.dirty();
   }, pingConnection);
-  let n2 = u.narrow, r2 = u.touch, o2 = me().minimapW, s2 = o2 - 6, d2 = new pe(e2, { depth: 30, place: (e3, t2, n3) => [e3 - me().cornerR - n3, me().edgeTop] }), h2 = d2.k, g2 = d2.top, y2 = (e3) => d2.fs(e3) / h2;
+  let n2 = u.narrow, r2 = u.touch, o2 = r2 ? Math.max(me().minimapW, 104 / ee() + 6) : me().minimapW, s2 = o2 - 6, touchControls = r2 ? touchControlLayout(s2, ee()) : null, d2 = new pe(e2, { depth: 30, place: (e3, t2, n3) => [e3 - me().cornerR - n3, me().edgeTop] }), h2 = d2.k, g2 = d2.top, y2 = (e3) => d2.fs(e3) / h2;
   g2.add(new E(d2, { abs: { x: 0, y: 0 }, w: o2, h: o2 }, ye() ? `mm-mist-frame` : `mm-paper-frame`, ye() ? { ..._e, r: k.sm + 3 } : { r: k.sm + 1, fill: `#ffffff`, drop: [[2, 0, T(0.2)], [4, 10, T(0.14)]] }));
   let b2 = g2.add(new O(d2, { abs: { x: 3, y: 3 }, w: s2, h: s2 })), x2 = Math.round(s2 * h2), S2 = `ui:minimap@${x2}`, C2 = e2.textures.exists(S2) ? e2.textures.get(S2) : e2.textures.createCanvas(S2, x2, x2);
   C2.context.fillStyle = w.sky300, C2.context.fillRect(0, 0, x2, x2), C2.refresh();
@@ -127,21 +140,21 @@ function R(e2) {
   }), F2.on(`pointerout`, () => I2 = 0);
   let L2 = r2 ? 32 : 24, R2 = r2 ? Math.max(0, (44 / ee() - L2) / 2) : 0, z2 = b2.add(new O(d2, { abs: { x: 4 - R2, y: 4 - R2 }, pad: R2 })), Ne = z2.add(new E(d2, { w: L2, h: L2, dir: `row`, justify: `center`, align: `center` }, `mm-stick`, ue(k.sm)));
   Ne.add(new A(d2, M(14), `treasure-map`, w.navy800, true)), z2.tapMin = 26, z2.onTap(() => v(`map`), () => N(e2, P(Ne), l(`ui.map.expand`))), z2.shown = !n2;
-  let Pe = b2.add(new E(d2, { abs: { r: 4, b: 4 }, dir: `row`, align: `center`, gap: 2, pad: [0, 6], h: y2(`xs`) * 1.5 }, `mm-xy-dark`, { r: k.md, fill: T(0.55) })), Fe = Pe.add(new D(d2, {}, { px: d2.fs(`xs`), weight: 800, color: `#ffffff` }));
+  let Pe = b2.add(new E(d2, { abs: touchControls ? { x: 30, y: touchControls.north.y + 4 } : { r: 4, b: 4 }, ...(touchControls ? { w: touchControls.zoom[0].x - 6 / ee() - 30 } : {}), dir: `row`, align: `center`, gap: 2, pad: [0, 6], h: y2(`xs`) * 1.5 }, `mm-xy-dark`, { r: k.md, fill: T(0.55) })), Fe = Pe.add(new D(d2, {}, { px: d2.fs(`xs`), weight: 800, color: `#ffffff` }));
   Pe.shown = false;
-  let Ie = r2 ? [8, 6] : [0, 0], Le = n2 ? 2 : 4, B = b2.add(new O(d2, { abs: { x: Le - Ie[1], b: Le - Ie[0] }, pad: Ie })), V = B.add(new E(d2, { dir: `row`, align: `center`, gap: 3, pad: n2 ? [2, 4] : [2, 5] }, `mm-stick-pill`, ue(k.pill))), Re = V.add(new D(d2, { h: y2(`xs`) }, { px: d2.fs(`xs`), weight: 800, color: w.ink900 }));
-  V.add(new A(d2, M(10), `cycle`, w.ink900, true)), B.shown = false;
-  let H = r2 ? 24 : 22, U = n2 ? 2 : 4, W = n2 ? 8 : 3, G = (s2 - (H * 2 + W)) / 2, ze = (t2, n3) => Me(e2, `ui:mm-zoomg-${t2 ? `in` : `out`}${n3 ? `-off` : ``}@${H}x${h2.toFixed(3)}`, Math.round(H * h2), Math.round(H * h2), (e3) => {
+  let Le = n2 ? 2 : 4, B = b2.add(new O(d2, touchControls ? { abs: { x: touchControls.line.x, y: touchControls.line.y }, w: touchControls.line.w, h: touchControls.line.h, justify: `center` } : { abs: { x: Le, b: Le } })), V = B.add(new E(d2, { dir: `row`, align: `center`, gap: 3, pad: n2 ? [2, 4] : [2, 5], ...(touchControls ? { w: touchControls.line.w, h: touchControls.button, justify: `center` } : {}) }, `mm-stick-pill`, ue(k.pill))), Re = V.add(new D(d2, { h: y2(`xs`) }, { px: d2.fs(`xs`), weight: 800, color: w.ink900 }));
+  V.add(new A(d2, M(10), `cycle`, w.ink900, true)).shown = !(r2 && n2), B.shown = false;
+  let H = touchControls?.button ?? 22, U = n2 ? 2 : 4, W = n2 ? 8 : 3, G = (s2 - (H * 2 + W)) / 2, ze = (t2, n3) => Me(e2, `ui:mm-zoomg-${t2 ? `in` : `out`}${n3 ? `-off` : ``}@${H}x${h2.toFixed(3)}`, Math.round(H * h2), Math.round(H * h2), (e3) => {
     let r3 = Math.round(H * h2);
     e3.fillStyle = n3 ? fe(w.navy800, 35, `#ffffff`) : w.navy800;
-    let i2 = 10 * h2, a2 = 2.5 * h2, o3 = r3 / 2 - h2;
+    let i2 = (touchControls?.glyph ?? 10) * h2, a2 = 2.5 * h2, o3 = r3 / 2 - h2;
     e3.fillRect((r3 - i2) / 2, o3 - a2 / 2, i2, a2), t2 && e3.fillRect((r3 - a2) / 2, o3 - i2 / 2, a2, i2);
   }), Be = (t2) => {
-    let i2 = r2 ? n2 ? t2 ? [G, U + 3, W / 2, 22] : [W / 2, U + 3, G, 22] : t2 ? [9, 6, 0, 6] : [0, 6, 9, 6] : [0, 0, 0, 0], a2 = b2.add(new O(d2, { abs: { r: U - i2[1], y: (t2 ? G : G + H + W) - i2[0] }, pad: i2 }));
-    a2.tapFloor = !n2;
+    let i2 = touchControls?.zoom[t2 ? 0 : 1], a2 = b2.add(new O(d2, i2 ? { abs: { x: i2.x, y: i2.y }, w: i2.w, h: i2.h, align: `center`, justify: `center` } : { abs: { r: U, y: t2 ? G : G + H + W } }));
+    a2.tapFloor = !touchControls;
     let o3 = a2.add(new E(d2, { w: H, h: H }, `mm-stick`, ue(k.sm))).add(new de(d2, { abs: { x: 0, y: 0 }, w: H, h: H }));
-    return a2.tapMin = 26, a2.onTap(() => De(t2 ? 1 : -1), () => N(e2, P(o3), l(t2 ? `ui.map.zoomIn` : `ui.map.zoomOut`))), o3;
-  }, Ve = Be(true), He = Be(false), Ue = b2.add(new E(d2, { abs: n2 ? { r: 2, b: 2 } : { r: 2, y: 2 }, w: 24, h: 24, dir: `row`, justify: `center`, align: `center` }, `mm-north`, { r: k.pill, inset: [[2, `#ffffff`]], radial: { cx: 0.5, cy: 0.32, stops: [[0, `#6f98dc`], [1, fe(w.navy900, 74, `#6f98dc`)]] }, drop: [[3, 0, T(0.3)]] })).add(new D(d2, {}, { px: d2.fs(`xs`), weight: 700, color: `#ffffff` }, l(`ui.map.northShort`))), We = b2.add(new E(d2, { abs: { x: n2 ? 2 : 4 + L2 + 3, y: n2 ? 2 : 4 }, dir: `row`, align: `center`, pad: [0, n2 ? 3 : 4], h: y2(`xs`) * 1.5 }, `mm-xy-dark`, { r: k.md, fill: T(0.55) })).add(new D(d2, {}, { px: d2.fs(u.short ? `microSm` : `xs`), weight: 800, color: `#ffffff` })), Ge = s2 - 4 - (U + H + 3), K = (n2 ? g2 : b2).add(new E(d2, n2 ? { abs: { x: 0, y: 0 }, dir: `row`, align: `center`, gap: 4, pad: [2, 9, 2, 6] } : { abs: { x: 2, y: 0 }, w: Ge, dir: `col`, align: `center`, gap: 2, pad: [5, 4] }, n2 ? `mm-conn-plate` : `mm-conn-mist`, n2 ? { r: k.sm, fill: `rgba(23,40,63,0.85)`, drop: [[2, 0, w.navy950]] } : { ..._e, fill: `rgba(23,40,63,0.85)` })), Ke = K.add(new A(d2, M(n2 ? 16 : 14), `cycle`)), qe = K.add(new D(d2, {}, n2 ? { px: d2.fs(`sm`), weight: 800, ...ve } : { px: d2.fs(`xs`), weight: 700, ...ve, align: `center`, wrap: Ge - 8 }));
+    return a2.tapMin = touchControls ? 44 : 26, a2.onTap(() => De(t2 ? 1 : -1), () => N(e2, P(o3), l(t2 ? `ui.map.zoomIn` : `ui.map.zoomOut`))), o3;
+  }, Ve = Be(true), He = Be(false), Ue = b2.add(new E(d2, { abs: touchControls?.north ?? (n2 ? { r: 2, b: 2 } : { r: 2, y: 2 }), w: 24, h: 24, dir: `row`, justify: `center`, align: `center` }, `mm-north`, { r: k.pill, inset: [[2, `#ffffff`]], radial: { cx: 0.5, cy: 0.32, stops: [[0, `#6f98dc`], [1, fe(w.navy900, 74, `#6f98dc`)]] }, drop: [[3, 0, T(0.3)]] })).add(new D(d2, {}, { px: d2.fs(`xs`), weight: 700, color: `#ffffff` }, l(`ui.map.northShort`))), We = b2.add(new E(d2, { abs: { x: n2 ? 2 : 4 + L2 + 3, y: n2 ? 2 : 4 }, dir: `row`, align: `center`, pad: [0, n2 ? 3 : 4], h: y2(`xs`) * 1.5, ...(touchControls ? { w: touchControls.zoom[0].x - 6 / ee() - (n2 ? 2 : 4 + L2 + 3) } : {}) }, `mm-xy-dark`, { r: k.md, fill: T(0.55) })).add(new D(d2, {}, { px: d2.fs(u.short ? `microSm` : `xs`), weight: 800, color: `#ffffff` })), Ge = s2 - 4 - (U + H + 3), K = (n2 ? g2 : b2).add(new E(d2, n2 ? { abs: { x: 0, y: 0 }, dir: `row`, align: `center`, gap: 4, pad: [2, 9, 2, 6] } : { abs: { x: 2, y: 0 }, w: Ge, dir: `col`, align: `center`, gap: 2, pad: [5, 4] }, n2 ? `mm-conn-plate` : `mm-conn-mist`, n2 ? { r: k.sm, fill: `rgba(23,40,63,0.85)`, drop: [[2, 0, w.navy950]] } : { ..._e, fill: `rgba(23,40,63,0.85)` })), Ke = K.add(new A(d2, M(n2 ? 16 : 14), `cycle`)), qe = K.add(new D(d2, {}, n2 ? { px: d2.fs(`sm`), weight: 800, ...ve } : { px: d2.fs(`xs`), weight: 700, ...ve, align: `center`, wrap: Ge - 8 }));
   K.shown = false;
   let Je = 0, q = false, Ye = ``;
   K.onTap(() => {
@@ -157,7 +170,7 @@ function R(e2) {
     let t2 = i(f.mapId);
     Q = xe(e2, P(V), (_.list ?? []).map((e3) => ({ icon: t2 && e3.line === 1 ? `crowned-skull` : `three-friends`, label: l(`ui.line.n`, { line: e3.line }), sub: ke(e3, t2), checked: e3.line === _.line, onTap: () => Ae(e3) })), 270, { title: l(`ui.line.title`), help: [l(`ui.line.about`), ...t2 ? [l(`ui.line.bossNote`)] : [], l(`ui.line.rules`, { secs: a / 1e3 })], loading: !_.list });
   };
-  B.onTap(() => {
+  B.tapFloor = !touchControls, B.tapMin = touchControls ? 44 : 0, B.onTap(() => {
     Oe(), $e();
   }, () => N(e2, P(V), l(`ui.line.tip`, { line: _.line })));
   let et = we(), $ = null, tt = 0, nt = null, rt = false, it = () => {
@@ -178,7 +191,7 @@ function R(e2) {
     let c2 = n2 ? -10 : -8, u2 = o2 - c2 * 2;
     Y.lay.maxW = u2 + 60, Y.measure(), Y.lay.abs = { x: Y.mw <= u2 ? c2 + (u2 - Y.mw) / 2 : c2 + u2 - Y.mw, y: o2 + (n2 ? 1 : 3) }, d2.dirty();
   }), j(() => {
-    We.text = `${m.fps} FPS  ${networkPing.text}`, d2.dirty();
+    We.text = developerToolsEnabled ? `${m.fps} FPS  ${networkPing.text}` : networkPing.text, d2.dirty();
   }), j(() => {
     B.shown = !!_.line, Re.text = _.line ? l(`ui.line.n`, { line: _.line }) : ``;
   }), j(() => {

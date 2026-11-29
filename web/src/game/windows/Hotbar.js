@@ -25,9 +25,18 @@ import { t as L } from "../core/coach.js";
 import { r as R } from "../hud/AutoCombatStatusHud.js";
 import { i as Ce, t as z } from "../core/gem.js";
 S();
-var [B, we] = N.r, Te = [[N.c, N.c, N.big], ...[180, 225, 270].map((e2) => [...M(B, e2), N.slot]), ...[180, 210, 240, 270].map((e2) => [...M(we, e2), N.slot])], Ee = [...M(P.r, 270), N.quick], De = [...M(P.r, P.pager), N.quick], Oe = [[49, 49, 70], [122, 49, 44], [101, 101, 44], [49, 122, 44], [178, 49, 44], [161, 114, 44], [114, 161, 44], [49, 178, 44]], ke = [49, 231, 36], Ae = [231, 49, 36];
+var [B, we] = N.r, Te = [[N.c, N.c, N.big], ...[180, 225, 270].map((e2) => [...M(B, e2), N.slot]), ...[180, 210, 240, 270].map((e2) => [...M(we, e2), N.slot])], Ee = [...M(P.r, 270), N.quick], De = [...M(P.r, P.pager), N.quick], Oe = [[49, 49, 70], [122, 49, 50], [101, 101, 50], [49, 122, 50], [178, 49, 50], [161, 114, 50], [114, 161, 50], [49, 178, 50]], ke = [49, 231, 50], Ae = [231, 49, 50];
 function je(e2, t2, n2) {
   return t2.add(new E(e2, { abs: { x: 0, b: -3 }, w: n2, dir: `row`, justify: `center` })).add(new T(e2, {}, { px: e2.fs(`micro`), weight: 900, color: `#ffffff`, halo: C.navy900 }));
+}
+function mobileHotbarState(entries, page2, editable) {
+  const onPage = (slot) => slot < 4 || (slot < 8 ? !page2 : page2);
+  const setup = editable ? Array.from({ length: 12 }, (_, slot) => slot).find((slot) => onPage(slot) && !entries[slot]) : void 0;
+  return { setup, shown: Array.from({ length: 12 }, (_, slot) => onPage(slot) && (!!entries[slot] || slot === setup)), pager: editable && (page2 || entries.slice(4).some(Boolean)) };
+}
+function progressBarTop(root, height, barHeight, dockBottom) {
+  let hitPadding = d.touch ? Math.max(0, (26 * se() / root.k - barHeight) / 2) : 0;
+  return height - dockBottom - barHeight - hitPadding;
 }
 function V(S2) {
   let M2 = d.narrow, N2 = d.short, B2 = d.short ? 34 : d.narrow ? 44 : 52, V2 = d.narrow ? 3 : 6, H2 = B2 * ue(), U = [], Me = [], W = /* @__PURE__ */ new Set(), Ne = () => (p.hotbar ?? []).map((e2) => e2?.t === `skill` ? ne(e2.id) ?? null : null);
@@ -66,6 +75,10 @@ function V(S2) {
   };
   function Re(e2, t2, n2, r2, i2, a2) {
     let o2 = new he(e2, n2, r2, false, i2, a2);
+    if (d.touch && M2) {
+      o2.setupMark = o2.add(new T(e2, { abs: { x: 0, y: 0 }, w: r2, h: r2 }, { px: 24 * se(), weight: 800, color: C.navy700, align: `center` }, `+`));
+      o2.setupMark.shown = false;
+    }
     return o2.cdRole(M2 && t2 === 0 ? e2.fs(`xl`) : e2.fs(`lg`)), !d.touch && ve[t2] && o2.add(new w(e2, { abs: { x: -2, y: -2 }, minW: 17, h: 17, pad: [0, 4], dir: `row`, justify: `center`, align: `center` }, `hot-key`, { r: D.md, fill: C.navy800 })).add(new T(e2, {}, { px: Ce(e2, 13), weight: 800, color: `#ffffff` }, ve[t2])), o2.onTap(() => p.hotbar?.[t2] ? ge(t2) : Le(), () => Ie(t2, o2)), o2.onRight(() => {
       p.hotbar?.[t2] && ie(`hotbar`, { slot: t2, entry: null });
     }), o2.dragData = () => p.hotbar?.[t2] ? `hotbar:${t2}` : ``, o2.onDrop = (e3) => _e(t2, e3), o2.sound = false, U[t2] = o2, o2;
@@ -93,7 +106,7 @@ function V(S2) {
         a3.text = c.hotbarPage2 ? `○●` : `●○`;
       });
     }
-    let g2 = new A(S2, { depth: 19, place: (e3, t3, n3, r3) => [N2 ? pe(e3, n3) : j().edge, t3 - j().dockBottom - r3], lay: {} });
+    let g2 = new A(S2, { depth: 19, place: (e3, t3, n3, r3) => [N2 ? pe(e3, n3) : j().edge, progressBarTop(g2, t3, r3, j().dockBottom)], lay: {} });
     K = g2.top.add(new O(g2, { h: 12, w: 100 }, `tv`, true));
     let _2 = () => {
       K.lay.w = N2 ? j().chatW : S2.scale.width / g2.k - j().edge - j().edgeR, g2.dirty();
@@ -135,11 +148,13 @@ function V(S2) {
   }), N2 || K.label?.style({ px: Ce(J, d.narrow ? 11.5 : d.touch ? 13 : 15), stroke: 4 }), K.tapFloor = !M2, K.tapMin = 26;
   let X = [], ze = [k(() => {
     X = Ne();
+    const setup = d.touch && M2 ? mobileHotbarState(p.hotbar ?? [], c.hotbarPage2, ae(`skills`)).setup : void 0;
     for (let e2 = 0; e2 < 12; e2++) {
       let n2 = U[e2];
       if (!n2) continue;
       let r2 = p.hotbar?.[e2] ?? null, i2 = X[e2] ?? null;
       n2.setIcon(i2 ? i2.icon : r2 ? t[r2.id]?.icon ?? `` : ``, i2 ? i2.type === `ultimate` ? C.gold300 : void 0 : xe.consumable), n2.tint = i2?.type === `ultimate` ? C.gold500 : void 0, n2.count = r2?.t === `item` ? String(f(r2.id)) : ``;
+      if (n2.setupMark) n2.setupMark.shown = e2 === setup;
     }
   }), k(() => {
     v.now;
@@ -154,11 +169,12 @@ function V(S2) {
     }
   }), k(() => {
     let e2 = ae(`skills`), t2 = c.hotbarPage2;
+    const compact = d.touch && M2 ? mobileHotbarState(p.hotbar ?? [], t2, e2) : null;
     for (let n2 = 0; n2 < 12; n2++) {
       let r2 = !M2 || n2 < 4 || (n2 < 8 ? !t2 : t2);
-      U[n2].shown = r2 && (e2 || !!p.hotbar?.[n2]);
+      U[n2].shown = compact ? compact.shown[n2] : r2 && (e2 || !!p.hotbar?.[n2]);
     }
-    Y && (Y.shown = e2), q[0] && (q[0].lay.justify = e2 ? `center` : `end`), J.dirty();
+    Y && (Y.shown = compact ? compact.pager : e2), q[0] && (q[0].lay.justify = e2 ? `center` : `end`), J.dirty();
   }), k(() => {
     let e2 = x(p);
     K.value = e2.value, K.label && (K.label.text = e2.short), K.pulse = e2.ready;

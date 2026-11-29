@@ -180,6 +180,8 @@ fn lt_exchange_transaction(
 mod activities;
 #[path = "activity_rewards.rs"]
 pub(crate) mod activity_rewards;
+#[path = "social_tournament.rs"]
+pub(crate) mod tournament;
 #[path = "guild_siege.rs"]
 pub(crate) mod guild_siege;
 #[path = "social_market_history.rs"]

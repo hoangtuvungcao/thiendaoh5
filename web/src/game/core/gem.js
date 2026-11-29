@@ -7,7 +7,7 @@ import { t as a } from "./art.v2.js";
 import { na as o, ra as s } from "../network/net.js";
 import { n as c } from "../engine/motion.js";
 import { t as l } from "../engine/phaser.js";
-import { $ as u, G as d, P as f, Q as p, U as m, a as h, ct as g, d as _, dt as v, i as y, n as b, r as x, rt as S, ut as C } from "../ui/canvasFlexLayoutNode.js";
+import { $ as u, G as d, P as f, Q as p, U as m, a as h, ct as g, d as _, dt as v, i as y, n as b, r as x, rt as S, ut as C, z as density } from "../ui/canvasFlexLayoutNode.js";
 import { o as w, t as T } from "../ui/parts.js";
 import { n as E, t as D } from "../hud/autoMode.js";
 import { n as O, y as k } from "../ui/layout.js";
@@ -105,13 +105,20 @@ var X = class extends x {
   }
   capText = ``;
   caption(e2, t2 = {}) {
-    let n2 = r.dev === `phone`, i2 = r.short, a2 = (i2 ? this.root.fs(`xs`) : W(this.root)) * (r.narrow ? O : 1), o2 = t2.width ?? (n2 ? 0 : this.size + 14), s2 = o2 ? o2 - (i2 ? 6 : G) : this.size * (t2.floating ? 2 : i2 ? 1.5 : 1.7);
+    let n2 = r.dev === `phone`, i2 = r.short, a2 = (i2 ? this.root.fs(`xs`) : W(this.root)) * (r.narrow ? O : 1), o2 = t2.width ?? (n2 || r.touch && t2.floating ? 0 : this.size + 14), s2 = o2 ? o2 - (i2 ? 6 : G) : this.size * (t2.floating ? 2 : i2 ? 1.5 : 1.7);
+    r.touch && (a2 = Math.max(a2, 12 * density()));
     if (!this.captionLabel) {
       let e3 = !r.narrow;
       this.captionLabel = this.add(new A(this.root, {}, { px: a2, weight: 800, color: e3 || !i2 ? `#ffffff` : p.gold100, halo: p.navy950, stroke: e3 ? 3.5 : i2 ? 2 : 3, shadowY: 1, align: `center` }, 1.2, 1));
     }
     let c2 = this.captionLabel;
-    return this.capText = e2, c2.lay = {}, c2.shown = !!e2, c2.text = e2, this.nat_ = e2 ? this.capPx_ = i2 ? j(c2, a2, s2) : q(c2, a2, s2) : 0, J.add(this), Y(), r.short ? (this.lay.h = t2.floating ? this.size : this.size + k(), this) : (c2.measure(), this.lay.h = t2.floating ? this.size : e2 ? this.size - 2 + Math.ceil(c2.mh) : this.size + k(), this);
+    this.capText = e2, c2.lay = {}, c2.shown = !!e2, c2.text = e2;
+    if (r.touch) {
+      // One long label must not make every combat and menu caption smaller.
+      J.delete(this), c2.max = t2.floating ? 1 : 2, c2.style({ px: a2, ls: 0, maxLines: c2.max }), c2.setWrap(Math.max(1, s2)), this.nat_ = e2 ? this.capPx_ = a2 : 0, c2.measure();
+      return this.lay.h = t2.floating ? this.size : e2 ? this.size - 2 + Math.ceil(c2.mh) : this.size + k(), this;
+    }
+    return c2.max = 1, c2.setWrap(0), this.nat_ = e2 ? this.capPx_ = i2 ? j(c2, a2, s2) : q(c2, a2, s2) : 0, J.add(this), Y(), r.short ? (this.lay.h = t2.floating ? this.size : this.size + k(), this) : (c2.measure(), this.lay.h = t2.floating ? this.size : e2 ? this.size - 2 + Math.ceil(c2.mh) : this.size + k(), this);
   }
   capPx_ = 0;
   capNudge = [0, 0];

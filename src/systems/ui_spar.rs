@@ -52,6 +52,32 @@ struct Round {
     fighters: [Fighter; 2],
     pending: Option<Outcome>,
     settled: i64,
+    /// Scheduled rounds are owned by the event ledger, not a client invitation.
+    #[serde(default)]
+    owner: String,
+    #[serde(default)]
+    end_hp: [f64; 2],
+    #[serde(default)]
+    damage: [i64; 2],
+}
+
+pub(crate) struct ScheduledRound<'a> {
+    pub id: &'a str,
+    pub owner: &'a str,
+    pub fighters: [u64; 2],
+    pub x: f64,
+    pub y: f64,
+    pub r: f64,
+    pub starts: i64,
+    pub ends: i64,
+}
+#[derive(Debug, Clone)]
+pub(crate) struct ScheduledResult {
+    pub winner: Option<u64>,
+    pub reason: String,
+    pub elapsed: i64,
+    pub hp: [(u64, f64); 2],
+    pub fought: [bool; 2],
 }
 #[derive(Default, Serialize, Deserialize)]
 struct Book {
@@ -75,7 +101,11 @@ fn load(db: &PersistentDb) -> Result<Book> {
             && r.r.is_finite()
             && r.r > 0.
             && r.r <= 32.
-            && r.ends == r.starts.saturating_add(DURATION)),
+            && (if r.owner.is_empty() {
+                r.ends == r.starts.saturating_add(DURATION)
+            } else {
+                r.owner == "thiDau" && (20_000..=120_000).contains(&r.ends.saturating_sub(r.starts))
+            })),
         "Sổ tỉ thí không hợp lệ."
     );
     Ok(b)
@@ -202,6 +232,9 @@ fn toast(room: &MapRoom, aid: u64, key: &str, params: Value) {
 fn mirror(ch: &mut Value, r: &Round, index: usize) {
     ch["svSpar"] = packet(r, index);
     ch["svSpar"]["saved"] = r.fighters[index].saved.clone();
+    if !r.owner.is_empty() {
+        ch["svSpar"]["owner"] = json!(r.owner);
+    }
 }
 fn restore_saved(state: &AppState, ch: &mut Value, saved: &Value, now: i64) {
     let base_hp = ch["stats"]["maxHp"]
@@ -329,8 +362,9 @@ fn project_returns(state: &AppState, db: &mut PersistentDb, room: &mut MapRoom, 
 }
 fn prune(b: &mut Book, now: i64) {
     b.invites.retain(|i| i.expires > now);
-    b.rounds
-        .retain(|_, r| r.settled == 0 || now.saturating_sub(r.settled) < 600_000);
+    b.rounds.retain(|_, r| {
+        !r.owner.is_empty() || r.settled == 0 || now.saturating_sub(r.settled) < 600_000
+    });
     b.asked.retain(|_, at| now.saturating_sub(*at) < INVITE);
 }
 fn ask(
@@ -453,6 +487,9 @@ fn reply(
         fighters,
         pending: None,
         settled: 0,
+        owner: String::new(),
+        end_hp: [0., 0.],
+        damage: [0, 0],
     };
     for (index, f) in r.fighters.iter().enumerate() {
         let ch = db.characters.get_mut(&f.aid).unwrap();
@@ -497,9 +534,192 @@ fn quit(
         winner,
         by: aid,
     });
+    capture_hp(r, room);
     settle(state, db, r, outcome, now);
     project_returns(state, db, room, now);
     save(db, &b)
+}
+
+/// Called only by the authoritative event ledger inside its room transaction.
+/// The event chooses the roster, ring and deadlines; no client can create one.
+pub(crate) fn start_scheduled(
+    state: &AppState,
+    db: &mut PersistentDb,
+    room: &mut MapRoom,
+    spec: ScheduledRound<'_>,
+    now: i64,
+) -> Result<()> {
+    ensure!(
+        spec.owner == "thiDau" && spec.id.starts_with("spar-td-"),
+        "Chủ trận đấu không hợp lệ."
+    );
+    ensure!(
+        room.map_id == "dienVoTruong" && spec.fighters[0] != spec.fighters[1],
+        "Phòng thi đấu không hợp lệ."
+    );
+    ensure!(
+        spec.x.is_finite()
+            && spec.y.is_finite()
+            && spec.r.is_finite()
+            && spec.r > 0.
+            && spec.r <= 32.
+            && spec.starts >= now
+            && (20_000..=120_000).contains(&spec.ends.saturating_sub(spec.starts)),
+        "Lịch trận đấu không hợp lệ."
+    );
+    let mut b = load(db)?;
+    if let Some(r) = b.rounds.get(spec.id) {
+        ensure!(
+            r.owner == spec.owner
+                && r.room == room.room_id
+                && r.fighters.each_ref().map(|f| f.aid) == spec.fighters,
+            "Mã trận đấu đã sử dụng."
+        );
+        return Ok(());
+    }
+    ensure!(
+        !b.rounds
+            .values()
+            .any(|r| r.settled == 0 && r.fighters.iter().any(|f| spec.fighters.contains(&f.aid))),
+        "Đạo hữu đang trong trận đấu khác."
+    );
+    let mut fighters = Vec::new();
+    for aid in spec.fighters {
+        let p = room
+            .players
+            .values()
+            .find(|p| p.account_id == aid)
+            .context("Đối thủ đã rời phòng.")?;
+        authorized(state, db, room, &p.session_id, aid)?;
+        let ch = &db.characters[&aid];
+        ensure!(
+            !active(ch, now)
+                && p.hp > 0
+                && p.dead_at == 0
+                && !p.meditate
+                && !matches!(p.action.as_str(), "dead" | "breakthrough" | "tribulation"),
+            "Đạo hữu chưa sẵn sàng."
+        );
+        ensure!(
+            p.max_hp > 0 && p.max_mp >= 0,
+            "Trạng thái nhân vật không hợp lệ."
+        );
+        fighters.push(Fighter {
+            aid,
+            sid: p.session_id.clone(),
+            name: p.name.clone(),
+            saved: snapshot(p, now),
+            out_at: 0,
+        });
+    }
+    let r = Round {
+        id: spec.id.into(),
+        owner: spec.owner.into(),
+        room: room.room_id.clone(),
+        map: room.map_id.clone(),
+        line: room.line,
+        x: spec.x,
+        y: spec.y,
+        r: spec.r,
+        starts: spec.starts,
+        ends: spec.ends,
+        fighters: fighters.try_into().map_err(|_| anyhow!("Thiếu đấu thủ."))?,
+        pending: None,
+        settled: 0,
+        end_hp: [1., 1.],
+        damage: [0, 0],
+    };
+    let mut patches = serde_json::Map::new();
+    for (index, f) in r.fighters.iter().enumerate() {
+        let p = room.players.get_mut(&f.sid).unwrap();
+        p.x = r.x + if index == 0 { -r.r * 0.6 } else { r.r * 0.6 };
+        p.y = r.y;
+        p.hp = p.max_hp;
+        p.mp = p.max_mp;
+        p.target_id = None;
+        p.auto_combat = false;
+        p.action.clear();
+        let ch = db.characters.get_mut(&f.aid).unwrap();
+        ch["x"] = json!(p.x);
+        ch["y"] = json!(p.y);
+        ch["hp"] = json!(p.hp);
+        ch["mp"] = json!(p.mp);
+        mirror(ch, &r, index);
+        crate::ws::send_room_msg(&p.tx, "spar", packet(&r, index));
+        crate::ws::send_room_msg(&p.tx, "me", ch.clone());
+        patches.insert(p.session_id.clone(), crate::ws::serialize_player_entity(p));
+    }
+    crate::ws::broadcast_room_packet(room, &json!({"_op":"patch","players":patches}));
+    b.invites
+        .retain(|i| !spec.fighters.contains(&i.from) && !spec.fighters.contains(&i.to));
+    b.rounds.insert(r.id.clone(), r);
+    save(db, &b)
+}
+
+pub(crate) fn finish_scheduled(
+    state: &AppState,
+    db: &mut PersistentDb,
+    id: &str,
+    winner: Option<u64>,
+    reason: &str,
+    now: i64,
+) -> Result<()> {
+    let mut b = load(db)?;
+    if let Some(r) = b
+        .rounds
+        .get_mut(id)
+        .filter(|r| r.owner == "thiDau" && r.settled == 0)
+    {
+        ensure!(
+            winner.is_none_or(|aid| r.fighters.iter().any(|f| f.aid == aid)),
+            "Người thắng không hợp lệ."
+        );
+        let outcome = r.pending.clone().unwrap_or(Outcome {
+            reason: reason.into(),
+            winner,
+            by: 0,
+        });
+        settle(state, db, r, outcome, now);
+        save(db, &b)?;
+    }
+    Ok(())
+}
+
+/// Consuming this receipt and scoring the match share the event transaction.
+/// Scheduled receipts are retained across restarts until this acknowledgment.
+pub(crate) fn take_scheduled_result(
+    db: &mut PersistentDb,
+    id: &str,
+) -> Result<Option<ScheduledResult>> {
+    let mut b = load(db)?;
+    let Some(r) = b
+        .rounds
+        .get(id)
+        .filter(|r| r.owner == "thiDau" && r.settled != 0)
+    else {
+        return Ok(None);
+    };
+    let outcome = r.pending.as_ref().context("Thiếu kết quả trận đấu.")?;
+    let result = ScheduledResult {
+        winner: outcome.winner,
+        reason: outcome.reason.clone(),
+        elapsed: r.settled.saturating_sub(r.starts).max(0),
+        hp: [
+            (r.fighters[0].aid, r.end_hp[0]),
+            (r.fighters[1].aid, r.end_hp[1]),
+        ],
+        fought: [0, 1].map(|i| {
+            r.damage[i] as f64
+                >= r.fighters[1 - i].saved["maxHp"]
+                    .as_i64()
+                    .unwrap_or(1)
+                    .max(1) as f64
+                    * 0.02
+        }),
+    };
+    b.rounds.remove(id);
+    save(db, &b)?;
+    Ok(Some(result))
 }
 pub(crate) async fn handle(
     state: &Arc<AppState>,
@@ -541,6 +761,13 @@ pub(crate) fn can_attack(
 ) -> Option<bool> {
     let ch = db.characters.get(&source)?;
     if !active(ch, now) {
+        if db
+            .characters
+            .get(&target)
+            .is_some_and(|target| active(target, now) && target["svSpar"]["owner"] == "thiDau")
+        {
+            return Some(false);
+        }
         return None;
     }
     let Ok(b) = load(db) else {
@@ -599,6 +826,11 @@ pub(crate) fn note_hit(
     let pair = source != target
         && r.fighters.iter().any(|f| f.aid == source)
         && r.fighters.iter().any(|f| f.aid == target);
+    if pair && now >= r.starts && now < r.ends && r.pending.is_none() {
+        let index = usize::from(r.fighters[1].aid == source);
+        r.damage[index] =
+            r.damage[index].saturating_add(before.max(0).saturating_sub(after.max(0)).max(0));
+    }
     if before > after && r.pending.is_none() {
         if pair && after <= 0 {
             r.pending = Some(Outcome {
@@ -632,9 +864,19 @@ fn live<'a>(
     authorized(state, db, room, &f.sid, f.aid).ok()
 }
 fn timeout(a: &PlayerRoomEntity, b: &PlayerRoomEntity) -> Option<u64> {
+    timeout_margin(a, b, 0.01)
+}
+fn capture_hp(r: &mut Round, room: &MapRoom) {
+    for (index, f) in r.fighters.iter().enumerate() {
+        if let Some(p) = room.players.get(&f.sid).filter(|p| p.account_id == f.aid) {
+            r.end_hp[index] = (p.hp.max(0) as f64 / p.max_hp.max(1) as f64).clamp(0., 1.);
+        }
+    }
+}
+fn timeout_margin(a: &PlayerRoomEntity, b: &PlayerRoomEntity, margin: f64) -> Option<u64> {
     let delta =
         a.hp.max(0) as f64 / a.max_hp.max(1) as f64 - b.hp.max(0) as f64 / b.max_hp.max(1) as f64;
-    if delta.abs() < 0.01 {
+    if delta.abs() < margin {
         None
     } else if delta > 0. {
         Some(a.account_id)
@@ -760,13 +1002,18 @@ pub(crate) fn checkpoint_room(
                 } else if now >= r.ends {
                     outcome = Some(Outcome {
                         reason: "time".into(),
-                        winner: timeout(a, z),
+                        winner: if r.owner.is_empty() {
+                            timeout(a, z)
+                        } else {
+                            timeout_margin(a, z, 0.02)
+                        },
                         by: 0,
                     });
                 }
             }
         }
         if let Some(outcome) = outcome {
+            capture_hp(r, room);
             settle(state, db, r, outcome, now);
         }
     }

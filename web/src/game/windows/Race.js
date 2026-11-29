@@ -59,7 +59,9 @@ function Ht(e2, t2, n2, r2, i2) {
     let s2 = X(a2, 10), c2 = !n2.one, l2 = X(a2, T.short ? 178 : 210), u2 = t2.add(new B(a2, { dir: c2 ? `row` : `col`, align: c2 ? `start` : `stretch`, gap: s2 }));
     pn(e2, c2 ? u2.add(new Be(a2, { w: l2, shrink: 0 }, { content: { dir: `col`, align: `stretch`, gap: 6 }, max: i2 })).content : u2.add(new B(a2, { dir: `col`, align: `stretch` })), n2, r2);
     let d2 = u2.add(new B(a2, { dir: `col`, align: `stretch`, gap: s2, ...c2 ? { w: 0, grow: 1, shrink: 1 } : {} })), f2 = Gt(e2, d2, n2, r2), p2 = Ut(e2, d2, n2, r2);
-    if (c2) {
+    // Short touch screens scroll the complete detail in the existing window body.
+    // A second camera below the banner can be shorter than one reward hit area.
+    if (c2 && !(T.touch && T.short)) {
       let t3 = d2.add(new Be(a2, {}, { gutter: false, content: { dir: `col`, align: `stretch` }, max: () => Math.max(80, i2() - f2.mh - p2.mh - s2 * 2) }));
       G(t3, () => t3.keyed(`${Z(n2, r2)?.id}|${n2.view}`), o2), cn(e2, t3.content, n2, r2);
     } else cn(e2, d2, n2, r2);

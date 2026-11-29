@@ -9,6 +9,8 @@ import { l as p, u as m } from "../engine/tex.js";
 import { u as h } from "../core/assets.js";
 import { t as g } from "../engine/phaser.js";
 import { n as _, r as v } from "./font.js";
+import { flushDeferredPaint } from "./deferredPaintQueue.js";
+import { touchRoleFont } from "./touchUiMetrics.js";
 var y = e(g(), 1), b = { navy950: `#0f1626`, navy900: `#1d2a48`, navy800: `#2c4474`, navy700: `#3a5c9a`, navy600: `#4b74bd`, navy500: `#5d86cf`, navy300: `#93b4e9`, navy200: `#b6d0f6`, ink900: `#1f2a44`, ink800: `#2f3b59`, ink700: `#3f4d6e`, ink600: `#4a5876`, ink500: `#55627f`, ink400: `#6c7894`, sky50: `#fbfcff`, sky100: `#f4f7fd`, sky200: `#e4ebf7`, sky300: `#d4def0`, sky400: `#b5c3df`, sky500: `#9aaccf`, sky600: `#6f88b8`, blue500: `#2f6fd6`, gold100: `#fff6d8`, gold200: `#ffe39a`, gold300: `#f9c95f`, gold400: `#f2b134`, gold500: `#e09a18`, gold600: `#c48512`, gold700: `#a8700a`, gold800: `#8a5a00`, jade300: `#7ee3ad`, jade400: `#4ccb8a`, jade500: `#2fa866`, jade600: `#268b55`, rose200: `#ffd0d0`, rose500: `#e04040`, rose600: `#d63a3a`, rose700: `#9a2424`, purple600: `#9a3a86`, up: `#1f9a52`, navy400: `#6f98dc`, sky150: `#eef2fa`, sky700: `#5a74a6`, gold900: `#3a2400`, jade100: `#e6fff2`, jade200: `#b4f5d2`, jade700: `#1d6e44`, jade900: `#0d2a1a`, rose100: `#fff1f1`, pink500: `#e86d9b`, pink600: `#d4568a`, success: `#1f8a5a`, warn: `#a86a00`, danger: `#c8352a`, shade: `rgb(20 30 60`, powerRim: `#ffd36b`, powerInk: `#6b2a06`, powerLabel: `#ffe27a`, powerLabelInk: `#8a2b05`, tvSys: `#2b3a8f`, tvSysCore: `#eef2ff` }, x = (e4) => `rgba(20, 30, 60, ${e4})`, ee = `rgba(44,68,116,0.8)`, S = { title: b.ink900, body: b.ink700, sub: b.ink500, off: T(b.ink400, 36, b.ink500), up: b.jade700, down: T(b.danger, 94, b.ink900), warn: T(b.warn, 69, b.rose700), value: b.gold800, link: T(b.blue500, 78, b.navy800) }, te = (e4, t2, n2 = true) => e4 >= t2 ? S.up : n2 ? S.down : S.title, ne = (e4, t2, n2 = false) => t2 === e4 ? S.title : t2 > e4 === n2 ? S.down : S.up, C = { sm: 4, md: 6, lg: 9, xl: 12, x2: 16, pill: 999 }, w = { wide: { micro: 10.5, microSm: 10, xs: 11.5, sm: 13, md: 13, lg: 15, xl: 17, x2: 20, x3: 26 }, tablet: { micro: 9.5, microSm: 9, xs: 10.5, sm: 12, md: 12, lg: 14, xl: 16, x2: 18, x3: 24 }, narrow: { micro: 9.5, microSm: 9, xs: 9.5, sm: 10.5, md: 10.5, lg: 11.5, xl: 13, x2: 15.5, x3: 20.5 } }, re = [[12.5, `xs`], [19, `md`], [23, `lg`], [29, `xl`], [40, `x2`]], ie = (e4, t2 = false) => re.find(([n2]) => e4 < (t2 ? n2 / 1.25 : n2))?.[1] ?? `x3`, ae = `"M PLUS Rounded 1c", system-ui, sans-serif`, oe = { hp: [`#ffaaaa`, b.rose500, b.rose700], mp: [`#b0d4ff`, `#3a7be0`, `#23509e`], tv: [`#fff4a8`, `#f0c030`, `#b8880a`], cast: [`#d2e8ff`, `#5fa8f0`, `#3a7be0`], ma: [`#ffd27a`, `#e0602a`, `#8e1f22`], boss: [`#ff9a8a`, b.rose600, `#8a1c14`] }, se = (e4, t2) => {
   let n2 = parseInt(e4.slice(1, 7), 16);
   return `rgba(${n2 >> 16 & 255}, ${n2 >> 8 & 255}, ${n2 & 255}, ${t2})`;
@@ -123,7 +125,7 @@ function fe(e4, t2, n2, r2) {
   let f2 = Math.ceil(c2) + o2 + 1, p2 = { key: i2, pad: o2, l: f2, r: f2, t: n2.h ? 0 : f2, b: n2.h ? 0 : f2, w: u2, h: d2 };
   return de.set(i2, p2), p2;
 }
-var pe = { face: [`#ffffff`, b.sky100], lip: b.sky300 }, me = { face: [b.gold100, b.gold200], lip: b.gold300 }, he = { gold: { r: 8, border: [1.25, `#b8863a`], rim: [1.5, `rgba(255,253,228,0.95)`], lipCurve: true, lip: [2.5, [[0, `#eca325`], [1, `#d8830e`]]], fill: [[0, `#fff2c4`], [0.12, `#feeaa8`], [0.28, `#fde38e`], [0.42, `#fdda72`], [0.52, `#fdcf58`], [0.65, `#fdc84a`], [0.8, `#fdc33f`], [1, `#fdbb33`]], drop: [[1.5, 3, `rgba(110,70,20,0.24)`]] }, goldSoft: { r: 8, border: [1.25, `#e2bd78`], rim: [1, `rgba(255,252,232,0.95)`], lipCurve: true, lip: [2, [[0, `#efc46c`], [1, `#dcaa55`]]], fill: [[0, `#fdf6c6`], [0.2, `#ffeca6`], [0.5, `#fee38e`], [0.8, `#fedd81`], [1, `#ffd877`]], drop: [[1.5, 3, `rgba(120,85,30,0.18)`]] }, white: { r: 8, border: [1.25, `#c9cfda`], rim: [1, `#ffffff`], lipCurve: true, lip: [2, [[0, `#d3dae8`], [1, `#bcc2d2`]]], fill: [[0, `#ffffff`], [0.2, `#fcfcfe`], [0.45, `#f4f6f9`], [0.7, `#edf0f6`], [1, `#e4e9f3`]], drop: [[1.5, 3, `rgba(60,75,110,0.18)`]] }, grey: { r: 8, border: [1.25, `#a9adb5`], rim: [1, `rgba(255,255,255,0.7)`], lipCurve: true, lip: [2, [[0, `#b1b7be`], [1, `#a3a9b1`]]], fill: [[0, `#d6d8df`], [0.1, `#cfd1d9`], [0.4, `#c7cad4`], [0.7, `#c1c6ce`], [1, `#babfc9`]], drop: [[1.5, 3, `rgba(60,65,80,0.16)`]] }, red: { r: 8, border: [1.25, `#b23a2e`], rim: [1.5, `rgba(255,214,204,0.9)`], lipCurve: true, lip: [2.5, [[0, `#c4402f`], [1, `#a93226`]]], fill: [[0, `#ff9f8c`], [0.4, `#f87462`], [1, `#e44b3c`]], drop: [[1.5, 3, `rgba(120,30,20,0.22)`]] }, green: { r: 8, border: [1.25, `#6aa651`], rim: [1.5, `rgba(236,255,214,0.95)`], lipCurve: true, lip: [2.5, [[0, `#6ec445`], [1, `#5aa83c`]]], fill: [[0, `#c8fa96`], [0.08, `#b2ee76`], [0.3, `#a4e96c`], [0.5, `#97e262`], [0.75, `#87d852`], [1, `#7cd14b`]], drop: [[1.5, 3, `rgba(40,100,30,0.2)`]] } }, ge = (e4, t2, n2, r2) => ({ ...e4, r: n2 ? C.pill : Math.round(t2 * 0.3), ...e4.lip && { lip: [Math.max(2, t2 * (r2 ? 0.075 : 0.055)), e4.lip[1]] }, ...!n2 && { tall: Math.round(t2) } }), k = (e4, t2 = pe) => ({ r: e4, fill: [[0, t2.face[0]], [1, t2.face[1]]], lip: [2.5, t2.lip], drop: [[2, 0, x(0.16)], [2, 3, x(0.14)]] }), _e = { card: { r: C.md, fill: `#ffffff`, drop: [[1, 0, x(0.1)], [2, 8, x(0.08)]] }, hud: { r: C.lg, fill: [[0, `#fbfdfe`], [1, `#f5f9fe`]], drop: [[2, 0, x(0.22)], [4, 10, x(0.16)]] }, paperGold: (e4) => ({ r: e4, fill: `#ffffff`, drop: [[2, 0, x(0.22)], [4, 10, x(0.16)]] }), track: (e4) => ({ r: C.pill, h: e4, border: [2, b.navy900], fill: [[0, b.navy900], [1, `#2f3d62`]], drop: [[2, 0, x(0.25)]] }), trackLight: (e4) => ({ r: C.pill, h: e4, fill: [[0, `#e0dee4`], [1, `#f2f0f2`]], inset: [[1, `rgba(60,40,70,0.18)`]] }), fill: (e4, t2) => ({ r: C.pill, h: t2, fill: oe[e4].map((e5, t3) => [t3 === 0 ? 0 : t3 === 1 ? 0.55 : 1, e5]), gloss: [0.45, `rgba(255,255,255,0.45)`, `rgba(255,255,255,0.12)`] }), tabOn: { r: C.md, fill: [[0, b.gold100], [1, b.gold200]], inset: [[1, ee]], drop: [[2, 0, x(0.2)]] }, tabOff: { r: C.md, fill: [[0, `#ffffff`], [1, b.sky200]], inset: [[2, b.sky400]], drop: [[2, 0, x(0.2)]] }, gem: k(C.pill, pe), gemOn: k(C.pill, me), actTile: { r: C.md, fill: [[0, `#ffffff`], [1, b.sky200]], drop: [[3, 0, `rgba(111,136,184,0.5)`]] }, badge: { r: C.pill, border: [2, `#ffffff`], fill: b.rose500 }, shade: { r: C.md, fill: `rgba(16,24,48,0.62)` } }, ve = n(l), ye = n(() => l(1)), be = n(c), xe = () => t(ve), A = () => t(ye), Se = () => t(be), Ce = (e4 = false) => h * xe() * (e4 && s.narrow ? f : 1), we = (e4) => (s.narrow ? w.narrow : s.dev === `tablet` ? w.tablet : w.wide)[e4] * Se() * h, Te = { micro: 9.5, microSm: 9.5, xs: 10.5, sm: 11.5, md: 12, lg: 13, xl: 14.5, x2: 16.5, x3: 20.5 }, Ee = { micro: 11, microSm: 11, xs: 12.5, sm: 14, md: 14.5, lg: 16, xl: 18, x2: 20, x3: 24 }, De = { micro: 10.5, microSm: 10.5, xs: 12, sm: 13, md: 13.5, lg: 15, xl: 17, x2: 19, x3: 23 }, Oe = { micro: 9, microSm: 9, xs: 10, sm: 11, md: 11.5, lg: 12.5, xl: 14, x2: 16, x3: 19 }, ke = (e4) => (s.short ? Oe : s.narrow ? Te : s.dev === `tablet` ? De : Ee)[e4] * h, Ae = (e4, t2 = 1) => Math.max(we(e4) * t2, ke(e4)), je = (e4, t2) => Ae(ie(e4, s.narrow && !s.short), t2 ? t2.tz : 1), Me = (e4, t2) => {
+var pe = { face: [`#ffffff`, b.sky100], lip: b.sky300 }, me = { face: [b.gold100, b.gold200], lip: b.gold300 }, he = { gold: { r: 8, border: [1.25, `#b8863a`], rim: [1.5, `rgba(255,253,228,0.95)`], lipCurve: true, lip: [2.5, [[0, `#eca325`], [1, `#d8830e`]]], fill: [[0, `#fff2c4`], [0.12, `#feeaa8`], [0.28, `#fde38e`], [0.42, `#fdda72`], [0.52, `#fdcf58`], [0.65, `#fdc84a`], [0.8, `#fdc33f`], [1, `#fdbb33`]], drop: [[1.5, 3, `rgba(110,70,20,0.24)`]] }, goldSoft: { r: 8, border: [1.25, `#e2bd78`], rim: [1, `rgba(255,252,232,0.95)`], lipCurve: true, lip: [2, [[0, `#efc46c`], [1, `#dcaa55`]]], fill: [[0, `#fdf6c6`], [0.2, `#ffeca6`], [0.5, `#fee38e`], [0.8, `#fedd81`], [1, `#ffd877`]], drop: [[1.5, 3, `rgba(120,85,30,0.18)`]] }, white: { r: 8, border: [1.25, `#c9cfda`], rim: [1, `#ffffff`], lipCurve: true, lip: [2, [[0, `#d3dae8`], [1, `#bcc2d2`]]], fill: [[0, `#ffffff`], [0.2, `#fcfcfe`], [0.45, `#f4f6f9`], [0.7, `#edf0f6`], [1, `#e4e9f3`]], drop: [[1.5, 3, `rgba(60,75,110,0.18)`]] }, grey: { r: 8, border: [1.25, `#a9adb5`], rim: [1, `rgba(255,255,255,0.7)`], lipCurve: true, lip: [2, [[0, `#b1b7be`], [1, `#a3a9b1`]]], fill: [[0, `#d6d8df`], [0.1, `#cfd1d9`], [0.4, `#c7cad4`], [0.7, `#c1c6ce`], [1, `#babfc9`]], drop: [[1.5, 3, `rgba(60,65,80,0.16)`]] }, red: { r: 8, border: [1.25, `#b23a2e`], rim: [1.5, `rgba(255,214,204,0.9)`], lipCurve: true, lip: [2.5, [[0, `#c4402f`], [1, `#a93226`]]], fill: [[0, `#ff9f8c`], [0.4, `#f87462`], [1, `#e44b3c`]], drop: [[1.5, 3, `rgba(120,30,20,0.22)`]] }, green: { r: 8, border: [1.25, `#6aa651`], rim: [1.5, `rgba(236,255,214,0.95)`], lipCurve: true, lip: [2.5, [[0, `#6ec445`], [1, `#5aa83c`]]], fill: [[0, `#c8fa96`], [0.08, `#b2ee76`], [0.3, `#a4e96c`], [0.5, `#97e262`], [0.75, `#87d852`], [1, `#7cd14b`]], drop: [[1.5, 3, `rgba(40,100,30,0.2)`]] } }, ge = (e4, t2, n2, r2) => ({ ...e4, r: n2 ? C.pill : Math.round(t2 * 0.3), ...e4.lip && { lip: [Math.max(2, t2 * (r2 ? 0.075 : 0.055)), e4.lip[1]] }, ...!n2 && { tall: Math.round(t2) } }), k = (e4, t2 = pe) => ({ r: e4, fill: [[0, t2.face[0]], [1, t2.face[1]]], lip: [2.5, t2.lip], drop: [[2, 0, x(0.16)], [2, 3, x(0.14)]] }), _e = { card: { r: C.md, fill: `#ffffff`, drop: [[1, 0, x(0.1)], [2, 8, x(0.08)]] }, hud: { r: C.lg, fill: [[0, `#fbfdfe`], [1, `#f5f9fe`]], drop: [[2, 0, x(0.22)], [4, 10, x(0.16)]] }, paperGold: (e4) => ({ r: e4, fill: `#ffffff`, drop: [[2, 0, x(0.22)], [4, 10, x(0.16)]] }), track: (e4) => ({ r: C.pill, h: e4, border: [2, b.navy900], fill: [[0, b.navy900], [1, `#2f3d62`]], drop: [[2, 0, x(0.25)]] }), trackLight: (e4) => ({ r: C.pill, h: e4, fill: [[0, `#e0dee4`], [1, `#f2f0f2`]], inset: [[1, `rgba(60,40,70,0.18)`]] }), fill: (e4, t2) => ({ r: C.pill, h: t2, fill: oe[e4].map((e5, t3) => [t3 === 0 ? 0 : t3 === 1 ? 0.55 : 1, e5]), gloss: [0.45, `rgba(255,255,255,0.45)`, `rgba(255,255,255,0.12)`] }), tabOn: { r: C.md, fill: [[0, b.gold100], [1, b.gold200]], inset: [[1, ee]], drop: [[2, 0, x(0.2)]] }, tabOff: { r: C.md, fill: [[0, `#ffffff`], [1, b.sky200]], inset: [[2, b.sky400]], drop: [[2, 0, x(0.2)]] }, gem: k(C.pill, pe), gemOn: k(C.pill, me), actTile: { r: C.md, fill: [[0, `#ffffff`], [1, b.sky200]], drop: [[3, 0, `rgba(111,136,184,0.5)`]] }, badge: { r: C.pill, border: [2, `#ffffff`], fill: b.rose500 }, shade: { r: C.md, fill: `rgba(16,24,48,0.62)` } }, ve = n(l), ye = n(() => l(1)), be = n(c), xe = () => t(ve), A = () => t(ye), Se = () => t(be), Ce = (e4 = false) => h * xe() * (e4 && s.narrow ? f : 1), we = (e4) => (s.narrow ? w.narrow : s.dev === `tablet` ? w.tablet : w.wide)[e4] * Se() * h, Te = { micro: 9.5, microSm: 9.5, xs: 10.5, sm: 11.5, md: 12, lg: 13, xl: 14.5, x2: 16.5, x3: 20.5 }, Ee = { micro: 11, microSm: 11, xs: 12.5, sm: 14, md: 14.5, lg: 16, xl: 18, x2: 20, x3: 24 }, De = { micro: 10.5, microSm: 10.5, xs: 12, sm: 13, md: 13.5, lg: 15, xl: 17, x2: 19, x3: 23 }, Oe = { micro: 9, microSm: 9, xs: 10, sm: 11, md: 11.5, lg: 12.5, xl: 14, x2: 16, x3: 19 }, ke = (e4) => (s.short ? Oe : s.narrow ? Te : s.dev === `tablet` ? De : Ee)[e4] * h, Ae = (e4, t2 = 1) => Math.max(we(e4) * t2, ke(e4), s.touch && s.narrow ? touchRoleFont(e4, h) : 0), je = (e4, t2) => Ae(ie(e4, s.narrow && !s.short), t2 ? t2.tz : 1), Me = (e4, t2) => {
   let n2 = t2 * j() / e4.k * Fe();
   return M() ? n2 : s.narrow ? n2 * (s.short ? 0.75 : d) / u() : null;
 }, Ne = (e4) => s.dev === `tablet` ? e4 / A() : e4, j = () => Se() * h, M = () => !s.narrow && !s.short, Pe = 0.85, Fe = () => M() ? A() : 1, Ie = 13, Le = (e4) => Math.max(Pe, Math.min(1, Ie / e4)), Re = (e4 = 1 / 0) => M() ? Le(e4) * A() : 1, ze = (e4 = 1 / 0) => M() ? Le(e4) : 1, Be = () => h, Ve = /* @__PURE__ */ new Map();
@@ -226,24 +228,37 @@ var qe = class extends Error {
 };
 function Xe(e4, t2, n2 = () => {
 }) {
-  let r2 = -1 / 0, i2 = 0, a2 = 0;
+  let nextAt = NaN, lastAt = NaN, target = NaN, i2 = 0, a2 = 0;
   return (o2, s2) => {
     i2 += s2;
-    let c2 = t2();
-    if (!(c2 > 0 && o2 - r2 < 1e3 / c2 - 7)) {
-      r2 = o2;
-      try {
-        e4(o2, i2), a2 = 0;
-      } catch (e5) {
-        L(e5), ++a2 === Je && L(new qe(e5 instanceof Error ? e5.message : String(e5), { cause: e5 }));
-      }
-      i2 = 0, n2();
+    let requested = Number(t2()), c2 = Number.isFinite(requested) && requested > 0 ? requested : 0;
+    // Keep the deadline's remainder across RAFs: resetting it to the last RAF
+    // makes a 60 FPS target run at 45/72/90 FPS on other refresh rates.
+    if (c2 !== target || !Number.isFinite(nextAt) || o2 < lastAt) nextAt = o2, target = c2;
+    lastAt = o2;
+    if (c2 > 0) {
+      if (o2 + 0.001 < nextAt) return;
+      let period = 1e3 / c2;
+      nextAt += period;
+      // A late/background frame drops missed deadlines; it must not trigger a
+      // run of catch-up renders. The simulation still receives all saved delta.
+      if (nextAt <= o2) nextAt = o2 + period;
     }
+    try {
+      e4(o2, i2), a2 = 0;
+    } catch (e5) {
+      L(e5), ++a2 === Je && L(new qe(e5 instanceof Error ? e5.message : String(e5), { cause: e5 }));
+    }
+    i2 = 0, n2();
   };
 }
 var Ze = (e4) => e4 < 250 ? 60 : 30;
 function Qe(e4) {
-  return e4.hot ? 30 : Ze(e4.uiPressAge) === 60 || e4.viewing && e4.idle <= 2e4 ? 60 : e4.narrow || (e4.auto ? e4.idle > 2e4 : e4.idle > 12e4 && !e4.moving) ? 30 : 60;
+  if (e4.hot) return 30;
+  if (e4.moving || e4.combat || Ze(e4.uiPressAge) === 60 || e4.viewing && e4.idle <= 2e4) return 60;
+  // A phone's viewport is not evidence of slow hardware. Keep active play at
+  // 60 FPS and leave time after a gesture before entering the idle power limit.
+  return e4.narrow ? e4.idle < 5e3 ? 60 : 30 : (e4.auto ? e4.idle > 2e4 : e4.idle > 12e4) ? 30 : 60;
 }
 function $e(e4, t2, n2, r2) {
   let i2 = [...e4], a2 = i2.map((e5, t3) => t3).filter((e5) => t2[e5] > 0);
@@ -378,7 +393,7 @@ var z = 0, at = () => {
       d2.every((e6, n3) => !e6.lay.basis0 || t3 * (e6.lay.grow ?? 0) / h2 >= g2[n3]) && (g2 = e5);
     }
     let _2 = m2 - g2.reduce((e5, t3, n3) => e5 + t3 + (n3 ? l2 : 0), 0);
-    _2 < 0 && (g2 = $e(g2, d2.map((e5) => (e5.lay.shrink ?? +(e5 instanceof Ht || e5.lay.grow !== void 0)) * (u2 ? e5.mw : e5.mh)), d2.map((e5) => u2 ? e5.lay.minW ?? 0 : 0), -_2));
+    _2 < 0 && (g2 = $e(g2, d2.map((e5) => (e5.lay.shrink ?? +(e5 instanceof Ht || e5.lay.grow !== void 0)) * (u2 ? e5.mw : e5.mh)), d2.map((e5) => u2 ? e5.lay.minW ?? 0 : e5.lay.minH ?? 0), -_2));
     let v2 = u2 ? c2 : a2, y2 = l2, b2 = this.lay.justify ?? `start`;
     h2 === 0 && _2 > 0 && (b2 === `center` ? v2 += _2 / 2 : b2 === `end` ? v2 += _2 : b2 === `between` && d2.length > 1 && (y2 = l2 + _2 / (d2.length - 1))), d2.forEach((e5, t3) => {
       let n3 = g2[t3];
@@ -461,7 +476,7 @@ var z = 0, at = () => {
   syncHit() {
     let e4 = this.c.input?.hitArea;
     if (!e4) return;
-    let t2 = Math.max(1, this.w * this.k), n2 = Math.max(1, this.h * this.k), r2 = t2, i2 = n2, a2 = Math.max(this.tapMin, this.tapFloor ? s.touch ? Math.max(s.narrow ? s.short ? 34 : 40 : 26, this.tapRound) : 26 : 0) * Be();
+    let t2 = Math.max(1, this.w * this.k), n2 = Math.max(1, this.h * this.k), r2 = t2, i2 = n2, a2 = Math.max(this.tapMin, this.tapFloor ? s.touch ? Math.max(44, this.tapRound) : 26 : 0) * Be();
     if (a2 > 0) {
       let e5 = this.c.getWorldTransformMatrix(dt, ft);
       r2 = Math.max(t2, a2 / Math.max(0.01, Math.hypot(e5.a, e5.b))), i2 = Math.max(n2, a2 / Math.max(0.01, Math.hypot(e5.c, e5.d)));
@@ -635,24 +650,9 @@ function kt(e4) {
       t3?.clear();
       return;
     }
-    let i2 = /* @__PURE__ */ new Map();
-    if (r2?.size) for (let e5 of r2) e5.flushPend(i2) && r2.delete(e5);
-    let a2 = performance.now(), o2 = a2 + 48;
-    if (t3?.size) {
-      for (let e5 of n2) {
-        if (performance.now() >= o2) break;
-        Dt(e5, t3) && e5.flushPend(i2) && n2.delete(e5);
-      }
-      t3.clear();
-    }
-    let s2 = At(e4) ? o2 : Math.min(o2, a2 + 8);
-    for (let e5 of n2) {
-      if (performance.now() >= s2) break;
-      e5.flushPend(i2) && n2.delete(e5);
-    }
+    flushDeferredPaint({ pending: n2, faces: r2, changedRoots: t3, contains: Dt });
   }), t2;
 }
-var At = (e4) => e4.win?.root?.f === 1 && B?.n.scene === e4 && Date.now() - B.at < 1e3;
 function X(e4) {
   kt(e4.scene).add(e4);
 }
@@ -873,9 +873,11 @@ var Ht = class e3 extends H {
     let o2 = y.GameObjects.GetTextSize(r2, r2.style.metrics, a2), s2 = this.ex, c2 = xt(o2.height, 2 * t2.padding.y, r2.style.resolution);
     return [(o2.width - s2) / this.k, (c2 - s2) / this.k];
   }
-  fontCtx() {
-    let e4 = this.css(this.st), t2 = e4.metrics ? J.get(this.scene.game) : this.t;
-    return e4.metrics && (t2 || (t2 = new y.GameObjects.Text(this.scene, 0, 0, ``, e4), J.set(this.scene.game, t2)), t2.style.setStyle(e4, false)), t2 ??= this.t, t2.style.syncFont(t2.canvas, t2.context), t2.context;
+  fontCtx(style = this.st) {
+    let e4 = this.css(style), t2 = e4.metrics ? J.get(this.scene.game) : this.t;
+    e4.metrics && (t2 || (t2 = new y.GameObjects.Text(this.scene, 0, 0, ``, e4), J.set(this.scene.game, t2)), t2.style.setStyle(e4, false)), t2 ??= this.t, t2.style.syncFont(t2.canvas, t2.context);
+    if (style !== this.st) t2.context.font = `${e4.fontStyle} ${e4.fontSize} ${e4.fontFamily}`;
+    return t2.context;
   }
   flushPend(e4) {
     return this.waiting ? this.c.active ? !this.c.visible || !Z(this.c.parentContainer, e4) ? false : (this.waiting = false, this.place(), true) : (this.waiting = false, true) : true;

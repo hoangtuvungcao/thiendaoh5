@@ -116,6 +116,7 @@ fn metric(state: &AppState, ch: &Value, kind: &str, week: &str) -> i64 {
         "smith" => n(&ch["smithCrafted"]),
         "pk" => n(&ch["record"]["pkKills"]),
         "hiep" => n(&ch["record"]["hiepKills"]),
+        "thiDau" => n(&ch["record"]["act"]["thiDau"]["sum"]),
         "war" => {
             if week_matches(&ch["warWk"]["wk"], week) {
                 n(&ch["warWk"]["pts"])
@@ -187,6 +188,7 @@ pub(crate) fn view(
                 | "smith"
                 | "pk"
                 | "hiep"
+                | "thiDau"
                 | "pet"
                 | "love"
                 | "cos"

@@ -10,9 +10,11 @@ import { r as d, t as f } from "./clientHotReload.js";
 import { i as p, r as m } from "../engine/warmArt.js";
 import { i as h, s as g } from "../screens/SectShowcaseLoginScene.js";
 import { c as _, n as v } from "../screens/bootSplash.js";
-import { a as y, c as b, d as x, i as S, m as C, n as w, t as T } from "../screens/LoginAndServerGateScreen.js";
+import { a as y, c as b, d as x, i as S, m as C, n as w, t as T, setAccountMetadata } from "../screens/LoginAndServerGateScreen.js";
 import { d as E, s as D } from "../screens/gamota.js";
+import { requestMobilePlayDisplay } from "./orientation.js";
 async function O(i2 = {}) {
+  if (i2.enter) void requestMobilePlayDisplay();
   if (i2.enter && await showOpeningNotice()) return;
   if (o.geo().catch(() => {
   }), s.get() || v(g()), await x() && (await w(), i2.enter && !s.get())) try {
@@ -32,6 +34,7 @@ async function O(i2 = {}) {
   let p2 = n(() => import("../network/net.v3.js"), []);
   for (let i3 = 1e3, m2 = !!y.account; ; i3 = Math.min(i3 * 2, 4e3)) try {
     let i4 = await o.me();
+    !y.on && `account` in i4 && setAccountMetadata(i4.account);
     if (t(i4.open), e(i4.sectsOff), i4.character) {
       let [e2, t2] = await Promise.all([p2, n(() => import("../hud/lines.v3.js"), [])]);
       await e2.enterWorld(i4.character.map, i4.character.instance || ``, ``, t2.rememberedLine(i4.character.map)), D(i4.character.name);
@@ -71,7 +74,7 @@ async function k() {
   (a.screen === `loading` || a.screen === `game`) && (await Promise.race([Promise.all(g().map(m)), new Promise((e3) => setTimeout(e3, 1500))]), _(t2, e2.focus)), p(t2), await i();
 }
 async function A() {
-  y.on ? b() : s.clear(), await k(), y.on && x(true);
+  y.on ? b() : (s.clear(), setAccountMetadata(null)), await k(), y.on && x(true);
 }
 async function j() {
   C(), E(), await k(), y.on && x(true);
